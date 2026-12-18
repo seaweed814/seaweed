@@ -1,0 +1,9 @@
+{
+  "case_id":"synthetic-demo",
+  "source":"example.csv",
+  "fields":{"id":"sample","group":"arm","y":"reading"},
+  "unit":"mg/L","factor":1,"bounds":[0,null],
+  "missing":["","NA"],"censored":["ND","<LOD"],
+  "basis":"Synthetic registry: sample is unique, arm nominal, reading nonnegative in mg/L. Independence unknown.",
+  "independent":false
+}
