@@ -1,0 +1,52 @@
+{
+  "rules": "rules.json",
+  "order_ref": "Synthetic example, file order then record order",
+  "files": [
+    {
+      "path": "example.csv",
+      "encoding": "utf-8-sig",
+      "delimiter": ",",
+      "version": "example-1",
+      "ref": "SKILL.md §调用和示例",
+      "map": {
+        "sample": "sample",
+        "visit": "visit",
+        "x": "x",
+        "unit": "unit",
+        "n": "n"
+      }
+    }
+  ],
+  "fields": {
+    "sample": {
+      "meaning": "样品标识",
+      "type": "string",
+      "rule": "trim+casefold",
+      "ref": "SKILL.md §调用和示例"
+    },
+    "visit": {
+      "meaning": "访次",
+      "type": "string",
+      "rule": "trim",
+      "ref": "SKILL.md §调用和示例"
+    },
+    "x": {
+      "meaning": "浓度",
+      "type": "decimal",
+      "rule": "x，保留真零",
+      "ref": "SKILL.md §调用和示例"
+    },
+    "unit": {
+      "meaning": "浓度单位",
+      "type": "string",
+      "rule": "按 x 的倍率表",
+      "ref": "SKILL.md §调用和示例"
+    },
+    "n": {
+      "meaning": "计数",
+      "type": "integer",
+      "rule": "非负整数",
+      "ref": "SKILL.md §调用和示例"
+    }
+  }
+}

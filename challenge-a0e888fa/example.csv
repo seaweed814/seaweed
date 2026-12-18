@@ -1,0 +1,15 @@
+sample,visit,x,unit,n
+ A01 ,T1,0,mg/L,12
+a01,T1,0.0,ug/L,12
+B,T1,2.50E3,µg/L,ND
+B,T2,<500,ug/L,14
+C,T1,ND,mg/L,13
+D,T1,NM,mg/L,0
+E,T1,,mg/L,15
+F,T1,11,mg/L,1.5
+G,T1,1,mg/L,11
+G,T1,2,mg/L,11
+H,T1,3,ppm,16
+I,T1,9.00,mg/L,10
+J,T1,−1,mg/L,8
+K,T1,-999,mg/L,5

@@ -1,0 +1,17 @@
+{
+  "source":"Synthetic dictionary v3, SKILL.md §示例. sample + visit + metric; first equivalent cell wins.",
+  "encoding":"utf-8-sig", "delimiter":",",
+  "key":["sample","visit"], "trim":["sample","visit"], "fold":["sample"],
+  "aliases":{}, "key_missing":{"sample":["?"]}, "compare":[], "ignore":[],
+  "duplicate":"equal_first",
+  "wide":{"x":{"metric":"x","unit":"unit"},"n":{"metric":"n","fixed_unit":"count"}},
+  "metrics":{
+    "x":{"ref":"Synthetic dictionary §x","target":"mg/L",
+         "units":{"mg/L":"1","μg/mL":"1","µg/mL":"1","ug/L":"0.001","µg/L":"0.001","μg/L":"0.001"},
+         "missing":{"":"entry_missing","NM":"not_measured","ND":"not_detected","<LOD":"below_limit","-999":"source_missing"},
+         "limits":true,"replacements":{"−":"-"},"min":"0","max":"10","warn_max":"8"},
+    "n":{"ref":"Synthetic dictionary §n","target":"count","units":{"count":"1"},
+         "missing":{"ND":"not_measured","":"entry_missing"},"integer":true,"min":"0"}
+  }
+}
+
