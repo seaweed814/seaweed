@@ -1,0 +1,10 @@
+{
+  "source":"Synthetic interface example, SKILL.md §示例",
+  "title":"Penetration by treatment",
+  "kind":"compare", "id":"specimen", "group":"batch",
+  "groups":["Control","Low","High"],
+  "x":"time","xlabel":"Exposure","xunit":"h",
+  "y":"depth","ylabel":"Penetration","yunit":"mm",
+  "missing":["","NA"],"ymin":0,"dedup":"equal_first",
+  "width_mm":89,"height_mm":82,"dpi":450,"font":"DejaVu Sans"
+}
