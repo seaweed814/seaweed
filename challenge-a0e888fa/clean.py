@@ -119,6 +119,9 @@ def parse(raw,unit,r):
     if a in r.get("tokens",{}):
         a=r["tokens"][a]
         steps.append("exact_token")
+    if a[:1] in ("−","－"):
+        a="-"+a[1:]
+        steps.append("unicode_minus")
     info["token"]=a
     if a in r.get("missing",{}) or not a:
         state=r.get("missing",{}).get(a,"blank")
