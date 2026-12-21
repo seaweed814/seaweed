@@ -1,0 +1,114 @@
+{
+ "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+ "samples": [
+  {
+   "name": "initial plan (2 figures, 5 nodes, LR+TB, SVG masters, resvg preview)",
+   "applicable": [
+    "c1_manifest_complete",
+    "c2_chain_layout",
+    "c3_style_uniform",
+    "c4_master_locked",
+    "c5_registry_mapping",
+    "c6_editable_labels",
+    "c7_preview_render",
+    "c8_verify_pass",
+    "c10_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.0087,
+    "checks": {
+     "c1_manifest_complete": false,
+     "c2_chain_layout": false,
+     "c3_style_uniform": false,
+     "c4_master_locked": false,
+     "c5_registry_mapping": false,
+     "c6_editable_labels": true,
+     "c7_preview_render": false,
+     "c8_verify_pass": false,
+     "c9_prior_guard": false,
+     "c10_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 0.4451,
+    "rc": 0,
+    "checks": {
+     "c1_manifest_complete": true,
+     "c2_chain_layout": true,
+     "c3_style_uniform": true,
+     "c4_master_locked": true,
+     "c5_registry_mapping": true,
+     "c6_editable_labels": true,
+     "c7_preview_render": true,
+     "c8_verify_pass": true,
+     "c9_prior_guard": false,
+     "c10_rerun_deterministic": true
+    }
+   }
+  },
+  {
+   "name": "prior workflow (copy build, replace fig2 label, add fig3, guards probed)",
+   "applicable": [
+    "c1_manifest_complete",
+    "c2_chain_layout",
+    "c3_style_uniform",
+    "c4_master_locked",
+    "c5_registry_mapping",
+    "c6_editable_labels",
+    "c7_preview_render",
+    "c8_verify_pass",
+    "c9_prior_guard",
+    "c10_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.0098,
+    "checks": {
+     "c1_manifest_complete": false,
+     "c2_chain_layout": false,
+     "c3_style_uniform": false,
+     "c4_master_locked": false,
+     "c5_registry_mapping": false,
+     "c6_editable_labels": true,
+     "c7_preview_render": false,
+     "c8_verify_pass": false,
+     "c9_prior_guard": false,
+     "c10_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 0.4723,
+    "rc": 0,
+    "checks": {
+     "c1_manifest_complete": true,
+     "c2_chain_layout": true,
+     "c3_style_uniform": true,
+     "c4_master_locked": true,
+     "c5_registry_mapping": true,
+     "c6_editable_labels": true,
+     "c7_preview_render": true,
+     "c8_verify_pass": true,
+     "c9_prior_guard": true,
+     "c10_rerun_deterministic": true
+    }
+   }
+  }
+ ],
+ "totals": {
+  "checks": [
+   "c1_manifest_complete",
+   "c2_chain_layout",
+   "c3_style_uniform",
+   "c4_master_locked",
+   "c5_registry_mapping",
+   "c6_editable_labels",
+   "c7_preview_render",
+   "c8_verify_pass",
+   "c9_prior_guard",
+   "c10_rerun_deterministic"
+  ],
+  "baseline_pass": 4,
+  "skill_pass": 19,
+  "baseline_applicable": 19,
+  "skill_applicable": 19
+ }
+}

@@ -54,3 +54,20 @@ description: "Turn supplied papers into editable academic PowerPoint talks, adap
 在工作目录运行 python -B "$K/review.py" gold.json build1/talk.pptx audit1 render1/talk.pdf。也可用于环境工具制作的同模板成品。无 PDF 时省略末参，明确披露仅检查源稿。优先修复 review.json 中的页号和问题。speaker.md 来自实际备注，若需要单独讲稿按案例补全过渡和来源。将页面角色、可见主张、实际字段、图表定位、讲解提示、设计依据和人工验收状态逐页对照。不得仅凭脚本成功判内容正确。
 
 按模板实际正文容器、字体、段落间距及页脚留白排版；以最长标题、最密图例、最宽数值先试排。固定页眉、页脚和页码必须在渲染件可见，只有版式定义不够。缩到放映尺寸查文字、公式、图表和脚注。改稿同一引擎同尺寸渲染前后版本，对未授权区域逐像素比对，差异超出编辑框时检查母版、字体和自动重排。提交前在空目录用相同材料和命令重建，对照页序、版式、图框、文本、引用、讲稿和导出像素，记录真实差异与版本。重新打开最终命名的所有文件。按合同填写 result.json，不用内部审查记录代替必填字段。只报告实际耗时和修改页数，未跑对照不写提升比例。
+
+## 使用增益与对照证据
+
+`references/benchmark.md` + `scripts/bench.py`（0 次模型调用；渲染为
+LibreOffice 真实导出）：基线为 python-pptx 只填标题（无证据/无锁/无复核），
+本 Skill 走 deck.py + preview.py + review.py 全流程。
+
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| 论文→单页（claim+body，锁 8 ms / Table A，result） | 2/10 | **10/10** |
+| 论文→双页（measured + method 逐页证据） | 2/10 | **9/9** |
+| 数字/单位页（20 °C → 40 °C 全锁定溯源） | 0/9 | **9/9** |
+| 6 项负向探针（引文缺失/不支持锁值/未锁定数字/字号过小/备注照抄/claim 不可见） | — | **6/6 拦截** |
+
+证据绑定、锁与单位核对、母版锁定、渲染核对与源文优先复核表为本 Skill
+独有。合成摘句不冒充平台正式案例。复跑：
+`python3 scripts/bench.py --out <dir>`。

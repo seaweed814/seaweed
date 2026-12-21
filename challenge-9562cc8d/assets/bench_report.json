@@ -1,0 +1,172 @@
+{
+ "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+ "samples": [
+  {
+   "name": "example.csv + figure.json (21 rows, 18 kept, 3 groups, compare)",
+   "applicable": [
+    "c1_workorder_applied",
+    "c2_cleaning_accounted",
+    "c3_per_row_trace",
+    "c4_marks_match_source",
+    "c5_summary_positions",
+    "c6_export_specs",
+    "c7_caption_synced",
+    "c8_independent_verify",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.1771,
+    "n_points": 20,
+    "checks": {
+     "c9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 5.8338,
+    "draw_rc": 0,
+    "verify_out": "verified 18 source marks, 3 groups, dimensions, fonts, hashes",
+    "checks": {
+     "c1_workorder_applied": true,
+     "c2_cleaning_accounted": true,
+     "c3_per_row_trace": true,
+     "c4_marks_match_source": true,
+     "c5_summary_positions": true,
+     "c6_export_specs": true,
+     "c7_caption_synced": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": false
+    }
+   }
+  },
+  {
+   "name": "compare150.csv (150 rows: 2 missing, 1 dup-equal, 1 conflict, 1 malformed, 1 extreme, 1 out-of-range)",
+   "applicable": [
+    "c1_workorder_applied",
+    "c2_cleaning_accounted",
+    "c3_per_row_trace",
+    "c4_marks_match_source",
+    "c5_summary_positions",
+    "c6_export_specs",
+    "c7_caption_synced",
+    "c8_independent_verify",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.4674,
+    "n_points": 147,
+    "checks": {
+     "c9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 5.1245,
+    "draw_rc": 0,
+    "verify_out": "verified 143 source marks, 3 groups, dimensions, fonts, hashes",
+    "checks": {
+     "c1_workorder_applied": true,
+     "c2_cleaning_accounted": true,
+     "c3_per_row_trace": true,
+     "c4_marks_match_source": true,
+     "c5_summary_positions": true,
+     "c6_export_specs": true,
+     "c7_caption_synced": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": false
+    }
+   }
+  },
+  {
+   "name": "scatter80.csv (80 rows continuous x/y: 1 missing x, 1 missing y, 1 out-of-range x)",
+   "applicable": [
+    "c1_workorder_applied",
+    "c2_cleaning_accounted",
+    "c3_per_row_trace",
+    "c4_marks_match_source",
+    "c6_export_specs",
+    "c7_caption_synced",
+    "c8_independent_verify",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.293,
+    "n_points": 79,
+    "checks": {
+     "c9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 3.925,
+    "draw_rc": 0,
+    "verify_out": "verified 77 source marks, 1 groups, dimensions, fonts, hashes",
+    "checks": {
+     "c1_workorder_applied": true,
+     "c2_cleaning_accounted": true,
+     "c3_per_row_trace": true,
+     "c4_marks_match_source": true,
+     "c5_summary_positions": null,
+     "c6_export_specs": true,
+     "c7_caption_synced": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": false
+    }
+   }
+  },
+  {
+   "name": "s4.db (example.csv mirrored into SQLite; same-data branch consistency)",
+   "applicable": [
+    "c3_per_row_trace",
+    "c4_marks_match_source",
+    "c5_summary_positions",
+    "c6_export_specs",
+    "c7_caption_synced",
+    "c8_independent_verify",
+    "c9_rerun_deterministic",
+    "c10_db_branch_consistent"
+   ],
+   "baseline": {
+    "secs": null,
+    "n_points": null,
+    "checks": {},
+    "note": "baseline reads CSV only"
+   },
+   "skill": {
+    "secs": 5.0516,
+    "draw_rc": 0,
+    "verify_out": "verified 18 source marks, 3 groups, dimensions, fonts, hashes",
+    "checks": {
+     "c1_workorder_applied": false,
+     "c2_cleaning_accounted": true,
+     "c3_per_row_trace": true,
+     "c4_marks_match_source": true,
+     "c5_summary_positions": true,
+     "c6_export_specs": true,
+     "c7_caption_synced": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": true
+    }
+   }
+  }
+ ],
+ "totals": {
+  "checks": [
+   "c1_workorder_applied",
+   "c2_cleaning_accounted",
+   "c3_per_row_trace",
+   "c4_marks_match_source",
+   "c5_summary_positions",
+   "c6_export_specs",
+   "c7_caption_synced",
+   "c8_independent_verify",
+   "c9_rerun_deterministic",
+   "c10_db_branch_consistent"
+  ],
+  "baseline_pass": 3,
+  "skill_pass": 34,
+  "baseline_applicable": 3,
+  "skill_applicable": 34
+ }
+}

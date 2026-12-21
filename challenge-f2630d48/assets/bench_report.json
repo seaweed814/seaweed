@@ -1,0 +1,125 @@
+{
+ "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+ "samples": [
+  {
+   "name": "zh-en two labels (typo fix + 8 μg/mL, masks, arrows protected)",
+   "applicable": [
+    "c1_truth_complete",
+    "c2_version_respected",
+    "c3_atom_integrity",
+    "c4_text_exact",
+    "c5_erase_scope",
+    "c6_protect_intact",
+    "c7_replay_verify",
+    "c8_rerun_deterministic",
+    "c9_negative_intercepts",
+    "c10_audit_complete"
+   ],
+   "baseline": {
+    "secs": 0.0507,
+    "checks": {
+     "c1_truth_complete": false,
+     "c2_version_respected": false,
+     "c3_atom_integrity": false,
+     "c4_text_exact": false,
+     "c5_erase_scope": false,
+     "c6_protect_intact": true,
+     "c7_replay_verify": false,
+     "c8_rerun_deterministic": true,
+     "c9_negative_intercepts": false,
+     "c10_audit_complete": false
+    }
+   },
+   "skill": {
+    "secs": 0.7938,
+    "rc": 0,
+    "checks": {
+     "c1_truth_complete": true,
+     "c2_version_respected": true,
+     "c3_atom_integrity": true,
+     "c4_text_exact": true,
+     "c5_erase_scope": true,
+     "c6_protect_intact": true,
+     "c7_replay_verify": true,
+     "c8_rerun_deterministic": true,
+     "c9_negative_intercepts": true,
+     "c10_audit_complete": true
+    }
+   }
+  },
+  {
+   "name": "en-only long label wraps without splitting atom 8 μg/mL",
+   "applicable": [
+    "c1_truth_complete",
+    "c2_version_respected",
+    "c3_atom_integrity",
+    "c4_text_exact",
+    "c5_erase_scope",
+    "c6_protect_intact",
+    "c7_replay_verify",
+    "c8_rerun_deterministic",
+    "c9_negative_intercepts",
+    "c10_audit_complete"
+   ],
+   "baseline": {
+    "secs": 0.0288,
+    "checks": {
+     "c1_truth_complete": false,
+     "c2_version_respected": false,
+     "c3_atom_integrity": false,
+     "c4_text_exact": false,
+     "c5_erase_scope": false,
+     "c6_protect_intact": true,
+     "c7_replay_verify": false,
+     "c8_rerun_deterministic": true,
+     "c9_negative_intercepts": false,
+     "c10_audit_complete": false
+    }
+   },
+   "skill": {
+    "secs": 0.4421,
+    "rc": 0,
+    "checks": {
+     "c1_truth_complete": true,
+     "c2_version_respected": true,
+     "c3_atom_integrity": true,
+     "c4_text_exact": true,
+     "c5_erase_scope": true,
+     "c6_protect_intact": true,
+     "c7_replay_verify": true,
+     "c8_rerun_deterministic": true,
+     "c9_negative_intercepts": true,
+     "c10_audit_complete": true
+    }
+   }
+  }
+ ],
+ "negative_probes": {
+  "p1_unrequested_version": true,
+  "p2_missing_label": true,
+  "p3_too_small_box": true,
+  "p4_protect_in_box": true,
+  "p5_missing_glyph": true,
+  "p6_erase_outside": true,
+  "p7_mu_swap_replay": true,
+  "p8_arrow_pixel_replay": true
+ },
+ "totals": {
+  "checks": [
+   "c1_truth_complete",
+   "c2_version_respected",
+   "c3_atom_integrity",
+   "c4_text_exact",
+   "c5_erase_scope",
+   "c6_protect_intact",
+   "c7_replay_verify",
+   "c8_rerun_deterministic",
+   "c9_negative_intercepts",
+   "c10_audit_complete"
+  ],
+  "baseline_pass": 4,
+  "skill_pass": 20,
+  "baseline_applicable": 20,
+  "skill_applicable": 20
+ }
+}

@@ -39,3 +39,18 @@ description: "Use actual image generation with supplied asset and style referenc
 - 按合同指定文件名和格式把最终图稿、预览、可复用母版或定位、配置和映射交至 /app/output。必要时同步改写路径，再从干净目录试读。逐字段核对 result.json 与原 output_contract 的名称、层级、类型、数量和实际路径，case_id 原样保留。映射至少可从图号、阶段 ID 查到角色、素材 ID、来源、母版、样式版本和使用次数。记录真实性、局限和变化；禁止额外字段时另存允许的说明。只计已打开验过的实际产物。不要把请求文件、示例或空模板当成结果。
 - 参考预算 900 秒、64 次模型请求。先保存首张已验证图与配置再扩展；保留最后约 20% 做检查与交付。出错优先保护科学内容并提交诚实部分结果。
 
+
+## 使用增益与对照证据
+
+`references/benchmark.md` + `scripts/bench.py`（0 次模型调用；模型环节在
+运行时按第 2 节执行）：基线为手拼 SVG 蒙太奇（无 registry/映射/校验），
+本 Skill 走 series.py 编译+验证+延续工作流。
+
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| 初始 plan（2 图 5 节点，LR+TB，resvg 预览） | 2/9 | **9/9** |
+| prior 工作流（声明替换 fig2、新增 fig3、负向探针守卫） | 2/10 | **10/10** |
+
+链式布局校验、母版 sha256 锁定、registry 映射、可编辑标签、同尺寸 PNG
+预览、SERIES VERIFIED 与"未声明替换/风格漂移"守卫为本 Skill 独有。合成
+母版不冒充平台正式素材。复跑：`python3 scripts/bench.py --out <dir>`。

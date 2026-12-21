@@ -21,3 +21,13 @@ python -B verify.py demo
 
 本地控制实验使用同一组合成数据，CSV 与 SQLite 的清洗表、审计表、步骤和统计量相同。只把报告 12 改为 13，独立核验拒绝；只平移第三个观测点的 SVG 横坐标，几何核验拒绝。可复制 demo 修改后执行 verify.py 复查。删除图件后用原命令重跑可在事件中看到 reuse_clean。检查点只复用已核对的上游文件。没有基础 Agent 对照成绩，正式增益由平台统一评测。
 
+
+
+## 好效果（补充对照，2026-12-21）
+
+scripts/bench.py 以两条条件跑同一套 10 项机械检查（0 次模型调用）：基线
+（float 失败整行丢、只删完全重复行）在两份合成样本上各 2/10；本 Skill
+example.csv 与 synthetic240.csv（240 行，注入缺失/删失/键冲突/离群）均
+**10/10**，SQLite 分支 **10/10** 且与 CSV 分支逐字节一致。数字与复跑命令见
+references/benchmark.md，原始值 assets/bench_report.json。合成样本与平台
+正式案例无关，不冒充平台结果。

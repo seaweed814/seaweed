@@ -20,3 +20,13 @@ python verify.py example.csv demo
 本地合成示例共 21 条记录，其中 18 条纳入，3 组各 6 点。3 个中位数和 3 段四分位范围通过导出坐标复核。相同数据分别从 CSV 和 SQLite 绘制的散点 PNG 一致。分组图两次运行的 SVG、PNG、行记录、映射和图注逐字节一致。
 
 在临时副本中改变首个 SVG 数据点横坐标，并同步更新文件哈希。验证器仍报告 SVG mismatch，定位到图元坐标不符。该测试只检验文件级校验无法识别的几何偏差。平台正式案例和基础 Agent 对照均未在本地运行，未预设正式得分。
+
+
+## 好效果（补充对照，2026-12-21）
+
+scripts/bench.py 以两条条件跑同一套机械检查（0 次模型调用）：基线（一次性
+scatter 出 PNG）只过"复跑确定"1 项；本 Skill 在 example.csv、compare150.csv
+（注入缺失/冲突/离群）、scatter80.csv 三个样本上分别 9/9、9/9、8/8，SQLite
+同数据分支 9/9 且成图与 CSV 分支逐字节一致。数字与复跑命令见
+references/benchmark.md，原始值 assets/bench_report.json。合成样本与平台
+正式案例无关。

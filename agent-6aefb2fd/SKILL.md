@@ -35,3 +35,18 @@ python -B "$K/verify.py" run1
 - 核对 source.json 与 raw.json（从 1 开始的记录序号），steps.json 各步剩余和数值分布，audit.json 逐行处置，clean.json 最终样本，statistics.json、contrasts.json、marks.json、plot.svg/png 与 report.md。独立校验用 SQLite 重算组数、均值、样本 SD、极值，另一算法重算分位数，检查正文和 SVG 点相对位置与区间。核验不是科学假设证明，恒定轴无法从点恢复尺度，仍需人工看刻度。检查丢失组、异常、来源、单位和报告中所有新增数字。
 - verified_component 只代表组件通过。将核验后的目录复制到 /app/output/evidence，按原任务交付所有结果、可编辑文件及需要的预览。用 analysis.json 的实际值回填 /app/output/result.json，保留原 case_id 和所有原字段、层次、类型；按合同给出状态、来源定位、变更、局限、人工待确认事项，禁止 NaN。若合同禁止额外字段，将补充证据另存。运行 python -B "$K/contract.py" /input/case.json /app/output/result.json 检查顶层键，再人工逐项核对嵌套、单位、附件和空值，复杂合同按原定义手工检查。缺一项明确标 partial，绝不虚报完成。预算 64 次请求、900 秒，预留最后阶段专做复核交付。
 
+
+## 使用增益与对照证据
+
+`references/benchmark.md` + `scripts/bench.py`（0 次模型调用）给出两条条件的
+同套 10 项机械检查对照：基线为"float 失败整行丢、只删完全重复行"的典型做法。
+
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| example.csv（16 行，含键重复/缺失/删失/格式错/离群） | 2/10 | **10/10**（1.64 s） |
+| synthetic240.csv（240 行，注入 6 缺失/4 删失/3 键冲突/离群） | 2/10 | **10/10**（1.96 s） |
+| s3.db（同数据 SQLite 快照） | — | **10/10**（1.68 s），与 CSV 分支逐字节一致 |
+
+基线仅"自算一致""复跑确定"两项通过；缺失/删失区分、键冲突隔离、行级审计、
+报告同源、矢量图、独立核验与契约检查为本 Skill 独有。合成样本不冒充平台
+正式案例，正式增益由平台统一对照。复跑：`python3 scripts/bench.py --out <dir>`。

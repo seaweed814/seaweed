@@ -55,3 +55,20 @@ design 为 independent 或两时间点 paired。method 为 describe、mean 或 r
 逐条写明估计对象、比较顺序、样本量、估计与单位、置信水平及区间、检验与校正、实际阈值、局限和证据坐标。区间描述估计不确定性，不能当作个体取值范围。观察性差异不推因果。主观选择保留参考判断、出处、可接受替代及不确定性。
 
 analysis.json 为中间结果，配合 audit.json、included.csv、fields.json、run.json、配置、脚本及图逐项核对。最终 /app/output/result.json 必须保留原 case_id 和 output_contract 全部字段、类型及约定文件名。按契约附可复跑代码、真实运行日志、来源定位和变更，封闭结构把额外说明放入允许附件。区分缺材料、无法判断、程序失败和部分成功。回读最终文件，验证相对路径、单位、非有限数、组别方向、有效分母和显著性叙述。
+
+## 使用增益与对照证据
+
+`references/benchmark.md` + `scripts/bench.py`（0 次模型调用）：基线为"响应列
+转 float 失败即整行丢、只做独立样本 t 检验"的典型做法，本 Skill 走
+analyze.py 全流程 + selftest.py。
+
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| example.csv（11 行，金标准 8 纳入，Welch B−A=2.0 mm，CI [−0.234, 4.234]） | 1/9 | **9/9** |
+| synthetic60.csv（注入空值/冲突/极端值/越界/乱码） | 1/9 | **9/9** |
+| paired14.csv（7 对，1 对不完整 → 6 对） | 0/8 | **8/8** |
+| s4.db（SQLite 镜像，与 CSV 数字一致） | 0/9 | **9/9** |
+
+审计全覆盖、Shapiro-Wilk/Brown-Forsythe 前置、配对分支差值诊断、CI 与估计量
+同对象绑定、SVG 图件与 SQLite 分支为本 Skill 独有。合成样本不冒充平台正式
+案例。复跑：`python3 scripts/bench.py --out <dir>`。

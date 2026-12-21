@@ -1,0 +1,23 @@
+resources:
+  - path: GITHUB_URL.txt
+    kind: resource
+  - path: SKILL.md
+    kind: documentation
+  - path: SUBMISSION.md
+    kind: documentation
+  - path: assets/bench_report.json
+    kind: evidence
+  - path: labels.py
+    kind: resource
+  - path: references/benchmark.md
+    kind: documentation
+  - path: scripts/bench.py
+    kind: code
+runtime:
+  python: "3.10+"
+  dependencies: ["Pillow>=10", "fonttools>=4"]
+  entrypoint: labels.py
+  benchmark: scripts/bench.py
+  offline: true
+  model_calls_in_scripts: 0
+  note: "model image edit happens at runtime per SKILL.md §2"
