@@ -1,5 +1,5 @@
 """One continuous endpoint by nominal group. Python 3.10+."""
-import csv, json, math, sys, sqlite3, hashlib, statistics as st, shutil, platform
+import csv, io, json, math, sys, sqlite3, hashlib, statistics as st, shutil, platform
 from collections import Counter, defaultdict
 from pathlib import Path
 from contextlib import closing
@@ -36,10 +36,16 @@ def read(p,c):
             data=cur.fetchall()
             meta.update(sql=q,ddl=tables[name],sqlite=sqlite3.sqlite_version)
     else:
-        with p.open(encoding=c.get('encoding','utf-8-sig'),newline='') as f:
-            rows=csv.reader(f,delimiter=c.get('delimiter',','),strict=True)
-            cols=next(rows,[])
-            data=list(rows)
+        data=p.read_bytes()
+        enc=c.get('encoding','utf-8-sig')
+        try:
+            text=data.decode(enc,errors='strict')
+        except UnicodeDecodeError:
+            if data[:2] in (b'\xff\xfe',b'\xfe\xff'): text=data.decode('utf-16',errors='strict')
+            else: raise
+        rows=csv.reader(io.StringIO(text,newline=''),delimiter=c.get('delimiter',','),strict=True)
+        cols=next(rows,[])
+        data=list(rows)
     require(data and len(cols)==len(set(cols)) and all(cols),'empty or repeated headers / empty table')
     require(all(len(row)==len(cols) for row in data),'ragged records')
     meta.update(columns=cols,n=len(data))
@@ -72,8 +78,10 @@ def clean(raw,c):
             v=row[m[k]]
             return '' if v is None else str(v).strip()
         key=field('id') if m['id'] else str(i)
-        g=field('group'); text=field('y')
         flags=[]
+        g=field('group'); text=field('y')
+        control=any(ord(ch)<32 for ch in g)
+        if control: g=''.join(' ' if ord(ch)<32 else ch for ch in g)
         if key in missing: flags.append('no_id')
         if g in missing: flags.append('no_group')
         y=None; token=text
@@ -81,14 +89,17 @@ def clean(raw,c):
         elif text in censored: flags.append('censored')
         else:
             try:
-                if not re.fullmatch(r'[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?',text): raise InvalidOperation
-                token=Decimal(text)
+                parse_text=text.translate(str.maketrans({'−':'-','－':'-','–':'-','．':'.','＋':'+','０':'0','１':'1','２':'2','３':'3','４':'4','５':'5','６':'6','７':'7','８':'8','９':'9'}))
+                if re.fullmatch(r'[+-]?\d+,\d+',parse_text): parse_text=parse_text.replace(',','.')
+                if not re.fullmatch(r'[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?',parse_text): raise InvalidOperation
+                token=Decimal(parse_text)
                 z=token*factor
                 y=float(z)
                 if not math.isfinite(y) or (not y and z): raise InvalidOperation
             except (InvalidOperation,OverflowError):
                 flags.append('invalid');y=None;token=text
             if y is not None and ((lo is not None and y<lo) or (hi is not None and y>hi)): flags.append('outside')
+        if control: flags.append('control')
         r=dict(row=i,id=key,group=g,y=y,flags=flags)
         audit.append(r)
         if key not in missing: keys[key].append((r,(g,token)))
@@ -104,7 +115,7 @@ def clean(raw,c):
         active=[r for r in active if reason not in r['flags']]
         vals=[r['y'] for r in active if r['y'] is not None]
         cuts.append(dict(rule=reason,removed=before-len(active),remaining=len(active),numeric=summary(vals) if vals else None))
-    for r in audit:r['action']=r['flags'][0] if r['flags'] else 'keep'
+    for r in audit:r['action']=next((f for f in r['flags'] if f in ('conflict','duplicate','no_id','no_group','missing','censored','invalid','outside')),'keep')
     return audit,cuts
 
 def analyze(a,c):

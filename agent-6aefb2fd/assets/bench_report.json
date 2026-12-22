@@ -1,0 +1,120 @@
+{
+ "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+ "samples": [
+  {
+   "name": "example.csv (16 rows: dup key, missing, censored, malformed, outside bound, extreme 48)",
+   "baseline": {
+    "secs": 0.0114,
+    "n_rows_out": 13,
+    "checks": {
+     "c1_field_dict_applied": false,
+     "c2_missing_censored_split": false,
+     "c3_conflict_quarantine": false,
+     "c4_per_row_disposition": false,
+     "c5_group_stats_correct": true,
+     "c6_report_synced": false,
+     "c7_plot_valid": false,
+     "c8_independent_verify": false,
+     "c9_rerun_deterministic": true,
+     "c10_contract_check": false
+    }
+   },
+   "skill": {
+    "secs": 1.6395,
+    "flow_rc": 0,
+    "verify_out": "VERIFIED 16 records 9 eligible 2 groups",
+    "checks": {
+     "c1_field_dict_applied": true,
+     "c2_missing_censored_split": true,
+     "c3_conflict_quarantine": true,
+     "c4_per_row_disposition": true,
+     "c5_group_stats_correct": true,
+     "c6_report_synced": true,
+     "c7_plot_valid": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_contract_check": true
+    }
+   }
+  },
+  {
+   "name": "synthetic240.csv (240 rows: 6 missing, 4 censored, 2 malformed, 3 key conflicts, 1 extreme, 1 below bound)",
+   "baseline": {
+    "secs": 0.0135,
+    "n_rows_out": 229,
+    "checks": {
+     "c1_field_dict_applied": false,
+     "c2_missing_censored_split": false,
+     "c3_conflict_quarantine": false,
+     "c4_per_row_disposition": false,
+     "c5_group_stats_correct": true,
+     "c6_report_synced": false,
+     "c7_plot_valid": false,
+     "c8_independent_verify": false,
+     "c9_rerun_deterministic": true,
+     "c10_contract_check": false
+    }
+   },
+   "skill": {
+    "secs": 1.9594,
+    "flow_rc": 0,
+    "verify_out": "VERIFIED 240 records 223 eligible 3 groups",
+    "checks": {
+     "c1_field_dict_applied": true,
+     "c2_missing_censored_split": true,
+     "c3_conflict_quarantine": true,
+     "c4_per_row_disposition": true,
+     "c5_group_stats_correct": true,
+     "c6_report_synced": true,
+     "c7_plot_valid": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_contract_check": true
+    }
+   }
+  },
+  {
+   "name": "s3.db (example.csv mirrored into read-only SQLite snapshot)",
+   "baseline": {
+    "secs": null,
+    "n_rows_out": null,
+    "checks": {},
+    "note": "baseline reads CSV only; skill adds the database branch"
+   },
+   "skill": {
+    "secs": 1.6751,
+    "flow_rc": 0,
+    "verify_out": "VERIFIED 16 records 9 eligible 2 groups",
+    "checks": {
+     "c1_field_dict_applied": true,
+     "c2_missing_censored_split": true,
+     "c3_conflict_quarantine": true,
+     "c4_per_row_disposition": true,
+     "c5_group_stats_correct": true,
+     "c6_report_synced": true,
+     "c7_plot_valid": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_contract_check": true
+    }
+   }
+  }
+ ],
+ "totals": {
+  "checks": [
+   "c1_field_dict_applied",
+   "c2_missing_censored_split",
+   "c3_conflict_quarantine",
+   "c4_per_row_disposition",
+   "c5_group_stats_correct",
+   "c6_report_synced",
+   "c7_plot_valid",
+   "c8_independent_verify",
+   "c9_rerun_deterministic",
+   "c10_contract_check"
+  ],
+  "baseline_pass": 4,
+  "skill_pass": 20,
+  "samples_compared": 2
+ }
+}

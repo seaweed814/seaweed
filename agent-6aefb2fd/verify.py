@@ -1,10 +1,16 @@
 """Independent checks on persisted outputs. No import from flow."""
 from pathlib import Path
-import hashlib, json, math, sqlite3, sys, statistics, xml.etree.ElementTree as ET
+import hashlib, json, math, re, sqlite3, sys, statistics, xml.etree.ElementTree as ET
 from collections import Counter
 
 def check(b,msg):
     if not b:raise ValueError(msg)
+
+_TR=str.maketrans({'−':'-','－':'-','–':'-','．':'.','＋':'+','０':'0','１':'1','２':'2','３':'3','４':'4','５':'5','６':'6','７':'7','８':'8','９':'9'})
+def fnum(s):
+    s=str(s).strip().translate(_TR)
+    if re.fullmatch(r'[+-]?\d+,\d+',s): s=s.replace(',','.')
+    return float(s)
 
 def verify(d,final=False):
     def get(k):return json.loads((d/(k+'.json')).read_text(encoding='utf8'))
@@ -26,8 +32,9 @@ def verify(d,final=False):
     db.execute('create table obs(i integer primary key,g text,x real)')
     for r in rows:
         src=raw[r['row']-1]
-        x=float(src[m['y']])*c['factor']
-        check(str(src[m['group']]).strip()==r['group'] and math.isclose(x,r['y'],rel_tol=1e-12),'source mapping')
+        x=fnum(src[m['y']])*c['factor']
+        gv=''.join(' ' if ord(ch)<32 else ch for ch in str(src[m['group']]).strip())
+        check(gv==r['group'] and math.isclose(x,r['y'],rel_tol=1e-12),'source mapping')
         db.execute('insert into obs values (?,?,?)',(r['row'],r['group'],x))
     report=(d/'report.md').read_text(encoding='utf8')
     check(len(stats)==db.execute('select count(distinct g) from obs').fetchone()[0],'groups')

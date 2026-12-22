@@ -1,5 +1,5 @@
 """Auditable continuous endpoint contrasts. Python 3.10+, NumPy and SciPy."""
-import csv, sys, json, sqlite3, hashlib, math, shutil, platform, html
+import csv, io, re, sys, json, sqlite3, hashlib, math, shutil, platform, html
 from pathlib import Path
 from collections import Counter, defaultdict
 from itertools import combinations
@@ -30,10 +30,16 @@ def read(p,c):
             rows=cur.fetchall()
             meta=dict(sql=sql,schema=db.execute("PRAGMA table_info("+quoted+")").fetchall(),sqlite=sqlite3.sqlite_version)
     else:
-        with p.open(encoding=c.get("encoding","utf-8-sig"),newline="") as f:
-            reader=csv.reader(f,delimiter=c.get("delimiter",","),strict=True)
-            h=next(reader,[])
-            rows=list(reader)
+        data=p.read_bytes()
+        enc=c.get("encoding","utf-8-sig")
+        try:
+            text=data.decode(enc,errors="strict")
+        except UnicodeDecodeError:
+            if data[:2] in (b'\xff\xfe',b'\xfe\xff'): text=data.decode("utf-16",errors="strict")
+            else: raise
+        reader=csv.reader(io.StringIO(text,newline=""),delimiter=c.get("delimiter",","),strict=True)
+        h=next(reader,[])
+        rows=list(reader)
         meta=dict(columns=h)
     check(len(h)==len(set(h)) and set([c["id"],c["group"],c["outcome"]])<=set(h),"ambiguous or missing columns")
     check(all(len(r)==len(h) for r in rows),"ragged input")
@@ -53,9 +59,15 @@ def prepare(rows,c):
         if v is None or str(v).strip() in c["missing"]:
             t["action"]="missing"
             continue
-        try: x=float(v)
+        try:
+            sv=str(v).strip().translate(str.maketrans({'−':'-','－':'-','–':'-','．':'.','＋':'+','０':'0','１':'1','２':'2','３':'3','４':'4','５':'5','６':'6','７':'7','８':'8','９':'9'}))
+            if re.fullmatch(r'[+-]?\d+,\d+',sv): sv=sv.replace(',','.')
+            x=float(sv)
         except (ValueError,TypeError): t["action"]="invalid"; continue
-        if not math.isfinite(x) or not c.get("minimum",-math.inf)<=x<=c.get("maximum",math.inf):
+        lo=c.get("minimum");hi=c.get("maximum")
+        if lo is None: lo=-math.inf
+        if hi is None: hi=math.inf
+        if not math.isfinite(x) or not lo<=x<=hi:
             t["action"]="invalid"
         else: t["value"]=x
     for group in by.values():
