@@ -31,6 +31,10 @@ with tempfile.TemporaryDirectory() as temp:
     for k,x in dict(difference=2,df=6,t=math.sqrt(24/5),standardized=2/math.sqrt(5/3),p=23/324).items():
         check(abs(z[k]-x)<1e-10,k)
     check(z["ci"][0]<0<z["ci"][1],"interval")
+    check(z["standardized_ci"][0]<z["standardized"]<z["standardized_ci"][1],"standardized interval")
+    check(abs(z["hedges_g"]-z["standardized"]*(1-3/(4*z["df"]-1)))<1e-12,"hedges g")
+    g0=a["accounting"]["by_group"][0]
+    check(g0["included"]==4 and g0["missing"]==1 and abs(g0["missing_rate"]-1/6)<1e-12,"group ledger")
     check(test("db",table="measurements")==a,"CSV/SQLite")
     check(test("again")==a,"replay")
     b=test("pairs","1,A,1\n2,A,2\n3,A,1\n2,B,5\n3,B,3\n1,B,2\n4,A,0\n",design="paired")
@@ -38,6 +42,8 @@ with tempfile.TemporaryDirectory() as temp:
     c=test("multi",source.read_text().split("\n",1)[1].rstrip()+"\n11,C,6\n12,C,7\n13,C,8\n",groups=["B","A","C"])
     check(c["welch_anova"]["df1"]==2 and len(c["comparisons"])==3,"multi")
     check(test("rank",method="rank")["comparisons"][0]["rank"]["U"]==14,"rank")
+    rb=test("rank_boot",method="rank",rank_ci=True,seed=7)["comparisons"][0]["rank"]
+    check("ci" in rb and rb["ci"][0]<=rb["ci"][1] and rb["degenerate_fraction"]>=0,"rank bootstrap interval")
     d=test("conflict","1,A,2\n1,A,4\n2,A,4\n3,B,1\n4,B,1\n")
     check(d["actions"]["conflict"]==2 and "reason" in d["comparisons"][0],"conflict")
     e=test("outlier","1,A,1\n2,A,2\n3,A,3\n4,A,4\n5,A,99\n6,B,1\n7,B,1\n")

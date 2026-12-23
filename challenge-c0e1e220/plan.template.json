@@ -1,0 +1,23 @@
+{
+ "_note": "复制为 plan.json 后把尖括号占位替换成实际列名/取值；不用的可选键整行删掉。分组设计用 id/group/outcome；关联设计把 group/outcome 换成 x/y 且 design=association；列联表换成 row/col 且 design=contingency。字段含义见 SKILL.md 计算器接口。",
+ "source": "<工单/字典出处，如 protocol.pdf §3.2 或 data_dictionary.md 第 14 行>",
+ "id": "<受试者/样品 ID 列>",
+ "group": "<分组列>",
+ "outcome": "<连续终点列>",
+ "unit": "<已统一的量纲，如 mm>",
+ "groups": ["<第一组：被减数>", "<第二组：减数>"],
+ "design": "independent",
+ "method": "mean",
+ "alpha": 0.05,
+ "missing": ["", "NA"],
+ "minimum": 0,
+ "maximum": null,
+ "dedup": "review",
+ "figure": "strip",
+ "correction": "bonferroni",
+ "equal_var": false,
+ "sensitivity": false,
+ "seed": 20261223,
+ "missing_warn": null,
+ "rank_ci": false
+}

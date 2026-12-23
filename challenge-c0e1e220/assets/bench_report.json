@@ -15,7 +15,7 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0048,
+    "secs": 0.005,
     "out": {
      "t": 2.5342103744997617,
      "p": 0.03502506490973376
@@ -25,7 +25,7 @@
     }
    },
    "skill": {
-    "secs": 0.7466,
+    "secs": 0.7314,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -55,7 +55,7 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0017,
+    "secs": 0.0021,
     "out": {
      "t": 0.3877073706746429,
      "p": 0.6997290481273261
@@ -65,7 +65,7 @@
     }
    },
    "skill": {
-    "secs": 0.7179,
+    "secs": 0.7414,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -99,7 +99,7 @@
     "note": "baseline is independent-t only"
    },
    "skill": {
-    "secs": 0.7178,
+    "secs": 0.7127,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -134,7 +134,7 @@
     "note": "baseline reads CSV only"
    },
    "skill": {
-    "secs": 0.6983,
+    "secs": 0.7157,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -169,7 +169,7 @@
     "note": "baseline is two-group t only"
    },
    "skill": {
-    "secs": 0.6942,
+    "secs": 0.7283,
     "rc": 0,
     "checks": {},
     "out": "verified 41 {'missing': 2, 'invalid': 1, 'include': 37, 'duplicate': 1}"
@@ -192,7 +192,7 @@
     "note": "baseline has no multiplicity or ANOVA"
    },
    "skill": {
-    "secs": 0.7853,
+    "secs": 0.7319,
     "rc": 0,
     "checks": {},
     "out": "verified 48 {'missing': 1, 'include': 47}"
@@ -231,6 +231,15 @@
   "q4_group_direction_question": true,
   "q5_unit_question_when_no_unit_column": true,
   "q6_no_questions_without_auto": true
+ },
+ "v415_checks": {
+  "e1_standardized_ci_endpoints_hit_alpha": true,
+  "e2_hedges_g_relation": true,
+  "e3_paired_dz_ci_is_noncentral_t": true,
+  "e4_group_ledger_matches_audit": true,
+  "e5_missing_warn_flags_only_over_threshold": true,
+  "e6_bootstrap_rank_ci_opt_in_and_reproducible": true,
+  "e7_cramers_v_ci_brackets_v": true
  },
  "v411_checks": {
   "a1_auto_detects_paired": true,

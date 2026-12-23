@@ -118,6 +118,77 @@ def describe(x,alpha):
             if len(x)>2:d["skew"]=stats.skew(x,bias=False)
     return d
 
+def accounting(audit,labels):
+    """Per-group row ledger: how many rows arrived, how many were usable, how many were dropped and why."""
+    out=[]
+    for g in labels:
+        sub=[t for t in audit if t.get("group")==g]
+        c=Counter(t["action"] for t in sub)
+        n=len(sub)
+        rec=dict(label=g,n_rows=n,included=c.get("include",0),missing=c.get("missing",0),
+                 invalid=c.get("invalid",0),duplicate=c.get("duplicate",0),conflict=c.get("conflict",0),
+                 no_id=c.get("no_id",0),excluded=n-c.get("include",0),
+                 missing_rate=(c.get("missing",0)/n if n else None),
+                 excluded_rate=((n-c.get("include",0))/n if n else None))
+        if c.get("incomplete_pair"): rec["incomplete_pair"]=c["incomplete_pair"]
+        out.append(rec)
+    return out
+
+def _bracket_root(f,start,direction):
+    """Walk from start in direction (+1/-1) until f changes sign, then solve f=0."""
+    from scipy.optimize import brentq
+    x0=float(start);f0=f(x0)
+    if f0==0:return x0
+    step=1.0
+    for _ in range(60):
+        x1=x0+direction*step;f1=f(x1)
+        if f0*f1<0:return float(brentq(f,min(x0,x1),max(x0,x1),xtol=1e-12,rtol=1e-13,maxiter=200))
+        x0,f0=x1,f1;step*=2
+    raise ValueError("standardized CI bracket not found")
+
+def ncp_ci(t_obs,df,alpha):
+    """Two-sided 1-alpha CI for the noncentrality parameter of a noncentral t:
+    lower solves P(T>=t_obs|ncp)=alpha/2, upper solves P(T<=t_obs|ncp)=alpha/2."""
+    lo=_bracket_root(lambda x:stats.nct.sf(t_obs,df,x)-alpha/2,t_obs,-1)
+    hi=_bracket_root(lambda x:stats.nct.cdf(t_obs,df,x)-alpha/2,t_obs,+1)
+    return [lo,hi]
+
+def _monotone_root(f,lo,hi):
+    """f is decreasing on [lo,inf) with f(lo)>0; double hi until f<0, then solve."""
+    from scipy.optimize import brentq
+    h=float(hi);fh=f(h);n=0
+    while fh>0 and n<200:h=h*2 if h>0 else h+1;fh=f(h);n+=1
+    if fh>0:raise ValueError("root not bracketed")
+    return float(brentq(f,lo,h,xtol=1e-12,rtol=1e-13,maxiter=200))
+
+def ncx2_lam_ci(chi2,df,alpha):
+    """Two-sided 1-alpha CI for the noncentrality parameter of a chi-square (cdf decreasing in lambda)."""
+    f=lambda x:float(stats.ncx2.cdf(chi2,df,x))
+    c0=f(0.0)
+    lo=0.0 if c0<=1-alpha/2 else _monotone_root(lambda x:f(x)-(1-alpha/2),0.0,max(1.0,chi2))
+    hi=0.0 if c0<=alpha/2 else _monotone_root(lambda x:f(x)-alpha/2,0.0,max(1.0,chi2))
+    return lo,hi
+
+def boot_rank_ci(a,b,paired,seed,alpha,B=2000):
+    """Percentile bootstrap CI for the rank-biserial correlation. Pairs are resampled whole."""
+    rng=np.random.default_rng(0 if seed is None else int(seed))
+    vals=[];deg=0;n=len(a)
+    for _ in range(B):
+        if paired:
+            dd=(a-b)[rng.integers(0,n,size=n)]
+            nz=dd[dd!=0]
+            if len(nz)==0:deg+=1;continue
+            r=stats.rankdata(np.abs(nz));tp=float(r[nz>0].sum());tm=float(r[nz<0].sum())
+            vals.append((tp-tm)/(tp+tm) if tp+tm>0 else 0.0)
+        else:
+            aa=a[rng.integers(0,n,size=n)];bb=b[rng.integers(0,len(b),size=len(b))]
+            rk=stats.rankdata(np.concatenate([aa,bb]))
+            u=float(rk[:n].sum())-n*(n+1)/2
+            vals.append(2*u/(n*len(b))-1)
+    if not vals:return None,1.0
+    lo,hi=np.quantile(vals,[alpha/2,1-alpha/2])
+    return [float(lo),float(hi)],deg/B
+
 def _auto_kind(c):
     """design:auto -> which branch the plan's own fields point at."""
     if "row" in c and "col" in c: return "contingency"
@@ -242,7 +313,7 @@ def _auto_method(data,paired,alpha):
     return "mean",[f"Shapiro-Wilk does not reject normality in any group (smallest p={min(ps):.4g} >= alpha={alpha})",
                    f"smallest group n={min(sizes)}"],unver,extra
 
-def compare(a,b,paired,alpha,m,method,equal=False):
+def compare(a,b,paired,alpha,m,method,equal=False,rank_ci=False,seed=None):
     if min(len(a),len(b))<2:return dict(reason="insufficient observations")
     if paired:
         d=a-b
@@ -272,9 +343,19 @@ def compare(a,b,paired,alpha,m,method,equal=False):
     width=stats.t.isf(alpha/(2*m),df)*se
     ci=[delta-width,delta+width]
     name=("paired t" if paired else ("Student t" if equal else "Welch t"))
+    # Standardized effect size with a CI: invert the noncentral t (exact for paired t / Student t;
+    # Welch df plugged in for Welch t, which is an approximation). Same confidence as ci (1-alpha/m).
+    k=math.sqrt(len(d)) if paired else math.sqrt(len(a)*len(b)/(len(a)+len(b)))
+    nci=ncp_ci(t,df,alpha/m)
+    sd_ci=[nci[0]/k,nci[1]/k]
+    J=1-3/(4*df-1) if df>1 else 1.0
     result=dict(method=name,difference=delta,se=se,df=df,t=t,p=p,
                 p_bonferroni=min(1,p*m),ci=ci,confidence=1-alpha/m,standardized=delta/scale,
-                standardizer="dz" if paired else "pooled SD (Cohen d)",excludes_zero=bool(ci[0]>0 or ci[1]<0))
+                standardizer="dz" if paired else "pooled SD (Cohen d)",
+                standardized_ci=sd_ci,
+                standardized_ci_method=("noncentral t inversion" if (paired or equal) else "noncentral t inversion with Welch df (approximate)"),
+                hedges_g=delta/scale*J,hedges_g_ci=[sd_ci[0]*J,sd_ci[1]*J],hedges_g_correction=J,
+                excludes_zero=bool(ci[0]>0 or ci[1]<0))
     if abs(p*m-alpha)>1e-10:
         check(result["excludes_zero"]==(p*m<alpha),"CI and adjusted p disagree")
     if method=="rank":
@@ -290,6 +371,12 @@ def compare(a,b,paired,alpha,m,method,equal=False):
             result["rank"]=dict(method="Mann-Whitney",U=z.statistic,p=z.pvalue,
                                 rank_biserial=2*z.statistic/(len(a)*len(b))-1)
         result["rank"]["p_bonferroni"]=min(1,z.pvalue*m)
+        if rank_ci:
+            rci,deg=boot_rank_ci(np.asarray(a,dtype=float),np.asarray(b,dtype=float),paired,seed,alpha/m)
+            result["rank"].update(ci=rci,ci_confidence=1-alpha/m,degenerate_fraction=deg,
+                ci_method=("percentile bootstrap, B=2000, whole pairs resampled" if paired
+                           else "percentile bootstrap, B=2000, each group resampled independently"),
+                ci_seed=seed)
         result["mean_analysis"]="sensitivity only; CI targets mean, not ranks"
     return result
 
@@ -501,6 +588,10 @@ def run_contingency(src,cfg,c,out,auto=None):
         min_expected=float(expected.min()),cells_expected_lt5=int((expected<5).sum()),
         alpha=alpha,chi2=dict(stat=chi2,df=df,p=p,method="Pearson chi-square, no continuity correction"),
         cramers_v=math.sqrt(chi2/(n*min(len(rowlab)-1,len(collab)-1))))
+    kk=min(len(rowlab)-1,len(collab)-1)
+    lam_lo,lam_hi=ncx2_lam_ci(chi2,df,alpha)
+    res["cramers_v_ci"]=[math.sqrt(max(lam_lo,0.0)/(n*kk)),math.sqrt(max(lam_hi,0.0)/(n*kk))]
+    res["cramers_v_ci_method"]="noncentral chi-square inversion (two-sided 1-alpha)"
     decision="use_chi_square"
     if len(rowlab)==2 and len(collab)==2:
         yates=float(stats.chi2_contingency(table,correction=True)[0])
@@ -599,6 +690,17 @@ def run(src,cfg,out):
     check(counts["include"]==sum(map(len,data)) and len(rows)==sum(counts.values()),"accounting")
     result=dict(n_input=len(rows),actions=counts,unit=c["unit"],groups=[dict(label=g,**describe(x,alpha)) for g,x in zip(labels,data)],
                 alpha=alpha,primary=c["method"],comparisons=[],outliers_retained=[t["row"] for t in audit if "IQR_keep" in t["flags"]])
+    acc=accounting(audit,labels)
+    result["accounting"]=dict(by_group=acc,
+        missing_rate=(counts.get("missing",0)/len(rows) if rows else None),
+        excluded_rate=((len(rows)-counts["include"])/len(rows) if rows else None))
+    result["warnings"]=[]
+    mw=c.get("missing_warn")
+    if mw is not None:
+        check(isinstance(mw,(int,float)) and 0<=mw<=1,"missing_warn must be within [0,1]")
+        for rec in acc:
+            if rec["missing_rate"] is not None and rec["missing_rate"]>mw:
+                result["warnings"].append("missing rate %.3f exceeds %.3f in group %s (n_rows=%d); report the limit, do not impute"%(rec["missing_rate"],mw,rec["label"],rec["n_rows"]))
     if auto["requested"]["design"]=="auto" or auto["requested"]["method"]=="auto":
         auto["questions"]=_auto_questions(auto,unit=c["unit"],columns=meta.get("columns"),audit=audit)
         result["auto"]=auto
@@ -630,7 +732,8 @@ def run(src,cfg,out):
         for i,j in combinations(range(len(labels)),2):
             result["comparisons"].append(dict(first=labels[i],second=labels[j],
                 **compare(data[i],data[j],paired,alpha,math.comb(len(labels),2),c["method"],
-                          equal=bool(c.get("equal_var") is True))))
+                          equal=bool(c.get("equal_var") is True),
+                          rank_ci=bool(c.get("rank_ci") is True),seed=c.get("seed"))))
         corr=c.get("correction","bonferroni")
         check(corr in ("bonferroni","holm","bh"),"unknown correction")
         result["multiplicity"]=multiplicity(result["comparisons"],alpha,corr)
@@ -662,7 +765,7 @@ def run(src,cfg,out):
     save(out/"analysis.json",result)
     save(out/"run.json",dict(utc=datetime.now(timezone.utc).isoformat(),python=platform.python_version(),
         scipy=scipy.__version__,numpy=np.__version__,source_sha256=sha(src),source=src.name,
-        seed=c.get("seed"),random_used=False,files={p.name:sha(p) for p in out.iterdir()}))
+        seed=c.get("seed"),random_used=bool(c.get("rank_ci") is True and c["method"]=="rank"),files={p.name:sha(p) for p in out.iterdir()}))
     print("verified",len(rows),dict(counts))
 
 KIND_HINT={"input_missing":"核对路径与文件名；不要把它当成空数据继续统计",

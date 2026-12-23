@@ -12,6 +12,7 @@
 - 清洗：输入 `<n_input>` 行 → 纳入 `<actions.include>` 行；缺失 `<actions.missing>`、无效 `<actions.invalid>`、重复 `<actions.duplicate>`、冲突 `<actions.conflict>`
 - 去重口径：`<review / equal_first，以及工单依据>`
 - 缺失码：`<plan.missing 列表及其语义>`
+- 逐臂台账（`accounting.by_group`）：`<组名: n_rows / included / missing / missing_rate>` 逐组抄，超 `missing_warn` 的臂抄 `warnings` 原句
 
 ## 2 描述统计
 
@@ -28,12 +29,12 @@
 
 ## 4 推断结果（结论与区间绑定）
 
-| 比较 | 差值 / 效应量 | 置信区间 | 统计量 | df | p | p_adjusted |
-|---|---|---|---|---|---|---|
-| `<A − B>` | `<difference / rank_biserial / r>` | `<ci_low, ci_high>` | `<t / U / W>` | `<df>` | `<p>` | `<有则填>` |
+| 比较 | 差值 | 差值置信区间 | 标准化效应量（口径） | 效应量置信区间 | Hedges g | 统计量 | df | p | p_adjusted |
+|---|---|---|---|---|---|---|---|---|---|
+| `<A − B>` | `<difference>` | `<ci_low, ci_high>` | `<standardized，standardizer>` | `<standardized_ci 低, 高>` | `<hedges_g [低, 高]>` | `<t / U / W>` | `<df>` | `<p>` | `<有则填>` |
 
-**结论句写法**：在 `<单位>` 口径下，`<A>` 相对 `<B>` 的差值为 `<点估计>`（`<1−alpha>` CI `<下界>`～`<上界>`，`<检验名>` p=`<p>`）。
-区间跨 0 时写"未检出差异"，不写"等效"；秩检验写"分布位置差异"，不写"中位数差"。
+**结论句写法**：在 `<单位>` 口径下，`<A>` 相对 `<B>` 的差值为 `<点估计>`（`<1−alpha>` CI `<下界>`～`<上界>`，`<检验名>` p=`<p>`），标准化效应量 `<standardizer>` = `<standardized>`（CI `<standardized_ci 低>`～`<高>`）。
+区间跨 0 时写"未检出差异"，不写"等效"；秩检验写"分布位置差异"，不写"中位数差"；秩分支开了 `rank_ci:true` 时补 `rank_biserial` 及 `rank.ci`（B=2000 百分位自助，抄 `degenerate_fraction`）。
 
 ## 5 边界与未决
 
@@ -50,7 +51,8 @@ python3 analyze.py <源文件> <plan.json> <新目录>
 - 生效配置：`<plan_resolved.json（用了 auto 时）/ plan.json>`
 - 环境：Python `<版本>`、NumPy `<版本>`、SciPy `<版本>`
 - 中间件：`audit.json`（逐行去向）、`fields.json`（列与来源）、`included.csv`（纳入统计的行）
-- 本计算器无随机过程；`seed` 仅作记录。
+- 默认无随机过程，`seed` 仅作记录；`rank_ci:true` 时用 `seed` 做 B=2000 百分位自助（`run.json` 记 `random_used:true`，`rank.ci_seed` 与 `rank.degenerate_fraction` 一并抄）。
+- 列联表另抄 `cramers_v` 与 `cramers_v_ci`（非中心卡方反演）。
 
 ---
 

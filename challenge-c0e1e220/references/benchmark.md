@@ -126,6 +126,22 @@ v4.6 新增两个分支样本（不计入上表 10 项 CHECKS 合计，`v46_chec
 
 另新增 `references/report_template.md`（六段式结果报告模板，结论与效应量/区间绑定）。
 
+## v4.15 新增：效应量区间、逐臂缺失台账、自助秩区间、Cramér's V 区间
+
+样本：example（独立两组，Welch）、paired14（配对 dz）、paired14+rank_ci（秩自助）、synthetic60（逐臂缺失台账 + missing_warn）、s20 列联表（Cramér's V）。断言 7 项（v415_checks）：
+
+| 断言 | 校验内容 | 结果 |
+|---|---|---|
+| e1_standardized_ci_endpoints_hit_alpha | `standardized_ci` 包住点值，两端点对应的非中心 t 双尾 p 回代等于 alpha（1e−9） | 通过 |
+| e2_hedges_g_relation | `hedges_g` = d×(1−3/(4df−1))，`hedges_g_ci` 同比例缩放 | 通过 |
+| e3_paired_dz_ci_is_noncentral_t | 配对分支 `standardized` 为 dz，`standardized_ci` 端点按 dz×√n 回代 p=alpha | 通过 |
+| e4_group_ledger_matches_audit | `accounting.by_group` 的 n_rows / included / missing / missing_rate 与 audit.json 逐行重算一致，included 合计=各臂 n 合计 | 通过 |
+| e5_missing_warn_flags_only_over_threshold | 不写 missing_warn 时 warnings 为空；写 0.05 时只点名缺失率 0.067 的 A 臂 | 通过 |
+| e6_bootstrap_rank_ci_opt_in_and_reproducible | 不写 rank_ci 时 rank 无 ci；显式开启后有 ci 且落在 [−1,1]，同 seed 两次逐位相同，degenerate_fraction 有记录 | 通过 |
+| e7_cramers_v_ci_brackets_v | 列联表 `cramers_v_ci` 下界 ≤ 点值 ≤ 上界 ≤ 1 | 通过 |
+
+合计 **7/7**（不并入 35 项适用计数）。同时 base 35/35、v47 6/6、v48 8/8、v49 5/5、v410 5/5、v411 9/9、v414 6/6 保持全绿。另新增 `references/misuse_catalog.md` 与 `plan.template.json`（可复用资源，不参与断言）。
+
 ## 复跑
 
 ```sh

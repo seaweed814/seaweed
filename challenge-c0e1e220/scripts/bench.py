@@ -652,6 +652,75 @@ def main():
         "q6_no_questions_without_auto": "auto" not in af,
     }
     report["v414_checks"] = ch14
+    # ---- v415: effect-size CI (noncentral t), Hedges g, per-group ledger, bootstrap rank CI, Cramer's V CI ----
+    def p_at(t, df, ncp):
+        return 2 * min(st.nct.cdf(t, df, ncp), st.nct.sf(t, df, ncp))
+
+    w15 = out / "s15"; w15.mkdir(parents=True, exist_ok=True)
+    r15 = run_skill(src, dict(plan, source="v415-ci"), w15 / "skill")
+    a15 = json.loads((w15 / "skill" / "run1" / "analysis.json").read_text(encoding="utf8"))
+    c15 = a15["comparisons"][0]
+    sd15 = c15.get("standardized_ci") or [float("nan"), float("nan")]
+    n15 = [g["n"] for g in a15["groups"]][:2]
+    k15 = math.sqrt(n15[0] * n15[1] / sum(n15))
+    J15 = 1 - 3 / (4 * c15["df"] - 1)
+    ends15 = [p_at(c15["t"], c15["df"], sd15[0] * k15), p_at(c15["t"], c15["df"], sd15[1] * k15)]
+
+    w16 = out / "s16"; w16.mkdir(parents=True, exist_ok=True)
+    r16 = run_skill(src3, dict(plan3, source="v415-paired"), w16 / "skill")
+    a16 = json.loads((w16 / "skill" / "run1" / "analysis.json").read_text(encoding="utf8"))
+    c16 = a16["comparisons"][0]
+    sd16 = c16.get("standardized_ci") or [float("nan"), float("nan")]
+    k16 = math.sqrt(a16["groups"][0]["n"])
+    ends16 = [p_at(c16["t"], c16["df"], sd16[0] * k16), p_at(c16["t"], c16["df"], sd16[1] * k16)]
+
+    w17 = out / "s17"; w17.mkdir(parents=True, exist_ok=True)
+    plan17 = dict(plan3); plan17.update({"method": "rank", "rank_ci": True, "seed": 4242, "source": "v415-rankci"})
+    r17 = run_skill(src3, plan17, w17 / "skill")
+    a17 = json.loads((w17 / "skill" / "run1" / "analysis.json").read_text(encoding="utf8"))
+    rk17 = a17["comparisons"][0].get("rank", {})
+    w18 = out / "s18"; w18.mkdir(parents=True, exist_ok=True)
+    r18 = run_skill(src3, plan17, w18 / "skill")
+    a18 = json.loads((w18 / "skill" / "run1" / "analysis.json").read_text(encoding="utf8"))
+    rk18 = a18["comparisons"][0].get("rank", {})
+    ci17 = rk17.get("ci") or [float("nan"), float("nan")]
+
+    w19 = out / "s19"; w19.mkdir(parents=True, exist_ok=True)
+    plan19 = dict(plan2); plan19.update({"missing_warn": 0.05, "source": "v415-warn"})
+    r19 = run_skill(src2, plan19, w19 / "skill")
+    a19 = json.loads((w19 / "skill" / "run1" / "analysis.json").read_text(encoding="utf8"))
+    a2b = json.loads((w2 / "skill" / "run1" / "analysis.json").read_text(encoding="utf8"))
+    aud2 = json.loads((w2 / "skill" / "run1" / "audit.json").read_text(encoding="utf8"))
+    acc2 = a2b.get("accounting", {}).get("by_group", [])
+    acc_ok = len(acc2) == len(a2b.get("groups", []))
+    for rec in acc2:
+        sub = [t for t in aud2 if t.get("group") == rec["label"]]
+        acc_ok = acc_ok and rec["n_rows"] == len(sub)
+        acc_ok = acc_ok and rec["included"] == sum(1 for t in sub if t["action"] == "include")
+        acc_ok = acc_ok and rec["missing"] == sum(1 for t in sub if t["action"] == "missing")
+        acc_ok = acc_ok and abs(rec["missing_rate"] - rec["missing"] / len(sub)) < 1e-12
+    acc_ok = acc_ok and sum(x["included"] for x in acc2) == sum(g["n"] for g in a2b.get("groups", []))
+
+    vci = ae.get("cramers_v_ci") or [float("nan"), float("nan")]
+    ch15 = {
+        "e1_standardized_ci_endpoints_hit_alpha": (r15["rc"] == 0 and sd15[0] <= c15["standardized"] <= sd15[1]
+                                                   and all(abs(p - a15["alpha"]) < 1e-9 for p in ends15)),
+        "e2_hedges_g_relation": (abs(c15.get("hedges_g", float("nan")) - c15["standardized"] * J15) < 1e-12
+                                 and abs(c15["hedges_g_ci"][0] - sd15[0] * J15) < 1e-12),
+        "e3_paired_dz_ci_is_noncentral_t": (r16["rc"] == 0 and sd16[0] <= c16["standardized"] <= sd16[1]
+                                            and all(abs(p - a16["alpha"]) < 1e-9 for p in ends16)),
+        "e4_group_ledger_matches_audit": (r15["rc"] == 0 and bool(acc_ok) and bool(acc2)
+                                          and all(x["missing_rate"] is not None for x in acc2)),
+        "e5_missing_warn_flags_only_over_threshold": (r19["rc"] == 0 and a2b.get("warnings") == []
+                                                      and len(a19.get("warnings", [])) == 1
+                                                      and "group A" in a19["warnings"][0]),
+        "e6_bootstrap_rank_ci_opt_in_and_reproducible": (r17["rc"] == 0 and "ci" not in rk10 and "ci" in rk17
+                                                          and -1 <= ci17[0] <= ci17[1] <= 1
+                                                          and rk17["ci"] == rk18.get("ci")
+                                                          and rk17.get("degenerate_fraction") is not None),
+        "e7_cramers_v_ci_brackets_v": (0 <= vci[0] <= ae.get("cramers_v", -1) <= vci[1] <= 1),
+    }
+    report["v415_checks"] = ch15
     report["v411_checks"] = ch11
     report["v410_checks"] = ch10
 
@@ -676,7 +745,8 @@ def main():
                           v48_pass=sum(1 for v in ch8.values() if v), v48_total=len(ch8),
                           v49_checks=ch9, v410_pass=sum(1 for v in ch10.values() if v), v410_total=len(ch10),
                           v411_pass=sum(1 for v in ch11.values() if v), v411_total=len(ch11),
-                          v414_pass=sum(1 for v in ch14.values() if v), v414_total=len(ch14)), ensure_ascii=False))
+                          v414_pass=sum(1 for v in ch14.values() if v), v414_total=len(ch14),
+                          v415_pass=sum(1 for v in ch15.values() if v), v415_total=len(ch15)), ensure_ascii=False))
     for smp in report["samples"]:
         bp = sum(1 for k in smp["applicable"] if smp["baseline"]["checks"].get(k))
         sp = sum(1 for k in smp["applicable"] if smp["skill"]["checks"].get(k))

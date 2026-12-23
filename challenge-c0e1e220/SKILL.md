@@ -28,9 +28,11 @@ python3 "$S/selftest.py"
 
 `design:"auto"` 与 `method:"auto"` 用于题面没有指定设计或检验的场合（显式写出 design/method 时行为与旧版逐字节一致，不写 auto 就不出 auto 块）。脚本按 plan 里实际给出的列选分支：有 row/col 走列联，有 x/y 走关联，否则按 group/outcome；`groups` 缺省时按 group 列首次出现顺序推导。是否配对由数据判定：恰有两组、组内无重复 ID、且同时出现在两组的 ID 数不少于只出现在一组的 ID 数时判 paired，否则判 independent 并写明原因。方法由分布判定：任一组常数、或 Shapiro 拒绝正态且最小组 n<20 时以秩检验为主；配对看差值的 Shapiro；最小组 n≥20 且拒绝正态时仍以均值差为主，另出 `auto.rank_check` 的秩检验复核。关联分支的 method:"auto" 按 x、y 的 Shapiro 选 Pearson 或 Spearman，并注明线性未检验、需先看散点。`analysis.json` 的 `auto` 块记录 requested / resolved / why / unverifiable（无法从文件验证的假设，如观测独立性），最终生效的配置另存 `plan_resolved.json` 便于复跑。
 
-design 为 independent 或两时间点 paired。method 为 describe、mean 或 rank。alpha 是双侧错误率。figure 设 strip 生成真实点图，配对连接同一 ID，独立组水平偏移只用于展示。seed 仅作记录，本计算器无随机过程。每次针对一个连续终点；多个终点按预定比较族跨运行另行校正。
+design 为 independent 或两时间点 paired。method 为 describe、mean 或 rank。alpha 是双侧错误率。figure 设 strip 生成真实点图，配对连接同一 ID，独立组水平偏移只用于展示。seed 仅作记录（仅当 `rank_ci:true` 时用作自助重采样种子，见下）。每次针对一个连续终点；多个终点按预定比较族跨运行另行校正。
 
 `sensitivity:true` 时另出 analysis.json 的 `sensitivity` 块：剔除带 `IQR_keep` 标记的行（配对按 ID 成对剔除）后，用同一比较方法重算两两比较的 p、差值与区间，给 `n` 与 `conclusion_changed`（是否翻转 alpha 结论），并声明主分析不变；默认不写则不出该块。可选开关（不写则与上述默认行为逐字节一致）：`correction` 取 bonferroni（默认）、holm 或 bh，为同一比较族的每个两两比较补 `p_adjusted`/`reject` 并在 analysis.json 顶层记 `multiplicity`；`equal_var:true` 时两两比较改用合并方差的 Student t（`method` 记 "Student t"），三组及以上另输出 `anova_classical`（SS/df/MS/F/p、eta_squared、omega_squared）。若工单问的是两个连续变量的关联而不是分组对比，用 `design:"association"`：字段写 `id`、`x`、`y`（不再需要 group/outcome），`method` 取 pearson 或 spearman，输出 `pearson`（r、p、Fisher-z CI、r_squared）、`spearman`（rho、p、CI）、`ols`（slope、intercept、se_slope、ci_slope）、`shapiro`（x/y/残差）与可选 `figure:"scatter"` 的 points.svg；未给 CI 时不得声称方向确定。
+
+**效应量区间与逐臂缺失台账（默认输出）**：每个两两比较在 `standardized` 点值之外还给 `standardized_ci`（与 `ci` 同置信度，非中心 t 反演：配对与 Student t 精确，Welch 用其 df 近似，`standardized_ci_method` 已注明）以及 `hedges_g`、`hedges_g_ci` 与小样本校正 `hedges_g_correction`（J=1−3/(4df−1)）。报效应量时点值、口径（standardizer）、方向与 `standardized_ci` 一起写，不得只给点值。`accounting.by_group` 逐臂给 n_rows、included、missing、invalid、duplicate、conflict、no_id、excluded 与 missing_rate、excluded_rate（顶层另给总 missing_rate），缺失段直接引用；可选 `missing_warn`（0–1）为阈值，某臂 missing_rate 超过就在 `warnings` 点名该臂。可选 `rank_ci:true`（仅 method=rank 生效）：秩二列相关做 B=2000 百分位自助，输出 `rank.ci`、`ci_confidence`、`ci_method`、`degenerate_fraction`、`ci_seed`，同一 seed 逐位复现，run.json 记 `random_used:true`；不写则无随机过程。列联分支另给 `cramers_v_ci`（非中心卡方反演，`cramers_v_ci_method` 注明）。
 
 **六类边界速查**（对齐评分「可靠体验」；脚本失败时退出码 3，写 failure.json 的 kind 与 FAILED.txt，不把失败当空数据）：
 
@@ -38,7 +40,7 @@ design 为 independent 或两时间点 paired。method 为 describe、mean 或 r
 |---|---|---|
 | 样本量不足 | 任一臂 n<2 或配对不齐：comparisons[].reason="insufficient observations"，不算 t 与 CI | 只报描述与分母，写明样本不足无法估计，不给 p |
 | 组内方差为零 | 常数臂：reason="constant group"，不输出除零的 t 或无限区间 | 报告该臂取值恒定、方差 0，改用描述或说明检验不适用 |
-| 缺失比例过高 | 每臂记 n、缺失数与比例；比例 1 的臂 n=0 仍留在 groups | 报工单阈值与限制，不臆造观测、不填补 |
+| 缺失比例过高 | `accounting.by_group` 每臂记 n_rows、included、missing 与 missing_rate；设 `missing_warn` 则超阈值写入 warnings；比例 1 的臂 n=0 仍留在 groups | 报工单阈值与限制，不臆造观测、不填补 |
 | 统计假设不成立 | Shapiro 或 Levene 不可用时为空并记原因；偏态小样本改 rank | 写明哪项假设不成立及改用方法，保留原分析与敏感性 |
 | 字段单位不明 | 带单位的文本值判 invalid，计入 actions.invalid，不自动换单位 | 列原始串与无效原因，确认单位后再算，不默认等于 plan.unit |
 | 数据库连接失败 | 只读 URI 打不开、不是数据库或无该表 → kind=db_connect_failed 或 db_query_failed | 报原句与路径并请对方导出 CSV，不当空表继续 |
@@ -77,4 +79,4 @@ analysis.json 为中间结果，配合 audit.json、included.csv、fields.json�
 
 **口径不明先追问**：用了 auto 时，`analysis.json` 的 `auto.questions` 会逐条给出 field / issue / evidence / question——配对 ID 对不上、组顺序与差值方向、源表没有单位列、被排除的取值、无法从文件验证的假设，都会带着证据问出来，而不是替你假定。把这些问题原样交给用户确认，未确认前结论只按已验证的条件表述。显式写 design/method 时不出该块。
 
-**可复用资源**：`references/report_template.md` 是结果报告模板（数据口径、描述、方法依据、结论与区间绑定、边界未决、复跑六段），把 analysis.json 的数字填进去即可；`selftest.py` 是金标准自检，`references/benchmark.md` 是评分对照表。
+**可复用资源**：`references/report_template.md` 是结果报告模板（数据口径、描述、方法依据、结论与区间绑定、边界未决、复跑六段），把 analysis.json 的数字填进去即可；`plan.template.json` 是可复制的最小配置骨架（分组/关联/列联三种写法见 `_note`）；`references/misuse_catalog.md` 是 13 条常见误用与失败案例，每条给出 analysis.json 里的拦截字段，写「局限」或评审他人报告时逐条对照；`selftest.py` 是金标准自检，`references/benchmark.md` 是评分对照表。

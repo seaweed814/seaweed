@@ -79,3 +79,11 @@ plan.json 支持 `design:"auto"` 与 `method:"auto"`：按实际给出的列自�
 - **主动追问而不是硬算**（对应创新增益原词「在字段口径不明时主动追问而不是硬算」）：用 auto 时 `analysis.json` 新增 `auto.questions`，逐条给 field / issue / evidence / question。触发条件都有证据：两组 ID 对不上时问是否同一受试者换了编号；组顺序按首次出现推得时问差值方向；源表没有单位列时问是否已统一到 plan 声明的单位；被排除的取值问是缺失码、删失、录入错误还是界限过严；无法从文件验证的假设逐条转成问句。显式写 design/method 时输出仍与旧版逐字节一致，不出该块。
 - **报告模板**：新增 `references/report_template.md`，六段式（数据口径 / 描述 / 方法与依据 / 结论与区间绑定 / 边界未决 / 复跑），并给出「区间跨 0 写未检出差异、不写等效」「秩检验写分布位置、不写中位数差」的结论句写法，对应生态贡献的「报告模板」。
 - bench 新增 v4.14 的 6 项断言（v414_checks）6/6：追问存在且字段齐全、每条都有证据、配对/组方向/单位三类问题按条件触发、不写 auto 时不出 auto 块。base 35/35、v47 6/6、v48 8/8、v49 5/5、v410 5/5、v411 9/9 不变。
+
+## 好效果（v4.15 增补：效应量配区间 + 逐臂缺失台账 + 误用清单）
+
+- **效应量不再是光杆点值**：每个两两比较新增 `standardized_ci`（非中心 t 反演，与 `ci` 同置信度；配对与 Student t 精确，Welch 用其 df 近似，`standardized_ci_method` 注明）、`hedges_g` / `hedges_g_ci` 与小样本校正 `hedges_g_correction`（J=1−3/(4df−1)）；列联分支新增 `cramers_v_ci`（非中心卡方反演）。对应题面「效应量：说明口径、方向与置信区间」。
+- **逐臂缺失台账落进产物**：新增 `accounting.by_group`（n_rows / included / missing / invalid / duplicate / conflict / no_id / excluded / missing_rate / excluded_rate）与顶层 missing_rate、excluded_rate，与 `audit.json` 逐行去向一致（bench 对照 audit 独立重算）；可选 `missing_warn` 阈值超限时写 `warnings`。补齐 SKILL 六类边界表承诺的「每臂记 n、缺失数与比例」，消除文档承诺与代码不一致。
+- **秩分支可选的区间**：`rank_ci:true` 时对秩二列相关做 B=2000 百分位自助（配对整对重抽），输出 `rank.ci` / `ci_confidence` / `ci_method` / `degenerate_fraction` / `ci_seed`，同一 seed 逐位复现，`run.json` 记 `random_used:true`；不写该键仍无随机过程、旧字段不变。
+- **生态资源**：新增 `references/misuse_catalog.md`（13 条常见误用与失败案例，每条给 analysis.json 里的拦截字段）、`plan.template.json`（可复制的最小配置骨架）；`references/report_template.md` 补效应量置信区间列、Hedges g 列与逐臂台账行。
+- bench 新增 v4.15 的 7 项断言（v415_checks）7/7：e1 非中心 t 区间端点回代 p=alpha；e2 Hedges g 与 d 的 J 换算；e3 配对 dz 区间；e4 逐臂台账与 audit 重算一致；e5 missing_warn 只点名超阈值臂；e6 自助秩区间需显式开启、不写时无 ci、同 seed 复现；e7 Cramér's V 区间包住点值。base 35/35、v47 6/6、v48 8/8、v49 5/5、v410 5/5、v411 9/9、v414 6/6 不变。
