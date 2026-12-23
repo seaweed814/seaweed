@@ -76,7 +76,36 @@ python preview.py plan.json demo rendered
 同一组合成样本上的基础对照由本地 bench 复测完成（无模型调用、10 项机械检查），结果见 references/benchmark.md 与 assets/bench_report.json。基础对照按题面步骤自行实现，仅覆盖本作品已支持的动作：
 
 - paper->1 slide：基础对照通过 2/10，本作品通过 10/10
+- 本轮增补：英文与中文双语言的建稿+校验+真实 LibreOffice 渲染+review 链路均在本机通过，review 零问题；中文场景使用本机 Noto CJK 字体渲染并完成文字提取检查。
+- 本轮增补：真实 PDF 页面 200 dpi 裁图（Picture with Caption 布局、图片槽+图注绑定）建稿/校验/真实渲染全链路通过，渲染产物图片占位符含裁剪位图。
+- 加固：布局索引越界改为清晰报错；负向样本（低于最小字号、无图片槽布局放图、布局越界、编辑模式基础稿不匹配）四类均按预期拒绝。
 - paper->2 slides：基础对照通过 2/10，本作品通过 9/10
 - 本轮不改 SKILL.md 与核心脚本，仅补齐对照证据；负向探针（错页、错表号、单位变化、示意当实测、超页数超时、槽位缺失、原论文冒充导出等）均由 review 路径拦截。
 
 以上为本地合成接口测试，正式案例与基础 Agent 增益由平台统一评测。
+
+## 好效果（v4.1 增补）
+
+- 新增 `deck.py scaffold`：从真实论文逐页索引自动抽取含数字或图表号的候选主张句，绑定出处、锁与默认时间分配，草稿可直接进入 build/verify。实测 2 页样本 scaffold 0.23 s、build+verify 0.27 s；claim/quote/locator 均在源页可定位、锁非空且见于 claim（bench c11，1/1 通过）。
+- SKILL.md 增补隐藏案例速查：开工先锁定受众/时长/页数/模板/起始稿字段，用 scaffold 起步，交付页级证据映射、讲稿与真实渲染件，渲染器缺失时如实标注。
+- 旧样本复测无回归：S1/S2/S3 分数与用时同前，6 项负向探针 6/6 拦截，适用项合计 29/32。
+
+## 好效果（v4.2 增补）
+
+- deck.py 新增 `export`：从已核验的 build 自动生成交付包 delivery/slides.json（页级证据审计：claim/来源/秒数/boundary/可见字段）与 delivery/notes.md（讲稿）；可选传入 result.json 校验 case_id 一致，传入 contract.json（output_contract 键结构）时做递归结构拟合（空数组作通配），不符即失败。真实模板+真实 PDF 样本上正负向实测：无 result.json 时正常导出；case_id 不符、键结构不符均被拒绝。
+- SKILL.md 隐藏案例速查接入 export 交付门禁：不过关不得交付。
+
+## 好效果（v4.3 增补）
+
+- scaffold 备注模板从"SCAFFOLD replace 占位"升级为带定位提示的可构建草稿：explain=「Locate <locator> and walk through the evidence」、boundary/transition 为明确填空句，草稿可直接通过 preflight 与 build/verify，回放 Agent 无需先改写备注即可验证结构。bench S4 回归通过（c11 1/1）。
+
+## 好效果（v4.4 增补）
+
+- deck.py 新增 `mergeindex`：多来源页索引合并（`main=pA.json suppl=pB.json out.json` 显式 doc 键，须与 options.json 的 docs 一致）；scaffold 支持多文档绑定，逐页证据记 doc/page，plan.docs 含全部来源，preflight 逐页核对。bench S6 实测 2 来源 3 页 build+verify 通过。
+- scaffold 新增模板感知版式/槽位选择：options 传 "layouts"（inspect 输出）后自动选版式（首页标题版式、后续 content 版式；无占位符版式回退文本框 id:N 槽），依据写入 _scaffold.layout_basis；修掉了默认模板 Title Slide 也带 body 占位符导致的误选。bench S5 实测选出版式 [[0,0],[0,1]] 且 build+verify 通过。build 对 [母版,版式] 做双向越界校验。
+- bench 扩到 6 样本 31 项检查全绿（S5 版式感知、S6 多文档）。SKILL.md 速查补第 6/7 条。
+
+## 好效果（v4.5 增补）
+
+- 证据比对全面 NFKC 规范化：flat()/numbers() 将全角数字与标点（８１．３％ → 81.3%）统一为半角后再匹配，中文论文、全角数字的锁与出处照常生效。bench S7 实测中文全角论文 2 页 scaffold→build→verify 通过。
+- bench 新增 S8 edit 模式原生表格单元格编辑（cell 坐标、before 守卫、锁 8 ms），build/verify 通过、before 不符被精确拒绝。S7/S8 合计新增 2 项检查，全量 33/33。

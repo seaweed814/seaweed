@@ -44,3 +44,40 @@ prior 延续工作流 10/10（含未声明替换与风格漂移两个负向探�
 resvg-py 0.5.0 渲染 PNG 预览并逐项 SERIES VERIFIED。数字与复跑命令见
 references/benchmark.md，原始值 assets/bench_report.json。合成母版与平台
 正式素材无关。
+
+## 好效果（补充 2，2026-12-22）
+
+SKILL.md 增补「交付契约与验收速查」：正式案例要点按组织方公开说明对齐——
+先锁定图稿数量、待增补/替换图稿、指定对象与数量、素材对应关系、参考样式
+规则与 output_contract；交付三件套（可编辑 SVG+PNG 图稿、可复用素材对应
+关系与样式配置、符合合同的 result.json）；逐图核对节点数/方向/标签/图例/
+连线与保留区域，语义色、描边、字体与样式配置精确一致；模型或渲染器缺失
+时保留已完成部分并如实标注。本节不改变 series.py/brief.py 行为，不影响
+bench 复跑结果。
+
+## 好效果（补充 3，2026-12-22）
+
+新增 stylecheck.py：对成稿系列逐张统计 fill/stroke/stroke-width/font-family
+取值，按案例参考样式规则白名单硬校验，偏离即拒绝；无白名单时输出单图独有
+值警告。在 bench 的 2 图样本上实测：无白名单警告 0 条；白名单（5 语义色 +
+描边 + DejaVu Sans）通过；白名单去掉白色后精确报出两图均含 off-style
+#FFFFFF 并被拒绝。新增文件不影响 series.py/brief.py 与 bench 复跑。
+
+## 好效果（补充 4，2026-12-22）
+
+stylecheck.py 新增 `extract`：从参考图目录自动抽取候选风格白名单——SVG 取
+fill/stroke/stroke-width/font-family 属性值，PNG/JPG 位图取覆盖≥0.5% 的非
+白色主色。在 bench 的 2 图样本上实测抽取 7 个 fill（5 语义色+白+抗锯齿过渡
+色）、1 个 stroke、1 个 stroke-width、1 个 font-family；以该白名单做硬校验
+通过，去掉一个语义色后两图均被精确报出 off-style 并拒绝。白名单标注为草稿，
+人工确认语义映射后作为硬校验输入。SKILL.md 已接入。
+
+## 好效果（补充 5，2026-12-23）
+
+series.py 新增 series 契约审计：plan.json 声明顶层 "series" {"order"/
+"figures"/"direction"/"total_nodes" 均可选}，交付前 `series.py plan.json
+build --audit` 逐项核对 registry 与 plan 图稿一一对应、每图 count==节点数、
+方向与总量一致，漂移即失败并指明图 ID，通过后产出 audit.json 凭证。bench
+负向实测：方向漂移（声明 LR 而 fig2 为 TB）、节点总量漂移（声明 5 实际 6）
+均被精确拒绝；正样本 11/11、prior 样本 11/11 全绿。SKILL.md 交付契约速查
+第 5 条接入。

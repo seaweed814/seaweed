@@ -12,10 +12,12 @@
     "c6_editable_labels",
     "c7_preview_render",
     "c8_verify_pass",
-    "c10_rerun_deterministic"
+    "c10_rerun_deterministic",
+    "c11_series_audit",
+    "c12_audit_negative"
    ],
    "baseline": {
-    "secs": 0.0087,
+    "secs": 0.0002,
     "checks": {
      "c1_manifest_complete": false,
      "c2_chain_layout": false,
@@ -26,11 +28,13 @@
      "c7_preview_render": false,
      "c8_verify_pass": false,
      "c9_prior_guard": false,
-     "c10_rerun_deterministic": true
+     "c10_rerun_deterministic": true,
+     "c11_series_audit": false,
+     "c12_audit_negative": false
     }
    },
    "skill": {
-    "secs": 0.4451,
+    "secs": 0.3131,
     "rc": 0,
     "checks": {
      "c1_manifest_complete": true,
@@ -42,7 +46,9 @@
      "c7_preview_render": true,
      "c8_verify_pass": true,
      "c9_prior_guard": false,
-     "c10_rerun_deterministic": true
+     "c10_rerun_deterministic": true,
+     "c11_series_audit": true,
+     "c12_audit_negative": true
     }
    }
   },
@@ -58,10 +64,11 @@
     "c7_preview_render",
     "c8_verify_pass",
     "c9_prior_guard",
-    "c10_rerun_deterministic"
+    "c10_rerun_deterministic",
+    "c11_series_audit"
    ],
    "baseline": {
-    "secs": 0.0098,
+    "secs": 0.0001,
     "checks": {
      "c1_manifest_complete": false,
      "c2_chain_layout": false,
@@ -72,11 +79,13 @@
      "c7_preview_render": false,
      "c8_verify_pass": false,
      "c9_prior_guard": false,
-     "c10_rerun_deterministic": true
+     "c10_rerun_deterministic": true,
+     "c11_series_audit": false,
+     "c12_audit_negative": false
     }
    },
    "skill": {
-    "secs": 0.4723,
+    "secs": 0.2622,
     "rc": 0,
     "checks": {
      "c1_manifest_complete": true,
@@ -88,7 +97,9 @@
      "c7_preview_render": true,
      "c8_verify_pass": true,
      "c9_prior_guard": true,
-     "c10_rerun_deterministic": true
+     "c10_rerun_deterministic": true,
+     "c11_series_audit": true,
+     "c12_audit_negative": false
     }
    }
   }
@@ -104,11 +115,13 @@
    "c7_preview_render",
    "c8_verify_pass",
    "c9_prior_guard",
-   "c10_rerun_deterministic"
+   "c10_rerun_deterministic",
+   "c11_series_audit",
+   "c12_audit_negative"
   ],
   "baseline_pass": 4,
-  "skill_pass": 19,
-  "baseline_applicable": 19,
-  "skill_applicable": 19
+  "skill_pass": 22,
+  "baseline_applicable": 22,
+  "skill_applicable": 22
  }
 }

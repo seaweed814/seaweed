@@ -15,7 +15,7 @@ import deck
 CHECKS = ["c1_plan_preflight", "c2_evidence_binding", "c3_locks_numbers",
           "c4_template_integrity", "c5_placeholder_binding", "c6_notes_generated",
           "c7_audit_replay", "c8_render_text", "c9_review_pass",
-          "c10_negative_intercepts"]
+          "c10_negative_intercepts", "c11_scaffold_claims"]
 
 def fixtures(d: Path):
     from pptx import Presentation
@@ -244,7 +244,7 @@ def main():
     ch1["c10_negative_intercepts"] = all(pr.values())
     report["samples"].append({
         "name": "paper->1 slide (claim+body, locks 8 ms/Table A, result)",
-        "applicable": CHECKS,
+        "applicable": [c for c in CHECKS if c != "c11_scaffold_claims"],
         "baseline": {"secs": round(b1["secs"], 4),
                      "checks": check_baseline(out / "s1" / "base", plan1)},
         "skill": {"secs": round(f1["secs"], 4), "rc": f1["rc"], "checks": ch1}})
@@ -291,7 +291,7 @@ def main():
     ch2["c10_negative_intercepts"] = None
     report["samples"].append({
         "name": "paper->2 slides (measured result + method, per-slide evidence)",
-        "applicable": [c for c in CHECKS if c != "c10_negative_intercepts"],
+        "applicable": [c for c in CHECKS if c != "c11_scaffold_claims"],
         "baseline": {"secs": round(b2["secs"], 4),
                      "checks": check_baseline(out / "s2" / "base", plan2)},
         "skill": {"secs": round(f2["secs"], 4), "rc": f2["rc"], "checks": ch2}})
@@ -323,10 +323,186 @@ def main():
     ch3["c10_negative_intercepts"] = None
     report["samples"].append({
         "name": "numbers/units slide (20 °C..40 °C sourced and locked)",
-        "applicable": [c for c in CHECKS if c != "c10_negative_intercepts"],
+        "applicable": [c for c in CHECKS if c != "c11_scaffold_claims"],
         "baseline": {"secs": None, "checks": {},
                      "note": "baseline omits body fields and unit sourcing"},
         "skill": {"secs": round(f3["secs"], 4), "rc": f3["rc"], "checks": ch3}})
+
+    # S4 scaffold from a real page index
+    d4 = out / "s4fx"
+    fixtures(d4)
+    (d4 / "paper4.txt").write_text(
+        "We ran 12 trials. Fig. 2 shows accuracy improved from 81.3% to 92.5%.\n\f"
+        "Table 1 lists the hyper-parameters. The runtime decreased by 3.2 s per epoch.",
+        encoding="utf8")
+    opts = dict(case_id="bench-s4", audience="reviewers", doc="pilot",
+                doc_file="paper4.txt", base="empty.pptx", limit=2, seconds=60, min_pt=18)
+    (d4 / "options.json").write_text(json.dumps(opts), encoding="utf8")
+    run_cmd([str(ROOT / "deck.py"), "index", "paper4.txt", "pages4.json"], cwd=d4)
+    r4 = run_cmd([str(ROOT / "deck.py"), "scaffold", "pages4.json", "options.json",
+                  "scaffold.json"], cwd=d4)
+    sc = json.loads((d4 / "scaffold.json").read_text(encoding="utf8"))
+    pages4 = [p["text"] for p in json.loads((d4 / "pages4.json").read_text(encoding="utf8"))]
+    flat4 = " ".join(" ".join(t.split()) for t in pages4)
+    ok4 = (r4["rc"] == 0 and len(sc["slides"]) == 2 and
+           sum(x["seconds"] for x in sc["slides"]) <= opts["seconds"])
+    for sl in sc["slides"]:
+        src = sl["sources"][0]
+        locks = sl["fields"][0]["locks"]
+        ok4 = ok4 and sl["claim"] in flat4 and src["quote"] in flat4 and src["locator"] in flat4
+        ok4 = ok4 and bool(locks) and all(x in sl["claim"] for x in locks)
+    rb = run_cmd([str(ROOT / "deck.py"), "build", "scaffold.json", "sc4out"], cwd=d4)
+    ok4 = ok4 and rb["rc"] == 0 and (d4 / "sc4out" / "talk.pptx").exists() \
+        and (d4 / "sc4out" / "evidence.json").exists()
+    report["samples"].append({
+        "name": "scaffold: real page index -> draft plan -> build+verify (2 slides)",
+        "applicable": ["c11_scaffold_claims"],
+        "baseline": {"secs": None, "checks": {}, "note": "baseline has no scaffold"},
+        "skill": {"secs": None, "rc": r4["rc"], "checks": {"c11_scaffold_claims": ok4}}})
+
+    # S5 layout-aware scaffold from inspected template
+    d5 = out / "s5fx"
+    fixtures(d5)
+    (d5 / "paper4.txt").write_text(
+        "We ran 12 trials. Fig. 2 shows accuracy improved from 81.3% to 92.5%.\n\f"
+        "Table 1 lists the hyper-parameters. The runtime decreased by 3.2 s per epoch.",
+        encoding="utf8")
+    run_cmd([str(ROOT / "deck.py"), "index", "paper4.txt", "pages4.json"], cwd=d5)
+    run_cmd([str(ROOT / "deck.py"), "inspect", "empty.pptx", "layouts.json"], cwd=d5)
+    opts5 = dict(case_id="bench-s5", audience="reviewers", doc="pilot",
+                 doc_file="paper4.txt", base="empty.pptx", limit=2, seconds=60,
+                 min_pt=18, layouts="layouts.json")
+    (d5 / "options.json").write_text(json.dumps(opts5), encoding="utf8")
+    r5 = run_cmd([str(ROOT / "deck.py"), "scaffold", "pages4.json", "options.json",
+                  "scaffold.json"], cwd=d5)
+    ok5 = False
+    if r5["rc"] == 0:
+        sc5 = json.loads((d5 / "scaffold.json").read_text(encoding="utf8"))
+        ok5 = ([s["layout"] for s in sc5["slides"]] == [[0, 0], [0, 1]]
+               and len(sc5["_scaffold"]["layout_basis"]) == 2
+               and all("ph:0" in b or "id:" in b for b in sc5["_scaffold"]["layout_basis"]))
+        rb5 = run_cmd([str(ROOT / "deck.py"), "build", "scaffold.json", "sc5out"], cwd=d5)
+        ok5 = ok5 and rb5["rc"] == 0 and (d5 / "sc5out" / "talk.pptx").exists()
+    report["samples"].append({
+        "name": "layout-aware scaffold (inspected template, title+content)",
+        "applicable": ["c11_scaffold_claims"],
+        "baseline": {"secs": None, "checks": {}, "note": "baseline has no scaffold"},
+        "skill": {"secs": None, "rc": r5["rc"], "checks": {"c11_scaffold_claims": ok5}}})
+
+    # S6 multi-document scaffold (mergeindex -> doc-bound slides)
+    d6 = out / "s6fx"
+    fixtures(d6)
+    (d6 / "paper4.txt").write_text(
+        "We ran 12 trials. Fig. 2 shows accuracy improved from 81.3% to 92.5%.\n\f"
+        "Table 1 lists the hyper-parameters. The runtime decreased by 3.2 s per epoch.",
+        encoding="utf8")
+    (d6 / "suppl.txt").write_text(
+        "Appendix. The variance shrank by 40% after tuning.", encoding="utf8")
+    run_cmd([str(ROOT / "deck.py"), "index", "paper4.txt", "pA.json"], cwd=d6)
+    run_cmd([str(ROOT / "deck.py"), "index", "suppl.txt", "pB.json"], cwd=d6)
+    r_m = run_cmd([str(ROOT / "deck.py"), "mergeindex", "pilot=pA.json", "suppl=pB.json",
+                   "pagesM.json"], cwd=d6)
+    opts6 = dict(case_id="bench-s6", audience="reviewers",
+                 docs={"pilot": "paper4.txt", "suppl": "suppl.txt"},
+                 base="empty.pptx", limit=3, seconds=90, min_pt=18)
+    (d6 / "options.json").write_text(json.dumps(opts6), encoding="utf8")
+    r6 = run_cmd([str(ROOT / "deck.py"), "scaffold", "pagesM.json", "options.json",
+                  "scaffold.json"], cwd=d6)
+    ok6 = r_m["rc"] == 0 and r6["rc"] == 0
+    if ok6:
+        sc6 = json.loads((d6 / "scaffold.json").read_text(encoding="utf8"))
+        texts6 = {k: deck.flat((d6 / v).read_text(encoding="utf8"))
+                  for k, v in opts6["docs"].items()}
+        ok6 = (len(sc6["slides"]) == 3 and set(sc6["docs"]) == set(opts6["docs"]))
+        for sl in sc6["slides"]:
+            src = sl["sources"][0]
+            ok6 = ok6 and src["doc"] in texts6 and src["quote"] in texts6[src["doc"]]
+        rb6 = run_cmd([str(ROOT / "deck.py"), "build", "scaffold.json", "sc6out"], cwd=d6)
+        ok6 = ok6 and rb6["rc"] == 0 and (d6 / "sc6out" / "talk.pptx").exists()
+    report["samples"].append({
+        "name": "multi-doc scaffold (2 sources, doc-bound evidence)",
+        "applicable": ["c11_scaffold_claims"],
+        "baseline": {"secs": None, "checks": {}, "note": "baseline has no scaffold"},
+        "skill": {"secs": None, "rc": r6["rc"], "checks": {"c11_scaffold_claims": ok6}}})
+
+    # S7 Chinese paper with full-width digits/punctuation (NFKC evidence binding)
+    d7 = out / "s7fx"
+    fixtures(d7)
+    (d7 / "paper_zh.txt").write_text(
+        "我们进行了１２次试验。图2显示精度从８１．３％提高到９２．５％。\n\f"
+        "表1列出了全部超参数与搜索范围。每轮运行时间减少３．２秒。",
+        encoding="utf8")
+    opts7 = dict(case_id="bench-s7", audience="reviewers", doc="pilot",
+                 doc_file="paper_zh.txt", base="empty.pptx", limit=2, seconds=60,
+                 min_pt=18)
+    (d7 / "options.json").write_text(json.dumps(opts7), encoding="utf8")
+    run_cmd([str(ROOT / "deck.py"), "index", "paper_zh.txt", "pages7.json"], cwd=d7)
+    r7 = run_cmd([str(ROOT / "deck.py"), "scaffold", "pages7.json", "options.json",
+                  "scaffold.json"], cwd=d7)
+    ok7 = False
+    if r7["rc"] == 0:
+        sc7 = json.loads((d7 / "scaffold.json").read_text(encoding="utf8"))
+        texts7 = deck.flat((d7 / "paper_zh.txt").read_text(encoding="utf8"))
+        ok7 = len(sc7["slides"]) == 2
+        for sl in sc7["slides"]:
+            src = sl["sources"][0]
+            locks = sl["fields"][0]["locks"]
+            ok7 = ok7 and deck.flat(src["quote"]) in texts7 and bool(locks) \
+                and all(x in deck.flat(sl["claim"]) for x in locks)
+        rb7 = run_cmd([str(ROOT / "deck.py"), "build", "scaffold.json", "sc7out"], cwd=d7)
+        ok7 = ok7 and rb7["rc"] == 0 and (d7 / "sc7out" / "talk.pptx").exists()
+    report["samples"].append({
+        "name": "Chinese full-width paper (NFKC locks/refs, 2 slides)",
+        "applicable": ["c11_scaffold_claims"],
+        "baseline": {"secs": None, "checks": {}, "note": "baseline has no scaffold"},
+        "skill": {"secs": None, "rc": r7["rc"], "checks": {"c11_scaffold_claims": ok7}}})
+
+    # S8 edit-mode native table cell + negative before-mismatch probe
+    d8 = out / "s8fx"
+    fixtures(d8)
+    from pptx import Presentation
+    from pptx.util import Inches
+    prs = Presentation()
+    s1 = prs.slides.add_slide(prs.slide_layouts[1])
+    s1.shapes.title.text = "Table evidence"
+    tbl = s1.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(8), Inches(1)).table
+    tbl.cell(0, 0).text = "r1c1"; tbl.cell(0, 1).text = "r1c2"
+    tbl.cell(1, 0).text = "r2c1"; tbl.cell(1, 1).text = "8 ms"
+    tid = s1.shapes[-1].shape_id
+    s1.notes_slide.notes_text_frame.text = "base notes"
+    prs.save(d8 / "start.pptx")
+    plan8 = dict(case_id="bench-s8", audience="reviewers", mode="edit",
+                 base="start.pptx", docs={"pilot": "example.txt"}, limit=1, exact=1,
+                 seconds=45, min_pt=18,
+                 slides=[dict(layout=[0, 1], seconds=35, claim="Table evidence",
+                              sources=[dict(doc="pilot", page=1, locator="Table A",
+                                            quote="The reference clock lagged by 8 ms on the bench.",
+                                            kind="measured")],
+                              fields=[dict(slot="ph:0", text="Table evidence",
+                                           before="Table evidence", refs=[0], pt=24),
+                                      dict(slot="id:" + str(tid), cell=[2, 2],
+                                           before="8 ms", text="8 ms (bench)",
+                                           refs=[0], locks=["8 ms"])],
+                              before_notes="base notes",
+                              explain="Point to the changed cell.",
+                              boundary="Only this bench run.",
+                              transition="What does this imply?")])
+    (d8 / "plan.json").write_text(json.dumps(plan8, indent=1), encoding="utf8")
+    r8 = run_cmd([str(ROOT / "deck.py"), "build", "plan.json", "v1"], cwd=d8)
+    ok8 = r8["rc"] == 0 and (d8 / "v1" / "talk.pptx").exists()
+    if ok8:
+        rv8 = run_cmd([str(ROOT / "deck.py"), "verify", "plan.json", "v1"], cwd=d8)
+        ok8 = ok8 and rv8["rc"] == 0
+    bad8 = json.loads(json.dumps(plan8))
+    bad8["slides"][0]["fields"][1]["before"] = "wrong"
+    (d8 / "plan_bad.json").write_text(json.dumps(bad8, indent=1), encoding="utf8")
+    rb8 = run_cmd([str(ROOT / "deck.py"), "build", "plan_bad.json", "bad"], cwd=d8)
+    ok8 = ok8 and rb8["rc"] != 0
+    report["samples"].append({
+        "name": "edit-mode native table cell (lock 8 ms, before guard)",
+        "applicable": ["c1_plan_preflight"],
+        "baseline": {"secs": None, "checks": {}, "note": "baseline edits whole table"},
+        "skill": {"secs": None, "rc": r8["rc"], "checks": {"c1_plan_preflight": ok8}}})
 
     totals = {"checks": CHECKS, "baseline_pass": 0, "skill_pass": 0,
               "baseline_applicable": 0, "skill_applicable": 0}

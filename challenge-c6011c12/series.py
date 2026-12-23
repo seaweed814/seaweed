@@ -170,6 +170,30 @@ def verify(out):
             need(digest(data)==v['png'] and list(size(data))==v['plan']['canvas'],'preview changed')
     print('SERIES VERIFIED',len(reg['index']),'figures',sum(len(i['mapping']) for i in reg['index'].values()),'placements')
 
+def audit(plan_p,out):
+    plan=read(plan_p);reg=read(out/'registry.json')
+    need(reg['case_id']==plan['case_id'],'audit case mismatch')
+    idx=reg['index'];ids=[f['id'] for f in plan['figures']]
+    need(sorted(idx)==sorted(ids),'figure drift: registry '+str(sorted(idx))+' vs plan '+str(sorted(ids)))
+    cont=plan.get('series') or {}
+    need(isinstance(cont,dict),'series contract must be an object')
+    if 'figures' in cont:
+        need(len(ids)==cont['figures'],'figure count drift: declared '+str(cont['figures'])+' actual '+str(len(ids)))
+    if 'order' in cont:
+        need(len(set(cont['order']))==len(cont['order']) and set(cont['order'])==set(ids),'order drift: '+str(cont['order']))
+    nodes={}
+    for k,v in idx.items():
+        f=v['plan']
+        need(f['count']==len(v['mapping']),'node count drift '+k)
+        nodes[k]=len(v['mapping'])
+        if 'direction' in cont:need(f['direction']==cont['direction'],'direction drift '+k)
+    if 'total_nodes' in cont:
+        need(sum(nodes.values())==cont['total_nodes'],'node total drift: declared '+str(cont['total_nodes'])+' actual '+str(sum(nodes.values())))
+    report=dict(case_id=plan['case_id'],figures=sorted(idx),nodes=nodes,
+        direction={k:idx[k]['plan']['direction'] for k in idx},declared=cont,
+        status='series_contract_audited')
+    put(out/'audit.json',report)
+    print('AUDIT OK',len(idx),'figures,',sum(nodes.values()),'nodes')
 if __name__=='__main__':
     import argparse
     p=argparse.ArgumentParser()
@@ -177,6 +201,10 @@ if __name__=='__main__':
     p.add_argument('out',nargs='?',type=Path)
     p.add_argument('--prior',type=Path)
     p.add_argument('--svg-only',action='store_true')
+    p.add_argument('--audit',action='store_true')
     a=p.parse_args()
-    if a.out:run(a.plan_or_registry_dir,a.out,a.prior,a.svg_only)
+    if a.audit:
+        need(a.out is not None,'--audit needs plan.json and build dir')
+        audit(a.plan_or_registry_dir,a.out)
+    elif a.out:run(a.plan_or_registry_dir,a.out,a.prior,a.svg_only)
     else:verify(a.plan_or_registry_dir)

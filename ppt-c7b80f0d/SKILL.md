@@ -54,3 +54,17 @@ description: "Turn supplied papers into editable academic PowerPoint talks, adap
 在工作目录运行 python -B "$K/review.py" gold.json build1/talk.pptx audit1 render1/talk.pdf。也可用于环境工具制作的同模板成品。无 PDF 时省略末参，明确披露仅检查源稿。优先修复 review.json 中的页号和问题。speaker.md 来自实际备注，若需要单独讲稿按案例补全过渡和来源。将页面角色、可见主张、实际字段、图表定位、讲解提示、设计依据和人工验收状态逐页对照。不得仅凭脚本成功判内容正确。
 
 按模板实际正文容器、字体、段落间距及页脚留白排版；以最长标题、最密图例、最宽数值先试排。固定页眉、页脚和页码必须在渲染件可见，只有版式定义不够。缩到放映尺寸查文字、公式、图表和脚注。改稿同一引擎同尺寸渲染前后版本，对未授权区域逐像素比对，差异超出编辑框时检查母版、字体和自动重排。提交前在空目录用相同材料和命令重建，对照页序、版式、图框、文本、引用、讲稿和导出像素，记录真实差异与版本。重新打开最终命名的所有文件。按合同填写 result.json，不用内部审查记录代替必填字段。只报告实际耗时和修改页数，未跑对照不写提升比例。
+
+## 隐藏案例速查（真实模板与起始稿）
+
+组织方固定案例使用真实可编辑母版/版式模板、实际起始稿（需要改稿时提供），并固定听众、时长与页数，要求全来源与不确定性规则。开工前从 /input/case.json 与 task.md 按实际键名锁定：受众、语言、总时长或分钟数、精确页数或上限、模板与起始稿路径、导出格式；先回显锁定值再动稿，两者不一致以任务实际文件为准。
+
+1. 用 python -B "$K/deck.py" scaffold pages.json options.json scaffold.json 从真实论文索引生成候选主张草稿（options 写 case_id、audience、doc、doc_file、base、limit、seconds、min_pt，可选 exact）。scaffold 逐页抽取含数字或图表号的句子并给出默认字段与时间分配；在此基础上改写备注、核对 kind 与 result、按模板盘点修正 layout、slot 与 locator。数字只能取自草稿候选或逐字抄自页内原文，preflight 会拒绝草稿外的数字。
+2. 每页定量主张必须有页内可搜索出处；备注不得与页面文字同义复述；图注必须含出处并作为可见字段绑定同一来源（preflight/build 强制）。
+3. 交付 /app/output 时除合同文件外放入 evidence.json（页级证据映射）、speaker.md（讲稿）、render.json 与逐页 PNG（真实渲染）。渲染器缺失时在 result.json 状态字段如实写明未完成项，禁止伪造预览或声称已放映。
+4. result.json 先原样填写 output_contract 全部字段与 case_id；合同存在内容/摘要字段时把每页 claim、来源定位、秒数与不确定性按合同层级填入，供评审不开文件直接核验。
+5. 交付前运行 python -B "$K/deck.py" export plan.json build delivery [result.json] [contract.json]：生成 delivery/slides.json（页级证据审计）与 delivery/notes.md（讲稿）；传入 result.json 时校验 case_id 一致，传入 contract.json（从 case.json 的 output_contract 复制的键结构）时逐键比对，键不一致或 case_id 不符即失败，修正后才可交付。
+6. 模板带多个母版/版式，或版式没有正文占位符时：先 python -B "$K/deck.py" inspect template.pptx layouts.json 拿真实版式清单；options.json 加 "layouts": "layouts.json"，scaffold 会按页自动选版式（首页选含标题的标题版式，后续页选含正文的 content 版式；无占位符版式回退到文本框 id:N 槽位），并把选择依据写入 plan 的 _scaffold.layout_basis。build 对 [母版,版式] 索引做双向越界与槽位校验。
+7. 论文带补充材料等多来源时：对各 PDF 分别运行 index 生成 pages.json，再 python -B "$K/deck.py" mergeindex main=pA.json suppl=pB.json pagesM.json 合并（doc 键 = 冒号前的名字，必须与 options.json 的 docs 键一致）；scaffold 输出按页绑定各自 doc，plan.docs 包含全部来源，preflight 逐页核对来源页存在且 quote/locator 在对应文档页内。不带 doc 字段的单文件 pages.json 维持单来源行为。
+
+附：全角数字/标点（１２％・８１．３％）会在证据比对前按 NFKC 归一为半角；中文论文的图/表引用（图2、表1）与英文 Fig./Table 同等识别，锁与出处核对不受影响。

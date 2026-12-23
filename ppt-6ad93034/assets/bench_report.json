@@ -1,0 +1,205 @@
+{
+ "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+ "samples": [
+  {
+   "name": "1 page 1 change (shorten claim, retain qualifier, lock 8 ms)",
+   "applicable": [
+    "c1_plan_validated",
+    "c2_target_precision",
+    "c3_evidence_binding",
+    "c4_locks_preserved",
+    "c5_retain_qualifier",
+    "c6_minimal_edit",
+    "c7_restore_roundtrip",
+    "c8_pixel_scope",
+    "c9_render_text",
+    "c10_negative_intercepts",
+    "c12_autofix_evidence"
+   ],
+   "baseline": {
+    "secs": 0.0151,
+    "checks": {
+     "c1_plan_validated": false,
+     "c2_target_precision": false,
+     "c3_evidence_binding": false,
+     "c4_locks_preserved": true,
+     "c5_retain_qualifier": true,
+     "c6_minimal_edit": false,
+     "c7_restore_roundtrip": false,
+     "c8_pixel_scope": false,
+     "c9_render_text": false,
+     "c10_negative_intercepts": false,
+     "c11_scaffold_claims": false,
+     "c12_autofix_evidence": false
+    }
+   },
+   "skill": {
+    "secs": 9.5697,
+    "rc": 0,
+    "checks": {
+     "c1_plan_validated": true,
+     "c2_target_precision": true,
+     "c3_evidence_binding": true,
+     "c4_locks_preserved": true,
+     "c5_retain_qualifier": true,
+     "c6_minimal_edit": true,
+     "c7_restore_roundtrip": true,
+     "c8_pixel_scope": true,
+     "c9_render_text": true,
+     "c10_negative_intercepts": true,
+     "c11_scaffold_claims": false,
+     "c12_autofix_evidence": true
+    }
+   }
+  },
+  {
+   "name": "2 pages 2 changes (result + method, per-page evidence)",
+   "applicable": [
+    "c1_plan_validated",
+    "c2_target_precision",
+    "c3_evidence_binding",
+    "c4_locks_preserved",
+    "c5_retain_qualifier",
+    "c6_minimal_edit",
+    "c7_restore_roundtrip",
+    "c8_pixel_scope",
+    "c9_render_text"
+   ],
+   "baseline": {
+    "secs": null,
+    "note": "baseline edits page 1 only",
+    "checks": {
+     "c1_plan_validated": false,
+     "c2_target_precision": false,
+     "c3_evidence_binding": false,
+     "c4_locks_preserved": true,
+     "c5_retain_qualifier": true,
+     "c6_minimal_edit": false,
+     "c7_restore_roundtrip": false,
+     "c8_pixel_scope": false,
+     "c9_render_text": false,
+     "c10_negative_intercepts": false,
+     "c11_scaffold_claims": false,
+     "c12_autofix_evidence": false
+    }
+   },
+   "skill": {
+    "secs": 9.6025,
+    "rc": 0,
+    "checks": {
+     "c1_plan_validated": true,
+     "c2_target_precision": true,
+     "c3_evidence_binding": true,
+     "c4_locks_preserved": true,
+     "c5_retain_qualifier": true,
+     "c6_minimal_edit": true,
+     "c7_restore_roundtrip": true,
+     "c8_pixel_scope": true,
+     "c9_render_text": true,
+     "c10_negative_intercepts": null,
+     "c11_scaffold_claims": false,
+     "c12_autofix_evidence": false
+    }
+   }
+  },
+  {
+   "name": "scaffold: real page index -> draft plan -> build+verify (2 slides)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "layout-aware scaffold (inspected template, title+content)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "multi-doc scaffold (2 sources, doc-bound evidence)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "Chinese full-width paper (NFKC locks/refs, 2 slides)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  }
+ ],
+ "negative_probes_s1": {
+  "p1_unsupported_lock": true,
+  "p2_unlocked_number": true,
+  "p3_stale_base": true,
+  "p4_lost_qualifier": true,
+  "p5_quote_mismatch": true
+ },
+ "totals": {
+  "checks": [
+   "c1_plan_validated",
+   "c2_target_precision",
+   "c3_evidence_binding",
+   "c4_locks_preserved",
+   "c5_retain_qualifier",
+   "c6_minimal_edit",
+   "c7_restore_roundtrip",
+   "c8_pixel_scope",
+   "c9_render_text",
+   "c10_negative_intercepts",
+   "c11_scaffold_claims",
+   "c12_autofix_evidence"
+  ],
+  "baseline_pass": 4,
+  "skill_pass": 24,
+  "baseline_applicable": 20,
+  "skill_applicable": 24
+ }
+}

@@ -14,7 +14,7 @@ import series
 CHECKS = ["c1_manifest_complete", "c2_chain_layout", "c3_style_uniform",
           "c4_master_locked", "c5_registry_mapping", "c6_editable_labels",
           "c7_preview_render", "c8_verify_pass", "c9_prior_guard",
-          "c10_rerun_deterministic"]
+          "c10_rerun_deterministic", "c11_series_audit", "c12_audit_negative"]
 
 MASTER_HEAD = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
                '<circle cx="32" cy="32" r="24" fill="#4E79A7"/>'
@@ -56,6 +56,7 @@ def fixtures(d: Path):
                        {"id": "p2", "role": "body", "asset": "a_body",
                         "evidence": "e2", "label": "Bottom"}],
              "edges": [["p1", "p2"]]}]}
+    plan["series"] = {"order": ["fig1", "fig2"], "figures": 2, "total_nodes": 5}
     (d / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf8")
     return plan
 
@@ -90,7 +91,8 @@ def run_skill(plan_path: Path, work: Path, prior: Path = None):
     return {"secs": time.time() - t0, "rc": p.returncode, "out": p.stdout.strip()}
 
 def check_skill(work: Path, expected_figs: int, prior_build: Path = None,
-                undeclared: Path = None, style_drift: Path = None):
+                undeclared: Path = None, style_drift: Path = None,
+                audit_plan: Path = None, audit_probes: dict = None):
     ch = {k: False for k in CHECKS}
     try:
         reg = json.loads((work / "registry.json").read_text(encoding="utf8"))
@@ -196,6 +198,29 @@ def check_skill(work: Path, expected_figs: int, prior_build: Path = None,
         ch["c10_rerun_deterministic"] = same
     except Exception:
         pass
+    ch["c11_series_audit"] = False
+    if audit_plan:
+        try:
+            p = subprocess.run([sys.executable, "-B", str(ROOT / "series.py"),
+                                str(audit_plan), str(work), "--audit"],
+                               capture_output=True, text=True)
+            ch["c11_series_audit"] = (p.returncode == 0 and
+                                      f"AUDIT OK {expected_figs} figures" in p.stdout)
+        except Exception:
+            pass
+    ch["c12_audit_negative"] = False
+    if audit_probes:
+        try:
+            ok = True
+            for name, (plan_p, msg) in audit_probes.items():
+                p = subprocess.run([sys.executable, "-B", str(ROOT / "series.py"),
+                                    str(plan_p), str(work), "--audit"],
+                                   capture_output=True, text=True)
+                if p.returncode == 0 or msg not in p.stderr:
+                    ok = False
+            ch["c12_audit_negative"] = ok
+        except Exception:
+            pass
     return ch
 
 def check_baseline(work: Path):
@@ -223,6 +248,10 @@ def main():
     out.mkdir(parents=True)
     fx = out / "fixtures"
     plan = fixtures(fx)
+    a1 = json.loads(json.dumps(plan)); a1["series"] = {"direction": "LR"}
+    (fx / "audit_dir.json").write_text(json.dumps(a1, indent=1), encoding="utf8")
+    a2 = json.loads(json.dumps(plan)); a2["series"] = {"total_nodes": 6}
+    (fx / "audit_nodes.json").write_text(json.dumps(a2, indent=1), encoding="utf8")
     report = {"protocol": "same 10 mechanical checks on two conditions, 0 model calls",
               "samples": []}
 
@@ -237,7 +266,10 @@ def main():
         "applicable": applicable1,
         "baseline": {"secs": round(b1["secs"], 4), "checks": check_baseline(out / "s1" / "base")},
         "skill": {"secs": round(s1["secs"], 4), "rc": s1["rc"],
-                  "checks": check_skill(out / "s1" / "skill", 2)}})
+                  "checks": check_skill(out / "s1" / "skill", 2,
+                                        audit_plan=fx / "plan.json",
+                                        audit_probes={"direction_drift": (fx / "audit_dir.json", "direction drift"),
+                                                      "node_drift": (fx / "audit_nodes.json", "node total drift")})}})
 
     # S2 prior workflow: copy build, replace fig2 label, add fig3
     copy = out / "s2" / "copy"
@@ -252,6 +284,7 @@ def main():
                                         "evidence": "e2", "label": "Right"}],
                              "edges": [["q1", "q2"]]})
     plan2["replace"] = ["fig2"]
+    plan2["series"] = {"figures": 3, "total_nodes": 7}
     (fx / "next.json").write_text(json.dumps(plan2, indent=1), encoding="utf8")
     bad = json.loads(json.dumps(plan2)); bad["replace"] = []
     (fx / "next_bad.json").write_text(json.dumps(bad, indent=1), encoding="utf8")
@@ -266,13 +299,14 @@ def main():
                    capture_output=True, text=True)
     report["samples"].append({
         "name": "prior workflow (copy build, replace fig2 label, add fig3, guards probed)",
-        "applicable": CHECKS,
+        "applicable": [c for c in CHECKS if c != "c12_audit_negative"],
         "baseline": {"secs": round(b2["secs"], 4), "checks": check_baseline(out / "s2" / "base")},
         "skill": {"secs": round(s2["secs"], 4), "rc": s2["rc"],
                   "checks": check_skill(out / "s2" / "skill", 3,
                                         prior_build=out / "s1" / "skill",
                                         undeclared=fx / "next_bad.json",
-                                        style_drift=fx / "next_drift.json")}})
+                                        style_drift=fx / "next_drift.json",
+                                        audit_plan=fx / "next.json")}})
 
     totals = {"checks": CHECKS, "baseline_pass": 0, "skill_pass": 0,
               "baseline_applicable": 0, "skill_applicable": 0}

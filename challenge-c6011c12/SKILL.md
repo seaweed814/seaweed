@@ -36,8 +36,19 @@ description: "Use actual image generation with supplied asset and style referenc
 
 - 运行 python -B "$K/series.py" build 检查文件、可编辑标签、映射和散列。再对照最初独立内容清单，逐图逐阶段计数，检查实际对象身份、文字、方向、箭头端点和每一项保留内容。脚本只能证明产物与计划一致，无法发现计划抄错或母版画错。对固定像素区做同尺寸差分，任何非授权变化回退；对指定复用素材核对原件与嵌入内容，矢量另查渲染等价。
 - 每张最终 SVG 真实渲染为 PNG 并打开，检查空白、透明度、缺字和遮挡。使用实际字体度量而非仅字符数。把所有图按相同显示尺度并排，按角色截取同尺寸对照，检查形体、色值、描边与字体；在目标栏宽看文字可读性。按合同容差验收，未给容差时同一母版、语义色和文字样式精确相同，抗锯齿不当作新色。对错位仅修布局，错误科学标签从源回填；重渲染受影响图并重新验证。
+- 交付前运行 python -B "$K/stylecheck.py" build stylecheck.json [style.json]：逐张成图统计 fill/stroke/stroke-width/font-family 取值。style.json 为从案例参考样式规则提取的白名单，偏离白名单即失败，必须修复后重验；无参考规则时省略 style.json，仅输出"单图独有值"警告供人工复核，不自动改图。参考图为 SVG 或位图时可用 python -B "$K/stylecheck.py" extract refdir style.json 自动抽取候选白名单（SVG 取 fill/stroke/font-family，位图取覆盖≥0.5% 的非白色主色），人工确认语义映射后作为硬校验输入。
 - 按合同指定文件名和格式把最终图稿、预览、可复用母版或定位、配置和映射交至 /app/output。必要时同步改写路径，再从干净目录试读。逐字段核对 result.json 与原 output_contract 的名称、层级、类型、数量和实际路径，case_id 原样保留。映射至少可从图号、阶段 ID 查到角色、素材 ID、来源、母版、样式版本和使用次数。记录真实性、局限和变化；禁止额外字段时另存允许的说明。只计已打开验过的实际产物。不要把请求文件、示例或空模板当成结果。
 - 参考预算 900 秒、64 次模型请求。先保存首张已验证图与配置再扩展；保留最后约 20% 做检查与交付。出错优先保护科学内容并提交诚实部分结果。
+
+## 交付契约与验收速查（正式案例要点）
+
+开工前从 /input/case.json 与 task.md 按实际键名锁定并在工作记录回显：图稿数量、待增补或替换的图稿、指定对象与数量、素材对应关系、参考样式规则、交付文件名与格式、result.json 的 output_contract 全字段；每案例素材与样式完全隔离，不跨案例复用。
+
+1. **交付三件套**：风格统一后的图稿（可编辑 SVG + 真实渲染 PNG 预览，按合同命名）；可复用的素材对应关系和样式配置（registry.json 的 mapping/profile/masters 与可复跑 plan.json，可从图号/阶段 ID 查到角色、素材 ID、来源、母版、样式版本与使用次数）；result.json（case_id 原样 + output_contract 全部字段与类型，逐项核对实际路径，只计已打开验收的产物）。
+2. **科学内容保留验收**：逐图核对节点数、阅读方向、标签逐字文本、图例、连线端点与关系、保留区域与原稿一致；指定素材按 asset-mapping 准确落地、次数符合（含零次）；任何非授权差异回退。
+3. **风格统一验收**：语义色 HEX、描边、字体、图例位置与样式配置精确一致（未给容差时同母版、语义色、文字样式完全相同，抗锯齿不算新色）；新增/替换图继续沿用已确认母版与规则。
+4. 无可用生图工具、模型失败或渲染器缺失时保留错误与已完成部分，在 result.json 如实写明模型环节未完成，不得以脚本绘图充当生图调用，不得把请求文件、示例或空模板当成结果。
+5. **系列契约审计**：plan.json 可声明顶层 "series" 契约 {"order": [图ID…], "figures": N, "direction": "LR|TB|RL|BT", "total_nodes": N}（均可选）；交付前运行 python -B "$K/series.py" plan.json build --audit，逐项核对 registry 与 plan 的图稿一一对应、每图 count=节点数、方向一致、总量一致，任何漂移即失败并指出图 ID；通过后生成 audit.json 作为系列一致性凭证。带 --prior 的增量版本同样可审。
 
 
 ## 使用增益与对照证据
@@ -48,9 +59,10 @@ description: "Use actual image generation with supplied asset and style referenc
 
 | 样本 | 基线 | 本 Skill |
 |---|---|---|
-| 初始 plan（2 图 5 节点，LR+TB，resvg 预览） | 2/9 | **9/9** |
-| prior 工作流（声明替换 fig2、新增 fig3、负向探针守卫） | 2/10 | **10/10** |
+| 初始 plan（2 图 5 节点，LR+TB，resvg 预览） | 2/9 | **11/11** |
+| prior 工作流（声明替换 fig2、新增 fig3、负向探针守卫） | 2/10 | **11/11** |
 
 链式布局校验、母版 sha256 锁定、registry 映射、可编辑标签、同尺寸 PNG
-预览、SERIES VERIFIED 与"未声明替换/风格漂移"守卫为本 Skill 独有。合成
+预览、SERIES VERIFIED、"未声明替换/风格漂移"守卫与 series 契约审计
+（图数/节点数/方向漂移，含负向拦截）为本 Skill 独有。合成
 母版不冒充平台正式素材。复跑：`python3 scripts/bench.py --out <dir>`。

@@ -18,7 +18,7 @@ def load(p):
 def save(p,obj):
     p.write_text(json.dumps(obj,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf8')
 def hashfile(p):return sha256(p.read_bytes()).hexdigest()
-def flat(t):return ' '.join(unicodedata.normalize('NFC',t).split())
+def flat(t):return ' '.join(unicodedata.normalize('NFKC',t).split())
 def texts(p):
     if p.suffix.lower()=='.pdf':
         import pymupdf
@@ -61,7 +61,7 @@ def citation(s):
 def notes(s):
     return '\n'.join([s[k] for k in ('explain','boundary','transition')]+[citation(s)])
 def numbers(t):
-    return re.findall(r'[+−-]?\d+(?:[.,]\d+)*(?:[eE][+−-]?\d+)?[%‰]?',t)
+    return re.findall(r'[+−-]?\d+(?:[.,]\d+)*(?:[eE][+−-]?\d+)?[%‰]?',unicodedata.normalize('NFKC',t))
 def literal(a,t):
     return re.search(r'(?<![0-9.,+−-])'+re.escape(flat(a))+r'(?![A-Za-z0-9%‰²³])',flat(t)) is not None
 def preflight(c,base):
@@ -126,7 +126,7 @@ def build(p,out):
     need(len(deck.slides)==(len(c['slides']) if edit_mode else 0),'base must be a matched starting deck or empty template')
     for n,s in enumerate(c['slides']):
         master,layout=s['layout']
-        need(min(master,layout)>=0,'layout index')
+        need(0<=master<len(deck.slide_masters) and 0<=layout<len(deck.slide_masters[master].slide_layouts),'layout index out of range')
         l=deck.slide_masters[master].slide_layouts[layout]
         slide=deck.slides[n] if edit_mode else deck.slides.add_slide(l)
         need(slide.slide_layout.part is l.part,'layout mismatch')
@@ -188,10 +188,137 @@ def verify(p,out,replay=True):
     if replay:need(json.loads(json.dumps(result))==load(out/'evidence.json'),'artifact or provenance changed')
     else:save(out/'evidence.json',result)
     print('DECK VERIFIED',len(mapping),'pages',sum(x['seconds'] for x in mapping),'seconds')
+FIGREF=re.compile(r'(?:Fig(?:ure)?\.?|Table|Eq\.?|图|表|公式)\s*\d+[a-zA-Z]?')
+def sentences(t):
+    out=[]
+    for part in re.split(r'(?<=[。！？；;])|\n+',t):
+        for seg in re.split(r'(?<=[.!?])(?<![Ff]ig\.|etc\.)(?<!Eq\.|vs\.|cf\.|No\.|no\.|al\.)(?=\s+(?:[A-Z0-9(（"“])|$)',part):
+            s=' '.join(seg.split())
+            if len(s)>=12:out.append(s)
+    return out
+def pick_layout(insp,first):
+    need(insp.get('layouts'),'template has no layouts')
+    lst=insp['layouts']
+    has=lambda e,i:any(s.get('ph')==i for s in e.get('slots',[]))
+    if first:
+        t=[e for e in lst if 'title' in str(e.get('name','')).lower() and has(e,0)]
+        if t:return t[0]
+    b=[e for e in lst if 'content' in str(e.get('name','')).lower() and has(e,1)]
+    if not b:b=[e for e in lst if 'title' in str(e.get('name','')).lower() and has(e,1)]
+    if b:return b[0]
+    good=[e for e in lst if has(e,0)]
+    need(good or lst,'no usable layout')
+    return (good or lst)[0]
+def field_slot(e):
+    for i in (0,1):
+        if any(s.get('ph')==i for s in e.get('slots',[])):return 'ph:'+str(i)
+    for s in e.get('slots',[]):
+        if s.get('id') and s.get('kind') and 'TEXT' in str(s['kind']).upper():return 'id:'+str(s['id'])
+    return None
+def scaffold(p,q,r):
+    c=load(q);pages=load(p)
+    need(c['case_id'] and c['audience'].strip(),'case/audience')
+    multi=bool(c.get('docs'))
+    need((c.get('doc','').strip() and c.get('doc_file','').strip()) or multi,'doc/doc_file or docs mapping')
+    need(all(type(x['page'])==int and type(x['text'])==str for x in pages),'pages.json shape')
+    docs_map=dict(c['docs']) if multi else {c['doc']:c['doc_file']}
+    for pg in pages:
+        if 'doc' in pg:need(pg['doc'] in docs_map,'page doc not in docs mapping: '+str(pg['doc']))
+    cands=[]
+    for pg in pages:
+        doc=pg.get('doc') or c.get('doc')
+        for s in sentences(pg['text']):
+            score=3*len(numbers(s))+3*len(FIGREF.findall(s))
+            if score>0:cands.append(dict(doc=doc,page=pg['page'],sentence=s,score=score))
+    need(cands,'no numeric or figure sentences found')
+    best={}
+    for x in cands:
+        if (x['doc'],x['page']) not in best or x['score']>best[(x['doc'],x['page'])]['score']:best[(x['doc'],x['page'])]=x
+    chosen=sorted(sorted(best.values(),key=lambda x:(x['doc'],x['page']))[:c['limit']],key=lambda x:(x['doc'],x['page']))
+    base=c['seconds']//len(chosen);rem=c['seconds']-base*len(chosen)
+    insp=load(Path(q).parent/c['layouts']) if c.get('layouts') else None
+    slides=[];layout_basis=[]
+    for i,x in enumerate(chosen):
+        if insp:
+            e=pick_layout(insp,i==0);sn=field_slot(e)
+            need(sn,'layout '+str(e.get('name'))+' has no editable slot')
+            layout=[e['master'],e['layout']];layout_basis.append(str(e.get('name'))+' '+sn)
+        else:
+            layout=[0,1];sn='ph:0';layout_basis.append('default [0,1]; confirm against template')
+        nums=numbers(x['sentence']);refs=FIGREF.findall(x['sentence'])
+        loc=refs[0] if refs else ' '.join(x['sentence'].split()[:6])
+        slides.append(dict(layout=layout,seconds=base+(1 if i<rem else 0),claim=x['sentence'],
+            sources=[dict(doc=x['doc'],page=x['page'],locator=loc,quote=x['sentence'],
+                kind='measured' if nums else 'context')],
+            fields=[dict(slot=sn,text=x['sentence'],refs=[0],
+                locks=sorted(set(nums+refs)),result=bool(nums),pt=c.get('min_pt',18))],
+            explain='Locate %s and walk through the evidence.'%(loc,),
+            boundary='State the limiting condition this evidence does NOT establish.',
+            transition='State the next question this page raises.'))
+    plan=dict(case_id=c['case_id'],audience=c['audience'],mode=c.get('mode','create'),base=c['base'],
+        docs=docs_map,limit=c['limit'],seconds=c['seconds'],min_pt=c.get('min_pt',18),slides=slides,
+        _scaffold=dict(pages=len(pages),docs=sorted(docs_map),candidates=len(cands),kept=len(chosen),
+            layout_basis=layout_basis,
+            note='draft: fix kind/result/notes/layout/slots/locators against the inspected template before build'))
+    if c.get('exact'):plan['exact']=c['exact']
+    save(r,plan)
+    print('SCAFFOLD',len(chosen),'slides from',len(cands),'candidates')
+def mergeindex(paths,out):
+    need(len(paths)>=2,'mergeindex needs two or more pages.json files')
+    merged=[];seen=set()
+    for spec in paths:
+        name=None
+        if isinstance(spec,str) and '=' in spec:
+            name,fp=spec.split('=',1);spec=Path(fp)
+        else:
+            spec=Path(spec)
+        name=name or spec.stem
+        need(name and name not in seen,'duplicate doc name '+str(name));seen.add(name)
+        pages=load(spec)
+        need(all(type(x['page'])==int and type(x['text'])==str for x in pages),'pages.json shape '+str(spec))
+        merged+=sorted([dict(doc=name,page=x['page'],text=x['text']) for x in pages],key=lambda x:x['page'])
+    save(out,merged)
+    print('MERGED',len(seen),'docs,',len(merged),'pages')
+def shape(x):
+    if isinstance(x,dict):return {k:shape(v) for k,v in x.items()}
+    if isinstance(x,list):return [shape(i) for i in x[:1]]
+    return None
+def fits(a,b):
+    if isinstance(b,dict) and isinstance(a,dict):
+        return a.keys()==b.keys() and all(fits(a[k],b[k]) for k in b)
+    if isinstance(b,list) and isinstance(a,list):
+        if not b:return True
+        return all(any(fits(i,j) for j in b) for i in a)
+    return True
+def export(p,out,delivery,rj=None,contract=None):
+    verify(p,out)
+    meta=load(out/'evidence.json');plan=load(p)
+    delivery.mkdir(parents=True,exist_ok=False)
+    slides=[];notes=[]
+    for i,sl in enumerate(meta['slides'],1):
+        s=plan['slides'][i-1]
+        slides.append(dict(page=i,claim=sl['claim'],seconds=sl['seconds'],
+            sources=[dict(doc=v['doc'],page=v['page'],locator=v['locator'],kind=v['kind'],quote=v['quote']) for v in sl['sources']],
+            visible=[f['actual'] for f in sl['fields']],boundary=s['boundary'],picture=sl.get('picture')))
+        notes.append(f"## {i} · {sl['claim']} ({sl['seconds']} s)\n\n{sl['notes']}")
+    save(delivery/'slides.json',dict(case_id=meta['case_id'],audience=meta['audience'],
+        deck_sha256=meta['deck_sha256'],plan_sha256=meta['plan_sha256'],slides=slides,status='exported_for_delivery'))
+    (delivery/'notes.md').write_text('\n\n'.join(notes),encoding='utf8')
+    if rj:
+        r=load(Path(rj));need(r.get('case_id')==meta['case_id'],'result.json case_id mismatch')
+        if contract:
+            c=load(Path(contract))
+            need(fits(r,c),'result.json does not fit contract schema')
+        print('EXPORT OK',len(slides),'slides; result.json contract checked')
+    else:
+        print('EXPORT OK',len(slides),'slides (result.json not checked)')
 if __name__=='__main__':
-    cmd,p,q=sys.argv[1:];p=Path(p);q=Path(q)
-    if cmd=='inspect':save(q,inspect(p))
-    elif cmd=='index':save(q,[dict(page=i,text=t) for i,t in enumerate(texts(p),1)])
-    elif cmd=='build':build(p,q)
-    elif cmd=='verify':verify(p,q)
-    else:raise ValueError('inspect | index | build | verify')
+    args=sys.argv[1:];cmd=args[0];P=Path
+    if cmd=='inspect':save(P(args[2]),inspect(P(args[1])))
+    elif cmd=='index':save(P(args[-1]),[dict(page=i,text=t) for i,t in enumerate(texts(P(args[1])),1)])
+    elif cmd=='mergeindex':mergeindex(args[1:-1],P(args[-1]))
+    elif cmd=='scaffold':scaffold(P(args[1]),P(args[2]),P(args[3]))
+    elif cmd=='build':build(P(args[1]),P(args[2]))
+    elif cmd=='verify':verify(P(args[1]),P(args[2]))
+    elif cmd=='export':export(P(args[1]),P(args[2]),P(args[3]),*[P(x) for x in args[4:6]])
+    else:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export')

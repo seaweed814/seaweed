@@ -6,13 +6,16 @@ from lxml import etree as ET
 from pptx import Presentation
 from pptx.enum.shapes import PP_PLACEHOLDER as PH
 import pptx
-from deck import hashfile,load,save,need,texts,flat,numbers,literal,geometry
+from deck import hashfile,load,save,need,texts,flat,numbers,literal,geometry,sentences,FIGREF
 
 NS={'a':'http://schemas.openxmlformats.org/drawingml/2006/main',
     'p':'http://schemas.openxmlformats.org/presentationml/2006/main'}
 def digest(b):return sha256(b).hexdigest()
 def targets(file):
-    d=Presentation(file)
+    try:
+        d=Presentation(file)
+    except Exception as e:
+        need(False,'unreadable deck: '+repr(e))
     out=[]
     for i,s in enumerate(d.slides,1):
         parts=[('slide',s)]
@@ -32,10 +35,15 @@ def targets(file):
                     part=str(slide.part.partname).lstrip('/'),box=b,runs=[r.text or '' for r in runs]))
     return dict(sha256=hashfile(file),slide_count=len(d.slides),size=[d.slide_width,d.slide_height],targets=out)
 def parts(p):
-    with zipfile.ZipFile(p) as z:
-        need(len(z.namelist())==len(set(z.namelist())),'duplicate package member')
-        need(not any(k.lower().startswith('_xmlsignatures/') for k in z.namelist()),'signed package')
-        return {k:digest(z.read(k)) for k in z.namelist()}
+    try:
+        with zipfile.ZipFile(p) as z:
+            need(len(z.namelist())==len(set(z.namelist())),'duplicate package member')
+            need(not any(k.lower().startswith('_xmlsignatures/') for k in z.namelist()),'signed package')
+            return {k:digest(z.read(k)) for k in z.namelist()}
+    except zipfile.BadZipFile:
+        need(False,'corrupt package: not a readable zip')
+    except zipfile.LargeZipFile:
+        need(False,'package exceeds ZIP64 safety limits')
 def key(e):return e['page'],e['area'],e['shape']
 def find(root,op):
     nodes=root.xpath('./p:cSld/p:spTree/*[*/p:cNvPr[@id=$id]]',namespaces=NS,id=str(op['shape']))
@@ -175,7 +183,90 @@ def pixels(folder,old,new,output):
     save(output,result)
     need(not any(i['outside'] or i['missing_visible_change'] for i in result),'inspect visible diff')
     print('PIXEL DIFF VERIFIED',len(result),'pages')
+def numvals(t):
+    out=set()
+    for s in numbers(t):
+        s2=s.replace('%','').replace('‰','').replace(',','.')
+        try:out.add(float(s2))
+        except ValueError:pass
+    return out
+def mapcmd(scan, pages, out):
+    t=load(scan);pg=load(pages)
+    need(t.get('targets'),'scan output shape: run revise.py scan first')
+    slides={}
+    for x in t['targets']:
+        if x['area']=='slide':slides.setdefault(x['page'],[]).append(x)
+    rows=[]
+    for page_no,targets in sorted(slides.items()):
+        vis=' '.join(''.join(tg['runs']) for tg in targets)
+        n=set(numbers(vis));r=set(FIGREF.findall(vis));v=numvals(vis)
+        cand=[]
+        for p in pg:
+            for s in sentences(p['text']):
+                sn=set(numbers(s));sr=set(FIGREF.findall(s));sv=numvals(s)
+                shared_n=sorted(n&sn);shared_r=sorted(r&sr)
+                if shared_n or shared_r or (v&sv):
+                    cand.append(dict(doc=p.get('doc',''),page=p['page'],sentence=s,
+                        shared_numbers=shared_n,shared_refs=shared_r,
+                        shared_values=sorted(v&sv)))
+        rows.append(dict(slide=page_no,visible=vis,numbers=sorted(n),refs=sorted(r),candidates=cand))
+    save(out,dict(matches=rows,note='draft evidence map: pick quote/locator from candidates and verify kind/result'))
+    print('MAP',len(rows),'slides,',sum(len(x['candidates'])>0 for x in rows),'with candidates')
+def source_ok(v,docs,base):
+    if v.get('doc') not in docs:return False
+    try:
+        src=texts(base/docs[v['doc']]);p=v['page']
+        if not(type(p)==int and 1<=p<=len(src)):return False
+        t=flat(src[p-1])
+        return bool(flat(v.get('quote','')) and flat(v['quote']) in t and flat(v.get('locator','')) and flat(v['locator']) in t)
+    except Exception:
+        return False
+def autofix(scan_p,map_p,draft_p,out_p):
+    t=load(scan_p);m=load(map_p);draft=load(draft_p)
+    need(t.get('targets'),'scan output shape: run revise.py scan first')
+    rows={x['slide']:x for x in m['matches']}
+    docs=draft.get('docs') or {}
+    report=dict(fixed=[],unfixable=[],problems=0)
+    for i,page in enumerate(draft['pages'],1):
+        problems=[k for k in ('sources',) if not page.get('sources') or not all(source_ok(v,docs,draft_p.parent) for v in page['sources'])]
+        if not problems:continue
+        report['problems']+=1
+        row=rows.get(page['page'])
+        changes=[e for e in draft.get('changes',[]) if e.get('page')==page['page']]
+        if not row or not row.get('candidates'):
+            report['unfixable'].append(dict(page=i,reason='no candidates for slide '+str(page['page'])))
+            continue
+        if any(e.get('refs')!=[0] for e in changes):
+            report['unfixable'].append(dict(page=i,reason='change refs point at multiple sources; merge manually'))
+            continue
+        locks=[lk for e in changes for lk in e.get('locks',[])]
+        results=[e for e in changes if e.get('result')]
+        fixed=None
+        for cand in row['candidates']:
+            loc=cand['shared_refs'][0] if cand.get('shared_refs') else ' '.join(cand['sentence'].split()[:6])
+            if any(not(literal(lk,cand['sentence']) or flat(lk)==flat(loc)) for lk in locks):continue
+            kind='measured' if (results and (cand.get('shared_numbers') or cand.get('shared_values'))) else 'context'
+            if results and kind not in ('measured','simulation','theory'):continue
+            fixed=dict(doc=cand.get('doc') or (next(iter(docs)) if docs else ''),page=cand['page'],
+                locator=loc,quote=cand['sentence'],kind=kind,_autofix='candidate evidence: verify kind and wording')
+            break
+        if fixed:
+            page['sources']=[fixed]
+            report['fixed'].append(dict(page=i,source=fixed,candidates=len(row['candidates'])))
+        else:
+            report['unfixable'].append(dict(page=i,reason='no candidate supports all change locks/result'))
+    total=sum(x.get('seconds',0) for x in draft['pages'])
+    if draft.get('seconds') and total>draft['seconds'] and draft['pages']:
+        base=draft['seconds']//len(draft['pages']);rem=draft['seconds']-base*len(draft['pages'])
+        for i,x in enumerate(draft['pages']):x['seconds']=base+(1 if i<rem else 0)
+        report['seconds']=dict(before=total,after=draft['seconds'],split=base)
+    need(not report['unfixable'],'unfixable pages: '+str([(x['page'],x['reason']) for x in report['unfixable']]))
+    draft['_autofix']=report
+    save(out_p,draft)
+    print('AUTOFIX',len(report['fixed']),'pages fixed,',report.get('problems',0),'problems')
 if __name__=='__main__':
     cmd=sys.argv[1];args=list(map(Path,sys.argv[2:]))
     if cmd=='scan':save(args[1],targets(args[0]))
+    elif cmd=='map':mapcmd(*args)
+    elif cmd=='autofix':autofix(*args)
     else:{'apply':apply,'verify':verify,'restore':restore,'pixels':pixels}[cmd](*args)

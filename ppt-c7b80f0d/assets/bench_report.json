@@ -16,7 +16,7 @@
     "c10_negative_intercepts"
    ],
    "baseline": {
-    "secs": 0.0341,
+    "secs": 0.0141,
     "checks": {
      "c1_plan_preflight": false,
      "c2_evidence_binding": false,
@@ -27,11 +27,12 @@
      "c7_audit_replay": false,
      "c8_render_text": false,
      "c9_review_pass": false,
-     "c10_negative_intercepts": false
+     "c10_negative_intercepts": false,
+     "c11_scaffold_claims": false
     }
    },
    "skill": {
-    "secs": 7.5332,
+    "secs": 4.9011,
     "rc": 0,
     "checks": {
      "c1_plan_preflight": true,
@@ -43,7 +44,8 @@
      "c7_audit_replay": true,
      "c8_render_text": true,
      "c9_review_pass": true,
-     "c10_negative_intercepts": true
+     "c10_negative_intercepts": true,
+     "c11_scaffold_claims": false
     }
    }
   },
@@ -58,10 +60,11 @@
     "c6_notes_generated",
     "c7_audit_replay",
     "c8_render_text",
-    "c9_review_pass"
+    "c9_review_pass",
+    "c10_negative_intercepts"
    ],
    "baseline": {
-    "secs": 0.0371,
+    "secs": 0.016,
     "checks": {
      "c1_plan_preflight": false,
      "c2_evidence_binding": false,
@@ -72,11 +75,12 @@
      "c7_audit_replay": false,
      "c8_render_text": false,
      "c9_review_pass": false,
-     "c10_negative_intercepts": false
+     "c10_negative_intercepts": false,
+     "c11_scaffold_claims": false
     }
    },
    "skill": {
-    "secs": 7.7355,
+    "secs": 5.3967,
     "rc": 0,
     "checks": {
      "c1_plan_preflight": true,
@@ -88,7 +92,8 @@
      "c7_audit_replay": true,
      "c8_render_text": true,
      "c9_review_pass": true,
-     "c10_negative_intercepts": null
+     "c10_negative_intercepts": null,
+     "c11_scaffold_claims": false
     }
    }
   },
@@ -103,7 +108,8 @@
     "c6_notes_generated",
     "c7_audit_replay",
     "c8_render_text",
-    "c9_review_pass"
+    "c9_review_pass",
+    "c10_negative_intercepts"
    ],
    "baseline": {
     "secs": null,
@@ -111,7 +117,7 @@
     "note": "baseline omits body fields and unit sourcing"
    },
    "skill": {
-    "secs": 7.4563,
+    "secs": 4.9521,
     "rc": 0,
     "checks": {
      "c1_plan_preflight": true,
@@ -123,7 +129,98 @@
      "c7_audit_replay": true,
      "c8_render_text": true,
      "c9_review_pass": true,
-     "c10_negative_intercepts": null
+     "c10_negative_intercepts": null,
+     "c11_scaffold_claims": false
+    }
+   }
+  },
+  {
+   "name": "scaffold: real page index -> draft plan -> build+verify (2 slides)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "layout-aware scaffold (inspected template, title+content)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "multi-doc scaffold (2 sources, doc-bound evidence)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "Chinese full-width paper (NFKC locks/refs, 2 slides)",
+   "applicable": [
+    "c11_scaffold_claims"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c11_scaffold_claims": true
+    }
+   }
+  },
+  {
+   "name": "edit-mode native table cell (lock 8 ms, before guard)",
+   "applicable": [
+    "c1_plan_preflight"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline edits whole table"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {
+     "c1_plan_preflight": true
     }
    }
   }
@@ -147,11 +244,12 @@
    "c7_audit_replay",
    "c8_render_text",
    "c9_review_pass",
-   "c10_negative_intercepts"
+   "c10_negative_intercepts",
+   "c11_scaffold_claims"
   ],
   "baseline_pass": 4,
-  "skill_pass": 28,
-  "baseline_applicable": 19,
-  "skill_applicable": 28
+  "skill_pass": 33,
+  "baseline_applicable": 20,
+  "skill_applicable": 33
  }
 }

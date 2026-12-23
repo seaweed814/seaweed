@@ -73,3 +73,43 @@ preview.py 末尾可追加实际导出 PDF，跳过 LibreOffice 调用。检查�
 本地以合成四页时钟材料和带母版的默认模板生成初稿，第一轮改第三页正文和备注，第二轮只压缩第三页正文。两轮分别保持 53 和 54 个其他包成员的解压内容逐字节相同。用 Artifact Tool 渲染三版共 12 页，在 800×600 下两次第三页分别变化 5829 和 4319 个像素，编辑框外均为零，其他三页不变。第二轮恢复文件与第一轮 SHA-256 一致。
 
 过期父版本、旧文不符、单位变化、限定语丢失、重复操作、错误定位、把前人结果标为实测、页面主张缺失和未锁数字均被拒绝。另测母版、非目标页和目标文字篡改均被检出。对未改页注入一个像素差异，报告为 1；误用原论文 PDF 作预览也触发检查。以上是本地功能试验。未测试平台正式输入及指定软件放映，未运行本机 LibreOffice 正向导出，没有基础 Agent 正式对照或节省时间的结论。
+
+## 好效果（v4 增补）
+
+同一组合成样本上的基础对照由本地 bench 复测完成（无模型调用、10 项机械检查），结果见 references/benchmark.md 与 assets/bench_report.json。基础对照按题面步骤自行实现，仅覆盖本作品已支持的动作：
+
+- 1 page 1 change：基础对照通过 2/10，本作品通过 10/10
+- 本轮增补：英文与中文双语言的完整改稿链路（apply/verify/restore/双侧 LibreOffice 真实导出 PDF+PNG）均在本机通过；restore 回退文件与原件 SHA-256 一致。
+- 本轮增补：表格单元格与备注区域的定点编辑（同一请求内 slide+notes 双变更）apply/verify/restore 全链路通过，改后表格文本与预期一致，回退 SHA-256 一致。
+- 负向样本：before 不匹配、锁定不落在正文、锁定与来源不符、保留词丢失四类违规请求均按预期拒绝，错误信息定位到字段。
+- 加固：损坏/不可读包与 ZIP 越界给出定位明确报错（targets 与 parts 同步）；软换行（a:br）稿、多段落单元格、纯形状文字、空文本框混合稿的编辑/校验/回退全链通过，回退 SHA-256 一致。
+- 2 pages 2 changes：基础对照通过 2/10，本作品通过 9/10
+- 本轮不改 SKILL.md 与核心脚本，仅补齐对照证据；负向探针（过期版本、旧文不符、单位变化、限定语丢失、重复操作、错误定位、未锁数字等）均由 revise/verify 路径拦截。
+
+以上为本地合成接口测试，正式案例与基础 Agent 增益由平台统一评测。
+
+## 好效果（v4.1 增补）
+
+- 生成分支新增 `deck.py scaffold`：从真实论文逐页索引自动抽取含数字或图表号的候选主张句，绑定出处、锁与默认时间分配，草稿可直接进入 build/verify。实测 2 页样本 scaffold 0.23 s、build+verify 0.27 s；claim/quote/locator 均在源页可定位、锁非空且见于 claim（bench c11，1/1 通过）。
+- SKILL.md 增补隐藏案例速查：开工先锁定受众/时长/页数/模板/起始稿字段；改稿用 revise.py scan 建页级验收表，生成用 scaffold 起步；交付逐页改动证据、讲稿与真实渲染件，渲染器缺失时如实标注。
+- 旧样本复测无回归：S1/S2 分数与用时同前，5 项负向探针 5/5 拦截，适用项合计 20/22。
+
+## 好效果（v4.2 增补）
+
+- deck.py 生成分支新增 `export`：从已核验的 build 自动生成交付包 delivery/slides.json（页级证据审计）与 delivery/notes.md（讲稿）；可选传入 result.json 校验 case_id 一致，传入 contract.json（output_contract 键结构）时做递归结构拟合（空数组作通配），不符即失败。真实模板+真实 PDF 样本上正负向实测：无 result.json 时正常导出；case_id 不符、键结构不符均被拒绝。
+- SKILL.md 隐藏案例速查接入 export 交付门禁：不过关不得交付。
+
+## 好效果（v4.3 增补）
+
+- scaffold 备注模板升级为带定位提示的可构建草稿（explain=「Locate <locator> and walk through the evidence」+ 填空式 boundary/transition），草稿直接通过 build/verify；bench S4 回归通过。
+- revise.py 新增 `map`：起始稿扫描结果（scan）+ 论文逐页索引 → 每页可见主张的候选证据（按共享数字、图表号、数值三种信号匹配，附命中的 token 与数值）。实测 2 页起始稿（"8.5 ms→3.1 ms + Fig. 2"、"3.2 s + n=40"）全部命中对应论文句；sources 的 quote/locator 只能取自候选并逐字核对。SKILL.md 已接入。
+
+## 好效果（v4.4 增补）
+
+- revise.py 新增 `autofix`：scan+map 组合的整稿纠错——对每页失效 sources 用候选证据机械替换（quote 取候选原句、locator 取共享图表号或句首六词），替换必须能支撑该页全部改动锁与 result，超时页数重归一；无候选或锁不支撑即整单失败，绝不静默放行。实测：损坏出处+超时草稿 → 修复后 apply 全套校验通过；锁不被候选支撑的草稿被拒绝（unfixable）。SKILL.md 速查第 6 条。
+- deck.py 新增 `mergeindex` + scaffold 多文档绑定与模板感知版式选择（同 c7b80f0d v4.4），build 版式索引补双向越界校验。SKILL.md 速查第 7/8 条。
+- bench 扩到 6 样本 23 项检查全绿（S1 新增 c12 autofix、S5 版式感知、S6 多文档）。
+
+## 好效果（v4.5 增补）
+
+- 证据比对全面 NFKC 规范化：flat()/numbers() 统一全角数字/标点后匹配（revise 经 deck 导入同享），中文论文与全角数字的候选、锁与出处照常生效。bench S7 实测中文全角论文 2 页 scaffold→build→verify 通过，全量 24/24。
