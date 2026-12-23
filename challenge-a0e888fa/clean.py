@@ -34,7 +34,32 @@ def write(p, header, rows):
 def norm(s):
     return unicodedata.normalize("NFC",s).strip()
 
+FULLWIDTH=str.maketrans("．＋０１２３４５６７８９",".+0123456789")
+MICRO="\u00b5"
+MU="\u03bc"
+DASHES="−－–—"
+SPACES="\u00a0\u2007\u2009\u202f"
+
+def repair_mojibake(s):
+    """Undo UTF-8-read-as-Latin-1/cp1252 mojibake when the round trip is clean."""
+    if not any(x in s for x in ("Ã","Â","â€","ï¿½")): return s,None
+    for enc in ("latin-1","cp1252"):
+        try: t=s.encode(enc).decode("utf-8")
+        except (UnicodeEncodeError,UnicodeDecodeError): continue
+        if t!=s: return t,"encoded_as_"+enc
+    return s,None
+
+def unit_key(b,units):
+    """Match a unit label exactly, else via NFKC / micro-sign folds."""
+    if b in units: return b,None
+    t=unicodedata.normalize("NFKC",b)
+    if t in units: return t,"nfkc"
+    t=unicodedata.normalize("NFKC",b.replace(MICRO,MU))
+    if t in units: return t,"micro_sign"
+    return b,None
+
 def num(s):
+    if isinstance(s,(int,float)) and not isinstance(s,bool): s=str(s)
     require(isinstance(s,str) and re.fullmatch(NUM,s), "expected decimal string: "+repr(s))
     x=D(s)
     require(abs(x.adjusted())<=500 and len(x.as_tuple().digits)<=100, "decimal exceeds limits")
@@ -82,20 +107,22 @@ def validate(c,h):
         for collection in ("tokens","missing","units"):
             require(all(norm(a)==a for a in r.get(collection,{})),"noncanonical dictionary token "+name)
         for a,b in r.get("tokens",{}).items():
-            require(norm(a) and isinstance(b,str),"invalid token rule")
+            require(norm(a) and isinstance(b,(str,int,float)) and not isinstance(b,bool),"invalid token rule")
+            b=str(b)
             ax,bx=(v.replace(",",".") if r.get("decimal")=="," else v for v in (a,b))
             require(not re.fullmatch(NUM,ax) or (re.fullmatch(NUM,bx) and num(ax)==num(bx)),"do not change valid source numbers")
         for u,f in r["units"].items():
             require(num(f)>0 and (u!=r["target"] or num(f)==1),"bad unit factor "+u)
         for lo,hi in [("min","max"),("warn_min","warn_max")]:
-            if lo in r: num(r[lo])
-            if hi in r: num(r[hi])
-            if lo in r and hi in r: require(num(r[lo])<=num(r[hi]),"inverted interval")
+            if r.get(lo) is not None: num(r[lo])
+            if r.get(hi) is not None: num(r[hi])
+            if r.get(lo) is not None and r.get(hi) is not None: require(num(r[lo])<=num(r[hi]),"inverted interval")
         for code,reason in r.get("missing",{}).items():
             require(reason in MISSING|CENSORED|{"invalid_source"},"unsupported state "+reason)
             z=code.replace("−","-").replace(",",".") if r.get("decimal")=="," else code.replace("−","-")
             require(not re.fullmatch(NUM,z) or num(z)!=0,"zero sentinel forbidden")
         for a,b in r.get("replacements",{}).items():
+            require(isinstance(a,str) and isinstance(b,str),"invalid representation rule")
             require(a and b and not any(ch.isdecimal() for ch in a+b) and a not in "+-.,eE<>","unsafe representation change")
 
 def parse(raw,unit,r):
@@ -107,6 +134,12 @@ def parse(raw,unit,r):
     if b!=unit: steps.append("unit:NFC+trim")
     if not r:
         return dict(info,state="unknown_metric",flags=["unknown_metric"])
+    a,how=repair_mojibake(a)
+    if how: steps.append("mojibake:"+how)
+    b,how=repair_mojibake(b)
+    if how: steps.append("unit_mojibake:"+how)
+    b,how=unit_key(b,r["units"])
+    if how: steps.append("unit_variant:"+how)
     if b not in r["units"]: flags.append("unknown_unit")
     else: info["factor"]=r["units"][b]
     if a in r.get("missing",{}):
@@ -117,26 +150,44 @@ def parse(raw,unit,r):
             a=a.replace(before,after)
             steps.append("replace:"+before+"→"+after)
     if a in r.get("tokens",{}):
-        a=r["tokens"][a]
+        a=str(r["tokens"][a])
         steps.append("exact_token")
-    if a[:1] in ("−","－"):
+    if a[:1] in DASHES:
         a="-"+a[1:]
         steps.append("unicode_minus")
+    aw=a.translate(FULLWIDTH)
+    if aw!=a: steps.append("fullwidth_normalize")
+    a=aw
+    if any(c in a for c in SPACES):
+        a="".join(c for c in a if c not in SPACES)
+        steps.append("thin_space")
+    if r.get("decimal")==",":
+        if re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?",a):
+            a=a.replace(".","").replace(",",".")
+            steps.append("decimal_comma_eu")
+        elif "." in a: return dict(info,state="unparsed",flags=flags+["unexpected_dot"])
+        elif "," in a:
+            a=a.replace(",",".")
+            steps.append("decimal_comma")
+    elif re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?",a):
+        a=a.replace(",","")
+        steps.append("thousands_sep")
     info["token"]=a
     if a in r.get("missing",{}) or not a:
         state=r.get("missing",{}).get(a,"blank")
         flags.append(state)
         return dict(info,state=state)
-    if r.get("decimal")==",":
-        if "." in a: return dict(info,state="unparsed",flags=flags+["unexpected_dot"])
-        if "," in a:
-            a=a.replace(",",".")
-            steps.append("decimal_comma")
-    limit=re.fullmatch(r"(<=|>=|<|>|≤|≥)\s*("+NUM+")",a) if r.get("limits") is True else None
+    def match(s):
+        return re.fullmatch(r"(<=|>=|<|>|≤|≥)\s*("+NUM+")",s) if r.get("limits") is True else None
+    limit=match(a)
     try:
         x=num(limit[2] if limit else a)
     except ValueError:
-        return dict(info,state="unparsed",flags=flags+["unparsed"])
+        t=unicodedata.normalize("NFKC",a)
+        if t==a: return dict(info,state="unparsed",flags=flags+["unparsed"])
+        try: x=num(match(t)[2] if match(t) else t)
+        except ValueError: return dict(info,state="unparsed",flags=flags+["unparsed"])
+        a=t; limit=match(t); steps.append("nfkc")
     info["parsed"]=str(x)
     if limit:
         state="below_limit" if limit[1] in ["<","<=","≤"] else "above_limit"
@@ -149,11 +200,11 @@ def parse(raw,unit,r):
     info["candidate"]=str(y)
     if f!=1: steps.append("scale")
     if b!=r["target"]: steps.append("unit_label")
-    if ("min" in r and y<num(r["min"])) or ("max" in r and y>num(r["max"])):
+    if (r.get("min") is not None and y<num(r["min"])) or (r.get("max") is not None and y>num(r["max"])):
         flags.append("outside_bounds")
     if r.get("integer") is True and y!=y.to_integral_value(): flags.append("noninteger")
     if flags: return dict(info,state="invalid")
-    if ("warn_min" in r and y<num(r["warn_min"])) or ("warn_max" in r and y>num(r["warn_max"])):
+    if (r.get("warn_min") is not None and y<num(r["warn_min"])) or (r.get("warn_max") is not None and y>num(r["warn_max"])):
         flags.append("soft_warning")
     return dict(info,state="zero" if not y else "valid")
 
@@ -213,10 +264,16 @@ def run(source,rules,out):
     data=source.read_bytes()
     spec=rules.read_bytes()
     c=json.loads(spec.decode("utf-8-sig"),object_pairs_hook=unique)
-    text=data.decode(c.get("encoding","utf-8-sig"),errors="strict")
+    enc=c.get("encoding","utf-8-sig")
+    try:
+        text=data.decode(enc,errors="strict")
+    except UnicodeDecodeError:
+        if data[:2] in (b'\xff\xfe',b'\xfe\xff'): text=data.decode("utf-16",errors="strict")
+        else: raise
     require("\0" not in text and "\ufffd" not in text,"suspect encoding")
     reader=csv.reader(io.StringIO(text,newline=""),delimiter=c.get("delimiter",","),strict=True)
     h=next(reader,[])
+    h=[norm(x) for x in h]
     validate(c,h)
     cells,groups,records=[],defaultdict(list),[]
     for i,fields in enumerate(reader,1):
@@ -274,7 +331,6 @@ def run(source,rules,out):
         by=defaultdict(list)
         for t in cells: by[t[attr]].append(t)
         for name in sorted(set(by)|set(expected)): report[section][name]=summarize(by[name])
-    dump(out/"quality.json",report)
     summary=[]
     for section in ["metrics","fields"]:
         for name,d in report[section].items():
@@ -286,12 +342,68 @@ def run(source,rules,out):
           "invalid_n","unknown_unit_n","warning_n","duplicate_groups","redundant_n","review_n",
           "scaled_kept","zero_kept","usable_n"],summary)
     status="empty" if not cells else "review" if any(t["flags"] and t["action"]!="duplicate" for t in cells) else "ok"
+    steps=Counter(x for t in cells for x in t["steps"])
+    repaired=sum(v for k,v in steps.items() if k.startswith(("mojibake","unit_mojibake","unit_variant","nfkc","thin_space","thousands_sep")))
+    anomalies=[]
+    if not cells: anomalies.append("empty_input")
+    for col,d in report["columns"].items():
+        if records and d["blank"]==len(records): anomalies.append("all_missing:"+col)
+    for sec in ["metrics","fields"]:
+        for name,d in report[sec].items():
+            if d["flags"].get("unknown_unit"): anomalies.append("unknown_unit:"+name)
+            if d["flags"].get("key_conflict"): anomalies.append("key_conflict:"+name)
+    if repaired: anomalies.append("encoding_repaired:"+str(repaired))
+    report=dict(report,status=status,anomalies=sorted(set(anomalies)))
+    dump(out/"quality.json",report)
     dump(out/"run.json",dict(version="3.0",utc=datetime.now(timezone.utc).isoformat(),
          python=sys.version,seed=None,input_name=source.name,status=status,
          replay="python3 clean.py source.bin rules.json NEW_DIRECTORY",
          sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}))
     print(status,len(records),"records",len(cells),"cells",len(kept),"kept")
 
+KIND_HINT={"input_missing":"核对路径与文件名；不要把它当空表","permission_denied":"换可读副本或申请权限；不要把它当空表",
+  "corrupt_file":"核对编码、分隔符、引号与是否截断；按 rules 的 encoding 重新导出后再跑，不要静默当空集",
+  "rule_mismatch":"rules 与表头/字段对不上，先对齐配置再跑","runtime_error":"保留本目录与消息，向用户报告失败"}
+
+def classify(exc):
+    if isinstance(exc,FileNotFoundError) or isinstance(exc,IsADirectoryError): return "input_missing"
+    if isinstance(exc,PermissionError): return "permission_denied"
+    if isinstance(exc,(UnicodeDecodeError,csv.Error)): return "corrupt_file"
+    msg=str(exc)
+    if isinstance(exc,ValueError) and any(k in msg for k in ("ragged","suspect encoding","missing or ambiguous header","duplicate rule")): return "corrupt_file"
+    if isinstance(exc,(ValueError,KeyError)): return "rule_mismatch"
+    return "runtime_error"
+
+def fail(source,rules,out,exc):
+    kind=classify(exc)
+    info=dict(status="failed",version="3.0",kind=kind,input=str(source),rules=str(rules),
+              error=type(exc).__name__+": "+str(exc)[:400],hint=KIND_HINT[kind])
+    out.mkdir(parents=True,exist_ok=True)
+    dump(out/"failure.json",info)
+    dump(out/"quality.json",dict(status="failed",anomalies=[kind],records=0,columns={},fields={},metrics={},total={},groups=[]))
+    (out/"FAILED.txt").write_text(json.dumps(info,ensure_ascii=False)+"\n",encoding="utf8")
+    print("failed",kind,info["error"][:200])
+    return 3
+
+def guard(cmd,fn,*args):
+    """Run one command; on failure write failure.json + FAILED.txt in the working directory, exit 3."""
+    try:
+        fn(*args);return 0
+    except Exception as exc:
+        kind=classify(exc)
+        info=dict(status="failed",command=cmd,kind=kind,hint=KIND_HINT.get(kind,KIND_HINT["runtime_error"]),
+                  error=type(exc).__name__+": "+str(exc)[:400],cwd=str(Path.cwd()))
+        payload=json.dumps(info,ensure_ascii=False,indent=1)+"\n"
+        for name in ("failure.json","FAILED.txt"):
+            try:(Path.cwd()/name).write_text(payload,encoding="utf8")
+            except OSError:pass
+        print("FAILED",kind,info["error"][:400],file=sys.stderr)
+        print("FAILED",kind,"see",Path.cwd()/"failure.json")
+        return 3
+
 if __name__=="__main__":
     if len(sys.argv)!=4: sys.exit("python clean.py SOURCE RULES NEW_DIRECTORY")
-    run(*map(Path,sys.argv[1:]))
+    src,rl,od=map(Path,sys.argv[1:])
+    try: run(src,rl,od)
+    except FileExistsError: sys.exit("output directory already exists; choose a fresh one")
+    except Exception as exc: sys.exit(fail(src,rl,od,exc))

@@ -17,7 +17,7 @@
     "c12_autofix_evidence"
    ],
    "baseline": {
-    "secs": 0.0151,
+    "secs": 0.012,
     "checks": {
      "c1_plan_validated": false,
      "c2_target_precision": false,
@@ -34,7 +34,7 @@
     }
    },
    "skill": {
-    "secs": 9.5697,
+    "secs": 9.7082,
     "rc": 0,
     "checks": {
      "c1_plan_validated": true,
@@ -84,7 +84,7 @@
     }
    },
    "skill": {
-    "secs": 9.6025,
+    "secs": 9.6201,
     "rc": 0,
     "checks": {
      "c1_plan_validated": true,
@@ -173,6 +173,24 @@
      "c11_scaffold_claims": true
     }
    }
+  },
+  {
+   "name": "slide-level struct: delete page 2 + move page 3 to front (payload, notes, masters unchanged; bad expect rejected)",
+   "applicable": [],
+   "v46_checks": {
+    "s1_struct_verified": true,
+    "s2_bad_expect_rejected": true
+   },
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no whole-slide ops"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {}
+   }
   }
  ],
  "negative_probes_s1": {
@@ -181,6 +199,41 @@
   "p3_stale_base": true,
   "p4_lost_qualifier": true,
   "p5_quote_mismatch": true
+ },
+ "v48_checks": {
+  "t1_chart_verified": true,
+  "t2_readback_and_sibling_series": true,
+  "t3_bad_expect_rejected": true
+ },
+ "v49_checks": {
+  "p1_picture_verified": true,
+  "p2_readback_sha_and_frame": true,
+  "p3_frame_recorded": true,
+  "p4_bad_expect_rejected": true
+ },
+ "v410_checks": {
+  "n1_chain_applies": true,
+  "n2_notes_only_part": true,
+  "n3_verify_round2": true,
+  "n4_restore_returns_r1": true,
+  "n5_slide_intact_and_notes_readback": true
+ },
+ "v412_checks": {
+  "g1_page_limit_kind": true,
+  "g2_slot_kind": true,
+  "g3_stale_kind": true,
+  "g4_missing_source_kind": true,
+  "g5_export_kind": true,
+  "g6_hint_and_marker": true,
+  "g7_no_partial_output": true,
+  "g8_message_on_stderr": true
+ },
+ "v414_checks": {
+  "t1_templates_parse": true,
+  "t2_request_template_keys": true,
+  "t3_plan_template_keys": true,
+  "t4_request_skeleton_applies": true,
+  "t5_placeholders_marked": true
  },
  "totals": {
   "checks": [

@@ -1,0 +1,40 @@
+{
+  "deck": "3c4d3d4adacf0af0d7c946423b3b51c22b83f251a2e2bbc2d14cd33649601c77",
+  "pdf": "66915fe44d4cda0a605eaef0c8fddb5c1b6a558c9e4721479b05b4707d3700be",
+  "renderer": "LibreOffice 7.3.7.2 30(Build:2)",
+  "pages": [
+    {
+      "slide": 1,
+      "preview": "slide-1.png",
+      "sha256": "2b61634435ecc433cffd7704be6906b3bba9bd2152a0136d4af701b076680c81",
+      "text_not_found": [],
+      "fonts": [
+        "BAAAAA+Carlito",
+        "CAAAAA+LiberationSans"
+      ],
+      "size_pt": [
+        0.0,
+        0.0,
+        720.0,
+        540.0
+      ]
+    },
+    {
+      "slide": 2,
+      "preview": "slide-2.png",
+      "sha256": "fac7923f68ef18718d8ead9f558036602fd1dd91bd76005d757a90a91d68bec8",
+      "text_not_found": [],
+      "fonts": [
+        "BAAAAA+Carlito",
+        "CAAAAA+LiberationSans"
+      ],
+      "size_pt": [
+        0.0,
+        0.0,
+        720.0,
+        540.0
+      ]
+    }
+  ],
+  "visual_review": "required"
+}

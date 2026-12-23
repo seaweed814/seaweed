@@ -1,0 +1,65 @@
+{
+ "case_id": "<原样抄 case_id>",
+ "mode": "create",
+ "base": "<无示例页的真实模板 pptx>",
+ "docs": {
+  "paper": "<论文路径>"
+ },
+ "audience": "<受众>",
+ "limit": 6,
+ "exact": 6,
+ "seconds": 300,
+ "min_pt": 18,
+ "slides": [
+  {
+   "layout": [
+    0,
+    1
+   ],
+   "seconds": 40,
+   "claim": "<封面/问题页主张>",
+   "sources": [
+    {
+     "doc": "paper",
+     "page": 1,
+     "locator": "Title",
+     "kind": "measured",
+     "quote": "<原文短引>"
+    }
+   ],
+   "fields": [
+    {
+     "slot": "ph:0",
+     "text": "<标题：一句结论句>",
+     "refs": [
+      0
+     ],
+     "locks": [],
+     "pt": 28
+    },
+    {
+     "slot": "ph:1",
+     "text": "<正文：条件与基准>",
+     "refs": [
+      0
+     ],
+     "locks": [
+      "<量+单位>"
+     ],
+     "pt": 22
+    }
+   ],
+   "explain": "<讲者备注：看哪里、为什么重要>",
+   "boundary": "<边界>",
+   "transition": "<下一页要回答什么>"
+  }
+ ],
+ "_说明": [
+  "页级大纲骨架：先按听众问题排页序，再逐页填 claim / sources / fields。",
+  "layout 是零基 [母版序号, 版式序号]；slot 用 ph:<占位符 idx>，先 deck.py inspect 实查。",
+  "sources 的 page 是 PDF 物理页（从 1 起），locator 写图表号或小节，quote 必须是可搜索的连续原文。",
+  "figmap 给出的 label/page/caption/bbox 可直接填进 sources 与 picture.rect。",
+  "explain 写讲者备注（与页面正文分离生成），boundary 写不能推出什么，transition 写下一问。",
+  "公式为图片时以原页裁切插入并标 kind=schematic，不 OCR 猜符号。"
+ ]
+}

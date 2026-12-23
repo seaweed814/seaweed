@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-21T13:46:25.234995+00:00",
+  "python": "3.12.11",
+  "scipy": "1.17.1",
+  "numpy": "1.26.4",
+  "source_sha256": "a233b55b8037ae5a53ba7c2ce8b924b69f0198f374f536ab9c7cd7654036bd00",
+  "source": "s4.db",
+  "seed": 721,
+  "random_used": false,
+  "files": {
+    "analysis.json": "025622e880ae19f6980b3fbbdb448f3ed6041ada2f7c470c33f97bd0916183c6",
+    "analyze.py": "39147b4ae375150f4514d996c682cb904fc16ac6c8b38ac0faf3a20417620c64",
+    "audit.json": "b0b728058924c3771d5345ceb683703acd8aad1bf84cae2aa54a35b60193b590",
+    "fields.json": "c01d35b3514370eb8eb9ac5b8e2ef1d4d880f87c0cf2e0e94f5dd28bb7a8bd9c",
+    "included.csv": "781ff3aa0e9cb4c9c4bba488ff0ec3581f6602ec5df781e8c3055c2ea47b7f42",
+    "plan.json": "afda0710e3f96b9efebe589ba01ce265c816eb9b87946cf8fdb579bf526802d6",
+    "points.svg": "577213e9115eed7af212128545abb70a363f85e626f3930c4e18fe6b33fbfdeb"
+  }
+}

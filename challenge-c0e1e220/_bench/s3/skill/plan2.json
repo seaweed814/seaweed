@@ -1,0 +1,22 @@
+{
+ "source": "paired",
+ "id": "id",
+ "group": "arm",
+ "outcome": "response",
+ "unit": "mm",
+ "groups": [
+  "pre",
+  "post"
+ ],
+ "design": "paired",
+ "method": "mean",
+ "missing": [
+  "",
+  "NA"
+ ],
+ "minimum": 0,
+ "dedup": "equal_first",
+ "alpha": 0.05,
+ "figure": "strip",
+ "seed": 721
+}

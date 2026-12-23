@@ -1,0 +1,30 @@
+{
+  "sql": "SELECT * FROM \"m\"",
+  "schema": [
+    [
+      0,
+      "id",
+      "TEXT",
+      0,
+      null,
+      0
+    ],
+    [
+      1,
+      "arm",
+      "TEXT",
+      0,
+      null,
+      0
+    ],
+    [
+      2,
+      "response",
+      "TEXT",
+      0,
+      null,
+      0
+    ]
+  ],
+  "sqlite": "3.49.1"
+}

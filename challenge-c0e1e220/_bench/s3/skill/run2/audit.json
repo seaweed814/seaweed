@@ -1,0 +1,129 @@
+[
+  {
+    "row": 1,
+    "id": "w01",
+    "group": "pre",
+    "raw": "10.55",
+    "action": "include",
+    "flags": [],
+    "value": 10.55
+  },
+  {
+    "row": 2,
+    "id": "w02",
+    "group": "pre",
+    "raw": "10.75",
+    "action": "include",
+    "flags": [],
+    "value": 10.75
+  },
+  {
+    "row": 3,
+    "id": "w03",
+    "group": "pre",
+    "raw": "8.4",
+    "action": "include",
+    "flags": [],
+    "value": 8.4
+  },
+  {
+    "row": 4,
+    "id": "w04",
+    "group": "pre",
+    "raw": "",
+    "action": "missing",
+    "flags": []
+  },
+  {
+    "row": 5,
+    "id": "w05",
+    "group": "pre",
+    "raw": "5.0",
+    "action": "include",
+    "flags": [
+      "IQR_keep"
+    ],
+    "value": 5.0
+  },
+  {
+    "row": 6,
+    "id": "w06",
+    "group": "pre",
+    "raw": "9.64",
+    "action": "include",
+    "flags": [],
+    "value": 9.64
+  },
+  {
+    "row": 7,
+    "id": "w07",
+    "group": "pre",
+    "raw": "8.29",
+    "action": "include",
+    "flags": [],
+    "value": 8.29
+  },
+  {
+    "row": 8,
+    "id": "w01",
+    "group": "post",
+    "raw": "12.08",
+    "action": "include",
+    "flags": [],
+    "value": 12.08
+  },
+  {
+    "row": 9,
+    "id": "w02",
+    "group": "post",
+    "raw": "8.99",
+    "action": "include",
+    "flags": [],
+    "value": 8.99
+  },
+  {
+    "row": 10,
+    "id": "w03",
+    "group": "post",
+    "raw": "12.16",
+    "action": "include",
+    "flags": [],
+    "value": 12.16
+  },
+  {
+    "row": 11,
+    "id": "w04",
+    "group": "post",
+    "raw": "8.18",
+    "action": "incomplete_pair",
+    "flags": [],
+    "value": 8.18
+  },
+  {
+    "row": 12,
+    "id": "w05",
+    "group": "post",
+    "raw": "12.42",
+    "action": "include",
+    "flags": [],
+    "value": 12.42
+  },
+  {
+    "row": 13,
+    "id": "w06",
+    "group": "post",
+    "raw": "11.84",
+    "action": "include",
+    "flags": [],
+    "value": 11.84
+  },
+  {
+    "row": 14,
+    "id": "w07",
+    "group": "post",
+    "raw": "9.31",
+    "action": "include",
+    "flags": [],
+    "value": 9.31
+  }
+]

@@ -1,0 +1,2 @@
+Table A. The measured delay was 8 ms on the bench.
+Protocol. Clocks shared a trigger.

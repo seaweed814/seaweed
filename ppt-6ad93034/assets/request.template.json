@@ -1,0 +1,87 @@
+{
+ "case_id": "<原样抄 /input/case.json 的 case_id>",
+ "round": "r1",
+ "base_sha256": "<起始稿 pptx 的 sha256，用 sha256sum 实算，不能沿用示例>",
+ "docs": {
+  "paper": "<论文或证据文件路径，相对本 request.json>"
+ },
+ "audience": "<本次真实受众>",
+ "limit": 2,
+ "seconds": 45,
+ "pages": [
+  {
+   "page": 1,
+   "role": "result",
+   "claim": "<该页可见主张，一句结论句>",
+   "seconds": 30,
+   "boundary": "<该结论成立的条件与不能推出什么>",
+   "sources": [
+    {
+     "doc": "paper",
+     "page": 1,
+     "locator": "<表号/图号/小节>",
+     "kind": "measured",
+     "quote": "<原文可搜索短引，连续且能定位>"
+    }
+   ]
+  },
+  {
+   "page": 2,
+   "role": "method",
+   "claim": "<方法页主张>",
+   "seconds": 15,
+   "boundary": "<设计限制>",
+   "sources": [
+    {
+     "doc": "paper",
+     "page": 2,
+     "locator": "Protocol",
+     "kind": "method",
+     "quote": "<原文短引>"
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "page": 1,
+   "area": "slide",
+   "shape": 3,
+   "run": 0,
+   "before": "<与 scan 结果逐字一致的旧文本>",
+   "after": "<改后文本>",
+   "why": "<改动理由>",
+   "retain": [
+    "<压缩也不能丢的限定词>"
+   ],
+   "refs": [
+    0
+   ],
+   "locks": [
+    "<完整量+单位/编号>"
+   ],
+   "result": true
+  },
+  {
+   "page": 2,
+   "area": "notes",
+   "shape": 0,
+   "run": 0,
+   "before": "<旧备注原文>",
+   "after": "<新备注：看哪里/为什么重要/下一问>",
+   "why": "只改讲者备注，不动正文",
+   "retain": [],
+   "refs": [
+    0
+   ],
+   "locks": []
+  }
+ ],
+ "_说明": [
+  "本文件是骨架，不是可直接运行的示例：尖括号项必须换成实际值。",
+  "shape 用 scan 给出的形状 ID（或 sp:<id>），run 是该形状内段序号，从 0 起。",
+  "area 取 slide 或 notes；只改备注时 changed_parts 应只含 notesSlide 部件。",
+  "未改的页也要在 pages 里列出（保留页级证据），changes 里不出现即可。",
+  "base_sha256 必须来自本轮实际父稿；多轮改稿每轮换父稿并重算。"
+ ]
+}

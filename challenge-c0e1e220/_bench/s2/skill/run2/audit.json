@@ -1,0 +1,546 @@
+[
+  {
+    "row": 1,
+    "id": "p01",
+    "group": "A",
+    "raw": "",
+    "action": "missing",
+    "flags": []
+  },
+  {
+    "row": 2,
+    "id": "p02",
+    "group": "A",
+    "raw": "11.0",
+    "action": "include",
+    "flags": [],
+    "value": 11.0
+  },
+  {
+    "row": 3,
+    "id": "p03",
+    "group": "A",
+    "raw": "NA",
+    "action": "missing",
+    "flags": []
+  },
+  {
+    "row": 4,
+    "id": "p04",
+    "group": "A",
+    "raw": "55.0",
+    "action": "include",
+    "flags": [
+      "IQR_keep"
+    ],
+    "value": 55.0
+  },
+  {
+    "row": 5,
+    "id": "p05",
+    "group": "B",
+    "raw": "-3.0",
+    "action": "invalid",
+    "flags": []
+  },
+  {
+    "row": 6,
+    "id": "p06",
+    "group": "B",
+    "raw": "x",
+    "action": "invalid",
+    "flags": []
+  },
+  {
+    "row": 7,
+    "id": "p07",
+    "group": "A",
+    "raw": "13.3",
+    "action": "include",
+    "flags": [],
+    "value": 13.3
+  },
+  {
+    "row": 8,
+    "id": "p08",
+    "group": "A",
+    "raw": "10.61",
+    "action": "include",
+    "flags": [],
+    "value": 10.61
+  },
+  {
+    "row": 9,
+    "id": "p09",
+    "group": "A",
+    "raw": "14.07",
+    "action": "include",
+    "flags": [],
+    "value": 14.07
+  },
+  {
+    "row": 10,
+    "id": "p10",
+    "group": "A",
+    "raw": "8.49",
+    "action": "include",
+    "flags": [],
+    "value": 8.49
+  },
+  {
+    "row": 11,
+    "id": "p11",
+    "group": "A",
+    "raw": "11.19",
+    "action": "include",
+    "flags": [],
+    "value": 11.19
+  },
+  {
+    "row": 12,
+    "id": "p12",
+    "group": "A",
+    "raw": "9.14",
+    "action": "include",
+    "flags": [],
+    "value": 9.14
+  },
+  {
+    "row": 13,
+    "id": "p13",
+    "group": "A",
+    "raw": "7.79",
+    "action": "include",
+    "flags": [],
+    "value": 7.79
+  },
+  {
+    "row": 14,
+    "id": "p14",
+    "group": "A",
+    "raw": "10.44",
+    "action": "include",
+    "flags": [],
+    "value": 10.44
+  },
+  {
+    "row": 15,
+    "id": "p15",
+    "group": "A",
+    "raw": "6.23",
+    "action": "include",
+    "flags": [],
+    "value": 6.23
+  },
+  {
+    "row": 16,
+    "id": "p16",
+    "group": "A",
+    "raw": "8.94",
+    "action": "include",
+    "flags": [],
+    "value": 8.94
+  },
+  {
+    "row": 17,
+    "id": "p17",
+    "group": "A",
+    "raw": "12.09",
+    "action": "include",
+    "flags": [],
+    "value": 12.09
+  },
+  {
+    "row": 18,
+    "id": "p18",
+    "group": "A",
+    "raw": "10.17",
+    "action": "include",
+    "flags": [],
+    "value": 10.17
+  },
+  {
+    "row": 19,
+    "id": "p19",
+    "group": "A",
+    "raw": "8.77",
+    "action": "include",
+    "flags": [],
+    "value": 8.77
+  },
+  {
+    "row": 20,
+    "id": "p20",
+    "group": "A",
+    "raw": "16.57",
+    "action": "include",
+    "flags": [
+      "IQR_keep"
+    ],
+    "value": 16.57
+  },
+  {
+    "row": 21,
+    "id": "p21",
+    "group": "A",
+    "raw": "10.17",
+    "action": "include",
+    "flags": [],
+    "value": 10.17
+  },
+  {
+    "row": 22,
+    "id": "p22",
+    "group": "A",
+    "raw": "8.24",
+    "action": "include",
+    "flags": [],
+    "value": 8.24
+  },
+  {
+    "row": 23,
+    "id": "p23",
+    "group": "A",
+    "raw": "10.48",
+    "action": "include",
+    "flags": [],
+    "value": 10.48
+  },
+  {
+    "row": 24,
+    "id": "p24",
+    "group": "A",
+    "raw": "8.43",
+    "action": "include",
+    "flags": [],
+    "value": 8.43
+  },
+  {
+    "row": 25,
+    "id": "p25",
+    "group": "A",
+    "raw": "8.84",
+    "action": "include",
+    "flags": [],
+    "value": 8.84
+  },
+  {
+    "row": 26,
+    "id": "p26",
+    "group": "A",
+    "raw": "8.95",
+    "action": "include",
+    "flags": [],
+    "value": 8.95
+  },
+  {
+    "row": 27,
+    "id": "p27",
+    "group": "A",
+    "raw": "16.08",
+    "action": "include",
+    "flags": [],
+    "value": 16.08
+  },
+  {
+    "row": 28,
+    "id": "p28",
+    "group": "A",
+    "raw": "10.07",
+    "action": "include",
+    "flags": [],
+    "value": 10.07
+  },
+  {
+    "row": 29,
+    "id": "p29",
+    "group": "A",
+    "raw": "10.53",
+    "action": "include",
+    "flags": [],
+    "value": 10.53
+  },
+  {
+    "row": 30,
+    "id": "p30",
+    "group": "A",
+    "raw": "12.02",
+    "action": "include",
+    "flags": [],
+    "value": 12.02
+  },
+  {
+    "row": 31,
+    "id": "p31",
+    "group": "B",
+    "raw": "19.05",
+    "action": "include",
+    "flags": [],
+    "value": 19.05
+  },
+  {
+    "row": 32,
+    "id": "p32",
+    "group": "B",
+    "raw": "12.33",
+    "action": "include",
+    "flags": [],
+    "value": 12.33
+  },
+  {
+    "row": 33,
+    "id": "p33",
+    "group": "B",
+    "raw": "11.13",
+    "action": "include",
+    "flags": [],
+    "value": 11.13
+  },
+  {
+    "row": 34,
+    "id": "p34",
+    "group": "B",
+    "raw": "20.42",
+    "action": "include",
+    "flags": [
+      "IQR_keep"
+    ],
+    "value": 20.42
+  },
+  {
+    "row": 35,
+    "id": "p35",
+    "group": "B",
+    "raw": "8.62",
+    "action": "include",
+    "flags": [],
+    "value": 8.62
+  },
+  {
+    "row": 36,
+    "id": "p36",
+    "group": "B",
+    "raw": "11.9",
+    "action": "include",
+    "flags": [],
+    "value": 11.9
+  },
+  {
+    "row": 37,
+    "id": "p37",
+    "group": "B",
+    "raw": "15.0",
+    "action": "include",
+    "flags": [],
+    "value": 15.0
+  },
+  {
+    "row": 38,
+    "id": "p38",
+    "group": "B",
+    "raw": "19.85",
+    "action": "include",
+    "flags": [],
+    "value": 19.85
+  },
+  {
+    "row": 39,
+    "id": "p39",
+    "group": "B",
+    "raw": "10.15",
+    "action": "include",
+    "flags": [],
+    "value": 10.15
+  },
+  {
+    "row": 40,
+    "id": "p40",
+    "group": "B",
+    "raw": "5.72",
+    "action": "include",
+    "flags": [
+      "IQR_keep"
+    ],
+    "value": 5.72
+  },
+  {
+    "row": 41,
+    "id": "p41",
+    "group": "B",
+    "raw": "14.98",
+    "action": "include",
+    "flags": [],
+    "value": 14.98
+  },
+  {
+    "row": 42,
+    "id": "p42",
+    "group": "B",
+    "raw": "11.44",
+    "action": "include",
+    "flags": [],
+    "value": 11.44
+  },
+  {
+    "row": 43,
+    "id": "p43",
+    "group": "B",
+    "raw": "11.84",
+    "action": "include",
+    "flags": [],
+    "value": 11.84
+  },
+  {
+    "row": 44,
+    "id": "p44",
+    "group": "B",
+    "raw": "14.38",
+    "action": "include",
+    "flags": [],
+    "value": 14.38
+  },
+  {
+    "row": 45,
+    "id": "p45",
+    "group": "B",
+    "raw": "13.67",
+    "action": "include",
+    "flags": [],
+    "value": 13.67
+  },
+  {
+    "row": 46,
+    "id": "p46",
+    "group": "B",
+    "raw": "13.87",
+    "action": "include",
+    "flags": [],
+    "value": 13.87
+  },
+  {
+    "row": 47,
+    "id": "p47",
+    "group": "B",
+    "raw": "11.71",
+    "action": "include",
+    "flags": [],
+    "value": 11.71
+  },
+  {
+    "row": 48,
+    "id": "p48",
+    "group": "B",
+    "raw": "16.87",
+    "action": "include",
+    "flags": [],
+    "value": 16.87
+  },
+  {
+    "row": 49,
+    "id": "p49",
+    "group": "B",
+    "raw": "17.51",
+    "action": "include",
+    "flags": [],
+    "value": 17.51
+  },
+  {
+    "row": 50,
+    "id": "p50",
+    "group": "B",
+    "raw": "13.1",
+    "action": "include",
+    "flags": [],
+    "value": 13.1
+  },
+  {
+    "row": 51,
+    "id": "p51",
+    "group": "B",
+    "raw": "11.64",
+    "action": "include",
+    "flags": [],
+    "value": 11.64
+  },
+  {
+    "row": 52,
+    "id": "p52",
+    "group": "B",
+    "raw": "15.2",
+    "action": "include",
+    "flags": [],
+    "value": 15.2
+  },
+  {
+    "row": 53,
+    "id": "p53",
+    "group": "B",
+    "raw": "14.43",
+    "action": "include",
+    "flags": [],
+    "value": 14.43
+  },
+  {
+    "row": 54,
+    "id": "p54",
+    "group": "B",
+    "raw": "9.88",
+    "action": "include",
+    "flags": [],
+    "value": 9.88
+  },
+  {
+    "row": 55,
+    "id": "p55",
+    "group": "B",
+    "raw": "11.62",
+    "action": "include",
+    "flags": [],
+    "value": 11.62
+  },
+  {
+    "row": 56,
+    "id": "p56",
+    "group": "B",
+    "raw": "16.15",
+    "action": "include",
+    "flags": [],
+    "value": 16.15
+  },
+  {
+    "row": 57,
+    "id": "p57",
+    "group": "B",
+    "raw": "12.71",
+    "action": "include",
+    "flags": [],
+    "value": 12.71
+  },
+  {
+    "row": 58,
+    "id": "p58",
+    "group": "B",
+    "raw": "12.01",
+    "action": "include",
+    "flags": [],
+    "value": 12.01
+  },
+  {
+    "row": 59,
+    "id": "p59",
+    "group": "B",
+    "raw": "13.64",
+    "action": "include",
+    "flags": [],
+    "value": 13.64
+  },
+  {
+    "row": 60,
+    "id": "p60",
+    "group": "B",
+    "raw": "12.9",
+    "action": "include",
+    "flags": [],
+    "value": 12.9
+  }
+]

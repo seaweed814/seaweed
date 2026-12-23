@@ -83,4 +83,9 @@ def check(sheet,file,dest,pdf=None):
         versions=[platform.python_version(),pptx.__version__,pymupdf.VersionBind]))
     need(not issues,str(issues[:6]))
     print('TALK REVIEW',len(rows),'slides, PDF checked:',bool(pdf),'visual and scientific review required')
-if __name__=='__main__':check(*map(Path,sys.argv[1:]))
+def _cli():
+    if len(sys.argv)<4:raise ValueError('review.py REVIEW_SHEET PLAN_JSON VERSION_DIR [PDF]')
+    check(*map(Path,sys.argv[1:]))
+
+if __name__=='__main__':
+    sys.exit(guard('review',_cli))

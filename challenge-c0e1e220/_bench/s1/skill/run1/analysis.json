@@ -1,0 +1,82 @@
+{
+  "n_input": 11,
+  "actions": {
+    "include": 8,
+    "duplicate": 1,
+    "missing": 1,
+    "invalid": 1
+  },
+  "unit": "mm",
+  "groups": [
+    {
+      "label": "B",
+      "n": 4,
+      "mean": 4.5,
+      "min": 3.0,
+      "max": 6.0,
+      "shapiro": {
+        "W": 0.9929120069984326,
+        "p": 0.9718770585603881
+      },
+      "q1": 3.75,
+      "median": 4.5,
+      "q3": 5.25,
+      "iqr": 1.5,
+      "sd": 1.2909944487358056,
+      "mean_ci_t": [
+        2.4457397432394794,
+        6.554260256760521
+      ],
+      "skew": 0.0
+    },
+    {
+      "label": "A",
+      "n": 4,
+      "mean": 2.5,
+      "min": 1.0,
+      "max": 4.0,
+      "shapiro": {
+        "W": 0.9929120069984326,
+        "p": 0.9718770585603881
+      },
+      "q1": 1.75,
+      "median": 2.5,
+      "q3": 3.25,
+      "iqr": 1.5,
+      "sd": 1.2909944487358056,
+      "mean_ci_t": [
+        0.4457397432394794,
+        4.554260256760521
+      ],
+      "skew": 0.0
+    }
+  ],
+  "alpha": 0.05,
+  "primary": "mean",
+  "comparisons": [
+    {
+      "first": "B",
+      "second": "A",
+      "method": "Welch t",
+      "difference": 2.0,
+      "se": 0.9128709291752769,
+      "df": 6.0,
+      "t": 2.1908902300206643,
+      "p": 0.07098765432098762,
+      "p_bonferroni": 0.07098765432098762,
+      "ci": [
+        -0.23371469516471421,
+        4.233714695164714
+      ],
+      "confidence": 0.95,
+      "standardized": 1.5491933384829668,
+      "standardizer": "pooled SD (Cohen d)",
+      "excludes_zero": false
+    }
+  ],
+  "outliers_retained": [],
+  "brown_forsythe": {
+    "F": 0.0,
+    "p": 1.0
+  }
+}

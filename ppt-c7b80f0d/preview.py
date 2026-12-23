@@ -2,7 +2,7 @@
 from pathlib import Path
 import json,hashlib,subprocess,sys,tempfile,shutil
 import pymupdf
-from deck import verify,load,save,hashfile,need,flat
+from deck import verify,load,save,hashfile,need,flat,guard
 def compact(t):return ''.join(flat(t).split())
 def run(plan,out,dest,external=None):
     verify(plan,out)
@@ -32,4 +32,9 @@ def run(plan,out,dest,external=None):
     save(dest/'render.json',report)
     need(not any(x['text_not_found'] for x in report['pages']),'missing or outlined text: inspect render.json and PNGs')
     print('Export text checked. Open every preview to check visibility and layout.')
-if __name__=='__main__':run(*map(Path,sys.argv[1:]))
+def _cli():
+    if len(sys.argv)<4:raise ValueError('preview.py PLAN_JSON VERSION_DIR PROOF_DIR [EXTERNAL_PDF]')
+    run(*map(Path,sys.argv[1:]))
+
+if __name__=='__main__':
+    sys.exit(guard('preview',_cli))

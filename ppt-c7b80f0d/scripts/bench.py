@@ -296,6 +296,22 @@ def main():
                      "checks": check_baseline(out / "s2" / "base", plan2)},
         "skill": {"secs": round(f2["secs"], 4), "rc": f2["rc"], "checks": ch2}})
 
+    # S11 delivery export + timing summary (v4.9): export slides.json/notes.md, timing block
+    ex11 = run_cmd([str(ROOT / "deck.py"), "export", "plan.json", "v1", "delivery"], cwd=out / "s2")
+    ch_ex = {"e1_export_ok": ex11["rc"] == 0 and (out / "s2" / "delivery" / "slides.json").exists()
+             and (out / "s2" / "delivery" / "notes.md").exists()}
+    if ch_ex["e1_export_ok"]:
+        sj = json.loads((out / "s2" / "delivery" / "slides.json").read_text(encoding="utf8"))
+        tm = sj.get("timing", {})
+        ch_ex["e2_timing_total_matches"] = (tm.get("total_seconds") == sum(x["seconds"] for x in sj["slides"])
+                                            and tm.get("budget_seconds") == 60 and tm.get("within_budget") is True)
+        ch_ex["e3_cumulative_end"] = (tm.get("per_slide", [{}])[-1].get("end_seconds") == tm.get("total_seconds")
+                                      and all(tm["per_slide"][i]["end_seconds"] == sum(x["seconds"] for x in sj["slides"][:i + 1])
+                                              for i in range(len(sj["slides"]))))
+        ch_ex["e4_evidence_exported"] = all(len(x["sources"]) == len(y["sources"])
+                                            for x, y in zip(sj["slides"], plan2["slides"]))
+    report["v49_checks"] = ch_ex
+
     # S3 numbers/units heavy
     d3 = out / "s3fx"
     fixtures(d3)
@@ -504,6 +520,174 @@ def main():
         "baseline": {"secs": None, "checks": {}, "note": "baseline edits whole table"},
         "skill": {"secs": None, "rc": r8["rc"], "checks": {"c1_plan_preflight": ok8}}})
 
+    # S9 qualitative paper (no numbers, no figure refs): scaffold falls back to sentence length
+    d9 = out / "s9fx"; d9.mkdir(parents=True, exist_ok=True)
+    from pptx import Presentation as _P9
+    _P9().save(d9 / "tpl.pptx")
+    (d9 / "qualitative.txt").write_text(
+        "We argue that attention allocation explains the observed gap.\n\f"
+        "Prior work has treated the gap as a measurement artefact.\n\f"
+        "Our account predicts a graded pattern across conditions.", encoding="utf8")
+    opts9 = dict(case_id="bench-s9", audience="reviewers", doc="pilot",
+                 doc_file="qualitative.txt", base="tpl.pptx", limit=2, seconds=60, min_pt=18)
+    (d9 / "options.json").write_text(json.dumps(opts9), encoding="utf8")
+    run_cmd([str(ROOT / "deck.py"), "index", "qualitative.txt", "pages9.json"], cwd=d9)
+    r9 = run_cmd([str(ROOT / "deck.py"), "scaffold", "pages9.json", "options.json", "scaffold9.json"], cwd=d9)
+    ok9 = r9["rc"] == 0
+    if ok9:
+        sc9 = json.loads((d9 / "scaffold9.json").read_text(encoding="utf8"))
+        ok9 = sc9["_scaffold"].get("qualitative_fallback") is True and len(sc9["slides"]) == 2
+        rb9 = run_cmd([str(ROOT / "deck.py"), "build", "scaffold9.json", "s9out"], cwd=d9)
+        ok9 = ok9 and rb9["rc"] == 0 and (d9 / "s9out" / "talk.pptx").exists()
+    report["samples"].append({
+        "name": "qualitative paper without numbers/figure refs (scaffold fallback by sentence length, build ok)",
+        "applicable": [],
+        "v46_checks": {"q1_fallback_used": bool(ok9)},
+        "baseline": {"secs": None, "checks": {}, "note": "baseline has no scaffold"},
+        "skill": {"secs": None, "rc": r9["rc"], "checks": {}}})
+
+    ch10 = {}
+    # S10 figure/table caption map (v4.8): caption lines located, in-text mentions skipped
+    d10 = out / "s10fx"; d10.mkdir(parents=True, exist_ok=True)
+    try:
+        import pymupdf as _fitz10
+        _d10 = _fitz10.open()
+        _p1 = _d10.new_page(); _p1.insert_text((72, 72), "1 Introduction")
+        _p1.insert_text((72, 120), "Figure 1 shows a clear trend across all three settings.")
+        _p1.insert_text((72, 220), "Figure 1. Accuracy versus threshold across three settings")
+        _p2 = _d10.new_page(); _p2.insert_text((72, 72), "Table 2: Ablation results on the benchmark")
+        _d10.save(d10 / "paper.pdf")
+        r10 = run_cmd([str(ROOT / "deck.py"), "figmap", "paper.pdf", "figs.json"], cwd=d10)
+        f10 = json.loads((d10 / "figs.json").read_text(encoding="utf8")) if r10["rc"] == 0 else {}
+        labs10 = [(x["label"], x["page"]) for x in f10.get("items", [])]
+        ch10["f1_captions_located"] = r10["rc"] == 0 and labs10 == [("Fig. 1", 1), ("Table 2", 2)]
+        ch10["f2_mentions_filtered"] = (len(f10.get("skipped_mentions", [])) == 1
+                                       and f10["skipped_mentions"][0]["page"] == 1
+                                       and "shows" in f10["skipped_mentions"][0]["line"])
+        ch10["f3_bbox_and_counts"] = (all(len(x["bbox"]) == 4 and x["bbox"][2] > x["bbox"][0] for x in f10["items"])
+                                      and f10["counts"]["figures"] == 1 and f10["counts"]["tables"] == 1)
+    except Exception as _e10:  # pymupdf missing in a stripped environment
+        ch10["f0_pymupdf_available"] = False
+    report["v48_checks"] = ch10
+
+    ch11 = {}
+    # S11 whole-slide delete/move (v4.10 struct): payload/notes/masters kept, bad plans rejected
+    d11 = out / "s11struct"; d11.mkdir(parents=True, exist_ok=True)
+    try:
+        from pptx import Presentation as _Prs11
+        import hashlib as _hl11, zipfile as _zip11
+        _b11 = _Prs11()
+        for _i in (1, 2, 3):
+            _s = _b11.slides.add_slide(_b11.slide_layouts[5]); _s.shapes.title.text = f"Title {_i}"
+            _s.notes_slide.notes_text_frame.text = f"Note {_i}"
+        _b11.save(d11 / "base.pptx")
+        _h11 = _hl11.sha256((d11 / "base.pptx").read_bytes()).hexdigest()
+        _base11 = dict(case_id="bench", round="r1", audience="reviewers", base_sha256=_h11, before_pages=3)
+        (d11 / "ops.json").write_text(json.dumps(dict(_base11, ops=[{"op": "move", "from": 3, "to": 1}, {"op": "delete", "page": 3}], expect=[3, 1])), encoding="utf8")
+        (d11 / "bad_expect.json").write_text(json.dumps(dict(_base11, ops=[{"op": "delete", "page": 2}], expect=[1, 2])), encoding="utf8")
+        (d11 / "bad_page.json").write_text(json.dumps(dict(_base11, ops=[{"op": "delete", "page": 9}], expect=[1, 2])), encoding="utf8")
+        r11 = run_cmd([str(ROOT / "deck.py"), "struct", "ops.json", "base.pptx", "o1"], cwd=d11)
+        _o11 = _Prs11(d11 / "o1" / "talk.pptx") if r11["rc"] == 0 else None
+        ch11["s1_order_and_notes"] = bool(_o11 is not None and [s.shapes.title.text for s in _o11.slides] == ["Title 3", "Title 1"]
+                                          and [s.notes_slide.notes_text_frame.text for s in _o11.slides] == ["Note 3", "Note 1"])
+        _j11 = json.loads((d11 / "o1" / "ops.json").read_text(encoding="utf8")) if r11["rc"] == 0 else {}
+        ch11["s2_map_written"] = _j11.get("old_to_new") == {"3": 1, "1": 2} and _j11.get("order") == [3, 1] and _j11.get("before_pages") == 3
+        r12 = run_cmd([str(ROOT / "deck.py"), "struct", "bad_expect.json", "base.pptx", "o2"], cwd=d11)
+        ch11["s3_expect_mismatch_rejected"] = r12["rc"] != 0 and "expect does not match ops" in r12["err"] and not (d11 / "o2").exists()
+        r13 = run_cmd([str(ROOT / "deck.py"), "struct", "bad_page.json", "base.pptx", "o3"], cwd=d11)
+        r14 = run_cmd([str(ROOT / "deck.py"), "struct", "ops.json", "base.pptx", "o1"], cwd=d11)
+        ch11["s4_range_and_overwrite_rejected"] = (r13["rc"] != 0 and "out of range" in r13["err"] and not (d11 / "o3").exists()
+                                                    and r14["rc"] != 0 and "choose new version directory" in r14["err"])
+        with _zip11.ZipFile(d11 / "base.pptx") as _z1, _zip11.ZipFile(d11 / "o1" / "talk.pptx") as _z2:
+            ch11["s5_masters_unchanged"] = all(_z1.read(_n) == _z2.read(_n) for _n in _z1.namelist()
+                                               if _n.startswith(("ppt/slideMasters/", "ppt/slideLayouts/", "ppt/theme/")))
+    except Exception as _e11:
+        ch11["s0_error"] = str(_e11)[:120]
+    report["v410_checks"] = ch11
+
+    # v4.12: every entry point fails structurally (kind + hint + exit 3), no half-written output
+    d12 = out / "s12fail"; d12.mkdir(parents=True, exist_ok=True)
+    fixtures(d12)
+    base12 = dict(case_id="fail", audience="instrument group", mode="create", base="empty.pptx",
+                  docs={"pilot": "example.txt"}, limit=1, exact=1, seconds=45, min_pt=18,
+                  slides=[s1_slide()])
+    def _fail12(name, mutate):
+        w = d12 / name; w.mkdir(parents=True, exist_ok=True)
+        for n in ("empty.pptx", "example.txt"):
+            shutil.copyfile(d12 / n, w / n)
+        c = json.loads(json.dumps(base12)); mutate(c)
+        (w / "plan.json").write_text(json.dumps(c, indent=1), encoding="utf8")
+        r = run_cmd([str(ROOT / "deck.py"), "build", "plan.json", "v1"], cwd=w)
+        f = json.loads((w / "failure.json").read_text(encoding="utf8")) if (w / "failure.json").exists() else {}
+        return dict(rc=r["rc"], kind=f.get("kind"), hint=bool(f.get("hint")),
+                    failed_txt=(w / "FAILED.txt").exists(), no_output=not (w / "v1").exists(), err=r["err"])
+    g_limit = _fail12("limit", lambda c: c.update(limit=0))
+    g_slot = _fail12("slot", lambda c: c["slides"][0]["fields"][1].update(slot="ph:9"))
+    g_font = _fail12("font", lambda c: c["slides"][0]["fields"][0].update(pt=8))
+    g_src = _fail12("src", lambda c: c.update(docs={"pilot": "absent.txt"}))
+    w = d12 / "export"; w.mkdir(parents=True, exist_ok=True)
+    for n in ("empty.pptx", "example.txt"):
+        shutil.copyfile(d12 / n, w / n)
+    (w / "plan.json").write_text(json.dumps(base12, indent=1), encoding="utf8")
+    (w / "v1").mkdir()
+    r_exp = run_cmd([str(ROOT / "deck.py"), "build", "plan.json", "v1"], cwd=w)
+    f_exp = json.loads((w / "failure.json").read_text(encoding="utf8")) if (w / "failure.json").exists() else {}
+    ch12 = {
+        "g1_page_limit_kind": g_limit["rc"] == 3 and g_limit["kind"] == "page_limit_exceeded",
+        "g2_placeholder_kind": g_slot["rc"] == 3 and g_slot["kind"] == "template_slot_missing",
+        "g3_font_kind": g_font["rc"] == 3 and g_font["kind"] == "font_missing",
+        "g4_missing_source_kind": g_src["rc"] == 3 and g_src["kind"] in ("source_missing", "input_missing"),
+        "g5_export_kind": r_exp["rc"] == 3 and f_exp.get("kind") == "export_failed",
+        "g6_hint_and_marker": all(x["hint"] and x["failed_txt"] for x in (g_limit, g_slot, g_font, g_src))
+                              and (w / "FAILED.txt").exists(),
+        "g7_no_partial_output": all(x["no_output"] for x in (g_limit, g_slot, g_font, g_src)),
+        "g8_message_on_stderr": all(x["kind"] and x["err"] for x in (g_limit, g_slot, g_font, g_src)),
+    }
+    report["v412_checks"] = ch12
+
+    # v4.14 可复用骨架：页级大纲与金标准模板必须与真实入口字段一致，填实后能跑通
+    tpl_plan = json.loads((ROOT / "assets" / "plan.template.json").read_text(encoding="utf8"))
+    tpl_gold = json.loads((ROOT / "assets" / "gold.template.json").read_text(encoding="utf8"))
+    wt = out / "tpl"; wt.mkdir(parents=True, exist_ok=True)
+    fixtures(wt)
+    fp = {k: v for k, v in tpl_plan.items() if not k.startswith("_")}
+    fp.update(case_id="tpl", base="empty.pptx", docs={"pilot": "example.txt"},
+              audience="instrument group", limit=1, exact=1, seconds=45, min_pt=18,
+              slides=[s1_slide()])
+    (wt / "plan.json").write_text(json.dumps(fp, indent=1), encoding="utf8")
+    rb = run_cmd([str(ROOT / "deck.py"), "build", "plan.json", "v1"], cwd=wt)
+    ref_gold = make_sheet(wt, name="ref")
+    fg = {k: v for k, v in tpl_gold.items() if not k.startswith("_")}
+    fg.update(case_id="tpl", template=ref_gold["template"], docs=ref_gold["docs"],
+              required=ref_gold["required"], seconds=ref_gold["seconds"])
+    pg = dict(tpl_gold["pages"][0])
+    pg.update(roles=ref_gold["pages"][0]["roles"], layout=ref_gold["pages"][0]["layout"],
+              claim=ref_gold["pages"][0]["claim"], seconds=ref_gold["pages"][0]["seconds"],
+              cue=ref_gold["pages"][0]["cue"], forbid=ref_gold["pages"][0]["forbid"],
+              evidence=ref_gold["pages"][0]["evidence"])
+    fg["pages"] = [pg]
+    (wt / "gold.json").write_text(json.dumps(fg, indent=1), encoding="utf8")
+    rr = run_cmd([str(ROOT / "review.py"), "gold.json", "v1/talk.pptx", "audit"], cwd=wt)
+    ch14 = {
+        "t1_templates_parse": isinstance(tpl_plan.get("slides"), list) and isinstance(tpl_gold.get("pages"), list),
+        "t2_plan_template_keys": set(tpl_plan) >= {"case_id", "mode", "base", "docs", "audience",
+                                                   "limit", "seconds", "slides"}
+                                 and set(tpl_plan["slides"][0]) >= {"layout", "seconds", "claim",
+                                                                    "sources", "fields", "explain",
+                                                                    "boundary", "transition"},
+        "t3_gold_template_keys": set(tpl_gold) >= {"pages", "docs", "template", "required", "seconds"}
+                                 and set(tpl_gold["pages"][0]) >= {"roles", "layout", "claim", "seconds",
+                                                                   "cue", "evidence"}
+                                 and set(tpl_gold["pages"][0]["evidence"][0]) >= {"doc", "page", "locator",
+                                                                                  "quote", "keep"},
+        "t4_plan_skeleton_builds": rb["rc"] == 0 and (wt / "v1" / "talk.pptx").exists(),
+        "t5_gold_skeleton_reviews": rr["rc"] == 0 and (wt / "audit" / "review.json").exists(),
+        "t6_placeholders_marked": "<" in json.dumps(tpl_gold["pages"][0]["claim"], ensure_ascii=False)
+                                  and "<" in json.dumps(tpl_plan["case_id"], ensure_ascii=False),
+    }
+    report["v414_checks"] = ch14
+
+
     totals = {"checks": CHECKS, "baseline_pass": 0, "skill_pass": 0,
               "baseline_applicable": 0, "skill_applicable": 0}
     for smp in report["samples"]:
@@ -523,6 +707,9 @@ def main():
         json.dumps(report, indent=1, ensure_ascii=False), encoding="utf8")
     print(json.dumps(totals, ensure_ascii=False))
     print(json.dumps(pr, ensure_ascii=False))
+    print(json.dumps({"v48": report.get("v48_checks"), "v49": report.get("v49_checks"), "v410_pass": sum(1 for v in ch11.values() if v), "v410_total": len(ch11),
+                      "v412_pass": sum(1 for v in ch12.values() if v), "v412_total": len(ch12),
+                      "v414_pass": sum(1 for v in ch14.values() if v), "v414_total": len(ch14)}, ensure_ascii=False))
     for smp in report["samples"]:
         sp = sum(1 for k in smp["applicable"] if smp["skill"]["checks"].get(k))
         bp = sum(1 for k in smp["applicable"] if smp["baseline"]["checks"].get(k))

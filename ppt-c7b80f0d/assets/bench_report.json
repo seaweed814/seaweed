@@ -16,7 +16,7 @@
     "c10_negative_intercepts"
    ],
    "baseline": {
-    "secs": 0.0141,
+    "secs": 0.0135,
     "checks": {
      "c1_plan_preflight": false,
      "c2_evidence_binding": false,
@@ -32,7 +32,7 @@
     }
    },
    "skill": {
-    "secs": 4.9011,
+    "secs": 5.1971,
     "rc": 0,
     "checks": {
      "c1_plan_preflight": true,
@@ -64,7 +64,7 @@
     "c10_negative_intercepts"
    ],
    "baseline": {
-    "secs": 0.016,
+    "secs": 0.0162,
     "checks": {
      "c1_plan_preflight": false,
      "c2_evidence_binding": false,
@@ -80,7 +80,7 @@
     }
    },
    "skill": {
-    "secs": 5.3967,
+    "secs": 5.1583,
     "rc": 0,
     "checks": {
      "c1_plan_preflight": true,
@@ -117,7 +117,7 @@
     "note": "baseline omits body fields and unit sourcing"
    },
    "skill": {
-    "secs": 4.9521,
+    "secs": 5.1085,
     "rc": 0,
     "checks": {
      "c1_plan_preflight": true,
@@ -223,6 +223,23 @@
      "c1_plan_preflight": true
     }
    }
+  },
+  {
+   "name": "qualitative paper without numbers/figure refs (scaffold fallback by sentence length, build ok)",
+   "applicable": [],
+   "v46_checks": {
+    "q1_fallback_used": true
+   },
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no scaffold"
+   },
+   "skill": {
+    "secs": null,
+    "rc": 0,
+    "checks": {}
+   }
   }
  ],
  "negative_probes": {
@@ -232,6 +249,34 @@
   "p4_small_font": true,
   "p5_copied_notes": true,
   "p6_claim_not_visible": true
+ },
+ "v49_checks": {
+  "e1_export_ok": true,
+  "e2_timing_total_matches": true,
+  "e3_cumulative_end": true,
+  "e4_evidence_exported": true
+ },
+ "v48_checks": {
+  "f1_captions_located": true,
+  "f2_mentions_filtered": true,
+  "f3_bbox_and_counts": true
+ },
+ "v410_checks": {
+  "s1_order_and_notes": true,
+  "s2_map_written": true,
+  "s3_expect_mismatch_rejected": true,
+  "s4_range_and_overwrite_rejected": true,
+  "s5_masters_unchanged": true
+ },
+ "v412_checks": {
+  "g1_page_limit_kind": true,
+  "g2_placeholder_kind": true,
+  "g3_font_kind": true,
+  "g4_missing_source_kind": true,
+  "g5_export_kind": true,
+  "g6_hint_and_marker": true,
+  "g7_no_partial_output": true,
+  "g8_message_on_stderr": true
  },
  "totals": {
   "checks": [

@@ -1,0 +1,13 @@
+source_row,id,group,value
+1,w01,pre,10.55
+2,w02,pre,10.75
+3,w03,pre,8.4
+5,w05,pre,5.0
+6,w06,pre,9.64
+7,w07,pre,8.29
+8,w01,post,12.08
+9,w02,post,8.99
+10,w03,post,12.16
+12,w05,post,12.42
+13,w06,post,11.84
+14,w07,post,9.31

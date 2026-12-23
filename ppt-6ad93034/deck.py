@@ -8,6 +8,73 @@ from pptx import Presentation
 from pptx.enum.shapes import PP_PLACEHOLDER as PH
 from pptx.util import Pt
 
+# --- structured failure: every entry point reports kind + hint instead of a bare traceback ---
+FAILURE_MAP=[("slide count","page_limit_exceeded"),("page budget","page_limit_exceeded"),("time budget","page_limit_exceeded"),
+ ("page count","page_limit_exceeded"),("missing slides","page_limit_exceeded"),
+ ("export slide count mismatch","page_limit_exceeded"),("delete page out of range","page_limit_exceeded"),
+ ("slide out of range","page_limit_exceeded"),("nothing left","page_limit_exceeded"),
+ ("missing or ambiguous slot","template_slot_missing"),("not a text slot","template_slot_missing"),
+ ("notes placeholder unavailable","template_slot_missing"),("picture placeholder required","template_slot_missing"),
+ ("unresolved slot geometry","template_slot_missing"),("template has no layouts","template_slot_missing"),
+ ("no usable layout","template_slot_missing"),("layout index out of range","template_slot_missing"),
+ ("layout mismatch","template_slot_missing"),("unexpected master/layout","template_slot_missing"),
+ ("missing or duplicate target","template_slot_missing"),("ambiguous shape","template_slot_missing"),
+ ("small font","font_missing"),("missing or outlined text","font_missing"),
+ ("encrypted PDF","pdf_encrypted"),
+ ("chart index out of range","figure_data_unavailable"),("series index out of range","figure_data_unavailable"),
+ ("empty chart plan","figure_data_unavailable"),("length mismatch between expect","figure_data_unavailable"),
+ ("image part shared","figure_data_unavailable"),("expect_sha256 does not match","figure_data_unavailable"),
+ ("image file not found","source_missing"),("page doc not in docs mapping","source_missing"),
+ ("source mismatch","source_missing"),("source page","source_missing"),
+ ("no usable sentences","source_missing"),("no numeric or figure sentences","source_missing"),
+ ("figmap needs a PDF","source_missing"),("picture reference","source_missing"),
+ ("stale version","stale_base"),("base changed","stale_base"),("parent damaged","stale_base"),
+ ("request changed","stale_base"),("old text changed","stale_base"),("before text mismatch","stale_base"),
+ ("Office renderer absent","export_failed"),("wrong PDF length","export_failed"),
+ ("preview aspect ratio","export_failed"),("preview size changed","export_failed"),
+ ("new report path required","export_failed"),("choose new version directory","export_failed"),
+ ("corrupt","corrupt_file"),("unreadable deck","corrupt_file"),("signed package","corrupt_file"),
+ ("duplicate package member","corrupt_file"),("ZIP64","corrupt_file")]
+FAILURE_HINT={
+ "page_limit_exceeded":"页数或时长超出模板/工单预算：先合并或删页，再重排 seconds，不要硬塞",
+ "template_slot_missing":"模板没有可用槽位或目标不存在：先 inspect 看 layouts/占位符，改用存在的槽位或换母版",
+ "font_missing":"字体缺失或字号过小导致文字不可读：换可用字体或加大字号后重渲染，别把转曲文字当成功",
+ "pdf_encrypted":"PDF 加密：请对方提供可读取的授权副本，不要猜测内容",
+ "figure_data_unavailable":"图是位图或图表对象不可取数：改用原文表格数值并注明来源，不要从像素猜数",
+ "source_missing":"论文缺图/来源文件缺失或引文对不上：补齐来源或删掉该论断，不要编造证据",
+ "stale_base":"起始稿或请求已过期：重新 scan 取最新 sha256 与 run 文本，再重发这一轮",
+ "export_failed":"导出失败：换一个全新输出目录或提供真实 PDF，检查渲染器是否可用",
+ "corrupt_file":"文件损坏或受保护：核对来源与格式，重新导出后再跑",
+ "input_missing":"输入路径不存在：核对文件名与相对路径，不要当空输入继续",
+ "permission_denied":"没有读写权限：换可读副本或申请权限",
+ "rule_mismatch":"计划与模板/证据对不上：按 error 指出的字段改计划，不要重试同一条命令",
+ "runtime_error":"未预期错误：保留 failure.json 与工作目录，向用户报告失败"}
+def failure_kind(exc):
+    if isinstance(exc,(FileNotFoundError,IsADirectoryError)):return "input_missing"
+    if isinstance(exc,PermissionError):return "permission_denied"
+    if isinstance(exc,FileExistsError):return "export_failed"
+    if isinstance(exc,zipfile.BadZipFile):return "corrupt_file"
+    msg=str(exc)
+    for token,kind in FAILURE_MAP:
+        if token in msg:return kind
+    if isinstance(exc,(ValueError,KeyError,IndexError,TypeError)):return "rule_mismatch"
+    return "runtime_error"
+def guard(cmd,fn,*args):
+    """Run one command; on failure write failure.json + FAILED.txt in the working directory and exit 3."""
+    try:
+        fn(*args);return 0
+    except Exception as exc:
+        kind=failure_kind(exc)
+        info=dict(status="failed",command=cmd,kind=kind,hint=FAILURE_HINT[kind],
+                  error=type(exc).__name__+": "+str(exc)[:400],cwd=str(Path.cwd()))
+        payload=json.dumps(info,ensure_ascii=False,indent=1)+"\n"
+        for name in ("failure.json","FAILED.txt"):
+            try:(Path.cwd()/name).write_text(payload,encoding="utf8")
+            except OSError:pass
+        print("FAILED",kind,info["error"][:400],file=sys.stderr)
+        print("FAILED",kind,"see",Path.cwd()/"failure.json")
+        return 3
+
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 def load(p):
@@ -312,8 +379,10 @@ def export(p,out,delivery,rj=None,contract=None):
         print('EXPORT OK',len(slides),'slides; result.json contract checked')
     else:
         print('EXPORT OK',len(slides),'slides (result.json not checked)')
-if __name__=='__main__':
-    args=sys.argv[1:];cmd=args[0];P=Path
+def _cli():
+    args=sys.argv[1:];P=Path
+    if not args:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export')
+    cmd=args[0]
     if cmd=='inspect':save(P(args[2]),inspect(P(args[1])))
     elif cmd=='index':save(P(args[-1]),[dict(page=i,text=t) for i,t in enumerate(texts(P(args[1])),1)])
     elif cmd=='mergeindex':mergeindex(args[1:-1],P(args[-1]))
@@ -322,3 +391,6 @@ if __name__=='__main__':
     elif cmd=='verify':verify(P(args[1]),P(args[2]))
     elif cmd=='export':export(P(args[1]),P(args[2]),P(args[3]),*[P(x) for x in args[4:6]])
     else:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export')
+
+if __name__=='__main__':
+    sys.exit(guard(sys.argv[1] if len(sys.argv)>1 else 'deck',_cli))

@@ -15,14 +15,14 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0128,
+    "secs": 0.0056,
     "kept_rows": 7,
     "checks": {
      "c9_rerun_deterministic": true
     }
    },
    "skill": {
-    "secs": 0.5347,
+    "secs": 0.2678,
     "clean_out": "review 14 records 28 cells 13 kept",
     "verify_out": "verified 14 records 28 cells 13 kept; replay identical",
     "checks": {
@@ -53,14 +53,14 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0129,
+    "secs": 0.0004,
     "kept_rows": 35,
     "checks": {
      "c9_rerun_deterministic": true
     }
    },
    "skill": {
-    "secs": 0.5619,
+    "secs": 0.2588,
     "clean_out": "review 41 records 82 cells 67 kept",
     "verify_out": "verified 41 records 82 cells 67 kept; replay identical",
     "checks": {
@@ -89,15 +89,115 @@
     "note": "baseline has no batch pipeline"
    },
    "skill": {
-    "secs": 1.7551,
+    "secs": 0.7176,
     "check_out": "verified 14 records 28 cells 13 kept; replay identical\nreview 14 records 28 cells 13 kept\nverified 14 records 28 cells 13 kept; replay identical\nBATCH VERIFIED 13 retained",
     "checks": {
      "c10_batch_pipeline": true,
      "c9_rerun_deterministic": true
     }
    }
+  },
+  {
+   "name": "transcript32.csv (32 rows: fullwidth digits+unit, en-dash minus, thousands sep, NBSP/thin space, mojibake unit, greek mu, sci notation, same state coverage as S2)",
+   "applicable": [
+    "c1_dictionary_applied",
+    "c2_missing_censored_split",
+    "c3_numeric_normalization",
+    "c4_dedup_by_key",
+    "c5_bounds_enforced",
+    "c6_per_cell_trace",
+    "c7_quality_consistent",
+    "c8_independent_verify",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.0004,
+    "kept_rows": 21,
+    "checks": {
+     "c9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 0.2615,
+    "clean_out": "review 32 records 64 cells 48 kept",
+    "verify_out": "verified 32 records 64 cells 48 kept; replay identical",
+    "repair_steps": [
+     "fullwidth_normalize",
+     "replace",
+     "scale",
+     "thin_space",
+     "thousands_sep",
+     "unicode_minus",
+     "unit_label",
+     "unit_mojibake",
+     "unit_variant"
+    ],
+    "checks": {
+     "c1_dictionary_applied": true,
+     "c2_missing_censored_split": true,
+     "c3_numeric_normalization": true,
+     "c4_dedup_by_key": true,
+     "c5_bounds_enforced": true,
+     "c6_per_cell_trace": true,
+     "c7_quality_consistent": true,
+     "c8_independent_verify": true,
+     "c9_rerun_deterministic": true,
+     "c10_batch_pipeline": false
+    }
+   }
   }
  ],
+ "v48_checks": {
+  "h1_chart_files": true,
+  "h2_denominators_match": true,
+  "h3_svg_parses": true,
+  "h4_no_nan_inf": true,
+  "h5_bounds_ticks_match_kept": true,
+  "h6_deterministic": true
+ },
+ "v49_checks": {
+  "n1_join_counts": true,
+  "n2_key_norm_and_collision": true,
+  "n3_dup_right_rejected": true,
+  "n4_inner_rows": true
+ },
+ "v411_checks": {
+  "b1_draft_validates": true,
+  "b2_every_column_has_role_and_evidence": true,
+  "b3_missing_codes_inferred": true,
+  "b4_no_invented_factors": true,
+  "b5_dictionary_factors_applied": true,
+  "b6_long_layout_detected": true,
+  "b7_preview_recorded": true,
+  "b8_blocked_reports_honestly": true,
+  "b9_draft_runs_full_table": true,
+  "b10_needs_confirm_structured": true
+ },
+ "v410_checks": {
+  "r1_example_roundtrip": true,
+  "r2_transcript_roundtrip": true,
+  "r3_tamper_detected": true,
+  "r4_report": true
+ },
+ "v414_checks": {
+  "d1_template_shipped": true,
+  "d2_template_draft_validates": true,
+  "d3_template_covers_every_column": true,
+  "d4_template_factors_applied": true,
+  "d5_template_bounds_applied": true,
+  "d6_template_draft_runs_full_table": true,
+  "d7_dictionary_source_recorded": true
+ },
+ "v47_checks": {
+  "e1_empty": true,
+  "e2_allcol": true,
+  "e3_mojibake": true,
+  "e4_unknownunit": true,
+  "e5_pkconflict": true,
+  "e6_corrupt_file": true,
+  "e7_ragged_corrupt": true,
+  "e8_permission_denied": true
+ },
  "totals": {
   "checks": [
    "c1_dictionary_applied",
@@ -111,9 +211,9 @@
    "c9_rerun_deterministic",
    "c10_batch_pipeline"
   ],
-  "baseline_pass": 2,
-  "skill_pass": 20,
-  "baseline_applicable": 2,
-  "skill_applicable": 20
+  "baseline_pass": 3,
+  "skill_pass": 29,
+  "baseline_applicable": 3,
+  "skill_applicable": 29
  }
 }

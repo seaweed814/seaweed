@@ -6,7 +6,7 @@ from lxml import etree as ET
 from pptx import Presentation
 from pptx.enum.shapes import PP_PLACEHOLDER as PH
 import pptx
-from deck import hashfile,load,save,need,texts,flat,numbers,literal,geometry,sentences,FIGREF
+from deck import hashfile,load,save,need,texts,flat,numbers,literal,geometry,sentences,FIGREF,guard
 
 NS={'a':'http://schemas.openxmlformats.org/drawingml/2006/main',
     'p':'http://schemas.openxmlformats.org/presentationml/2006/main'}
@@ -264,9 +264,183 @@ def autofix(scan_p,map_p,draft_p,out_p):
     draft['_autofix']=report
     save(out_p,draft)
     print('AUTOFIX',len(report['fixed']),'pages fixed,',report.get('problems',0),'problems')
-if __name__=='__main__':
+def c14n(b):return ET.tostring(ET.fromstring(b),method='c14n')
+def structure(plan,src,dest):
+    """Delete or move whole slides on a copy: slide payloads, notes and masters stay byte-identical."""
+    c=load(plan)
+    need(c['case_id'] and c['round'] and c['audience'].strip() and c.get('ops'),'empty structure plan')
+    need(c['base_sha256']==hashfile(src),'stale version')
+    a=Presentation(src);n=len(a.slides)
+    need(n==c['before_pages'],'page count changed before op')
+    need(not a._element.xpath('.//p:custShowLst | .//p:sectionLst'),'custom shows or sections unsupported')
+    size=(a.slide_width,a.slide_height)
+    order=list(range(1,n+1))
+    for op in c['ops']:
+        if op['op']=='delete':
+            need(type(op.get('page'))==int and 1<=op['page']<=len(order),'delete page out of range')
+            order.pop(op['page']-1)
+        elif op['op']=='move':
+            need(all(type(op.get(k))==int for k in ('from','to')) and 1<=op['from']<=len(order) and 1<=op['to']<=len(order),'move page out of range')
+            order.insert(op['to']-1,order.pop(op['from']-1))
+        else:need(False,'unknown op '+str(op.get('op')))
+    need(order==c['expect'],'expect does not match ops')
+    need(len(order)>=1,'nothing left')
+    before=[c14n(s.part.blob) for s in a.slides]
+    keep=[before[i-1] for i in order]
+    ids=list(a.slides._sldIdLst)
+    for i in range(1,n+1):
+        if i not in order:a.part.drop_rel(ids[i-1].rId)
+    lst=a.slides._sldIdLst
+    for e in list(lst):lst.remove(e)
+    for i in order:lst.append(ids[i-1])
+    need(not dest.exists(),'choose new version directory')
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        root=Path(tmp);out=root/'talk.pptx';a.save(out)
+        b=Presentation(out)
+        need(len(b.slides)==len(order),'page count after op')
+        need((b.slide_width,b.slide_height)==size,'canvas changed')
+        need([c14n(s.part.blob) for s in b.slides]==keep,'slide payload changed')
+        from deck import masters
+        need(masters(out)==masters(src),'master/layout/theme changed')
+        save(root/'struct.json',dict(case_id=c['case_id'],round=c['round'],audience=c['audience'],
+            base_sha256=hashfile(src),out_sha256=hashfile(out),before_pages=n,order=order,
+            old_to_new={old:new for new,old in enumerate(order,1)},ops=c['ops'],
+            utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            python=platform.python_version(),pptx=pptx.__version__))
+        shutil.copyfile(plan,root/'request.json')
+        root.rename(dest)
+    print('STRUCTURE VERIFIED',n,'->',len(order),'slides; order',order)
+
+def chart_shapes(slide):
+    return [sh for sh in slide.shapes if getattr(sh,'has_chart',False)]
+
+def charts(plan,src,dest):
+    """Edit values of an existing native chart series on a copy; other series and other slides stay intact."""
+    from pptx.chart.data import CategoryChartData
+    c=load(plan)
+    need(c['case_id'] and c['round'] and c['audience'].strip() and c.get('ops'),'empty chart plan')
+    need(c['base_sha256']==hashfile(src),'stale version')
+    a=Presentation(src);n=len(a.slides)
+    if c.get('before_pages') is not None:need(n==c['before_pages'],'page count changed before op')
+    before=[c14n(s.part.blob) for s in a.slides]
+    snap=[];log=[]
+    for op in c['ops']:
+        need(all(type(op.get(x))==int for x in ('slide','chart','series')),'chart op indices must be int')
+        i,k,j=op['slide'],op['chart'],op['series']
+        need(1<=i<=n,'slide out of range')
+        chs=chart_shapes(a.slides[i-1])
+        need(1<=k<=len(chs),'chart index out of range')
+        ch=chs[k-1].chart
+        need(len(ch.plots)==1 and hasattr(ch.plots[0],'categories'),'only single-plot category charts are supported')
+        need(1<=j<=len(ch.series),'series index out of range')
+        old=[float(v) for v in ch.series[j-1].values]
+        exp=[float(x) for x in op['expect']];val=[float(x) for x in op['values']]
+        need(len(old)==len(exp)==len(val),'length mismatch between expect, values and current series')
+        need(all(abs(x-y)<=1e-9*(1+abs(y)) for x,y in zip(old,exp)),'expect does not match current series values')
+        others={si:[float(v) for v in list(se.values)] for si,se in enumerate(ch.series,1)}
+        cats=[str(cc.label) for cc in ch.plots[0].categories]
+        cd=CategoryChartData();cd.categories=cats
+        for si,se in enumerate(ch.series,1):cd.add_series(se.name,tuple(val if si==j else others[si]))
+        name=ch.series[j-1].name
+        ch.replace_data(cd)
+        log.append(dict(slide=i,chart=k,series=j,name=name,before=old,after=val))
+        snap.append((i,k,others,val,j))
+    need(not dest.exists(),'choose new version directory')
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        root=Path(tmp);out=root/'talk.pptx';a.save(out)
+        b=Presentation(out)
+        need(len(b.slides)==n,'page count after op')
+        need((b.slide_width,b.slide_height)==(a.slide_width,a.slide_height),'canvas changed')
+        touched={x[0] for x in snap}
+        for i in range(1,n+1):
+            if i not in touched:need(c14n(b.slides[i-1].part.blob)==before[i-1],'untouched slide changed')
+        s0=Presentation(src)
+        stext=lambda sl:' | '.join(flat(sh.text_frame.text) for sh in sl.shapes if getattr(sh,'has_text_frame',False))
+        need([stext(sl) for sl in b.slides]==[stext(sl) for sl in s0.slides],'slide text changed')
+        checked=[]
+        for i,k,others,val,j in snap:
+            ch=chart_shapes(b.slides[i-1])[k-1].chart
+            got=[[float(v) for v in list(se.values)] for se in ch.series]
+            need(all(abs(x-y)<=1e-9*(1+abs(y)) for x,y in zip(got[j-1],val)),'new series values not read back')
+            for si,vv in others.items():
+                if si!=j:need(all(abs(x-y)<=1e-9*(1+abs(y)) for x,y in zip(got[si-1],vv)),'other series changed')
+            checked.append(dict(slide=i,chart=k,series=j,values=got))
+        from deck import masters
+        need(masters(out)==masters(src),'master/layout/theme changed')
+        save(root/'charts.json',dict(case_id=c['case_id'],round=c['round'],audience=c['audience'],
+            base_sha256=hashfile(src),out_sha256=hashfile(out),before_pages=n,ops=log,checked=checked,
+            utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            python=platform.python_version(),pptx=pptx.__version__))
+        shutil.copyfile(plan,root/'request.json')
+        root.rename(dest)
+    print('CHART VERIFIED',len(log),'series edits; slides',n)
+
+
+def pictures(plan,src,dest):
+    """Swap the image blob of one picture (same frame, same crop); sha-locked by expect_sha256."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    from hashlib import sha256 as _sha
+    c=load(plan)
+    need(c['case_id'] and c['round'] and c['audience'].strip() and c.get('ops'),'empty picture plan')
+    need(c['base_sha256']==hashfile(src),'stale version')
+    a=Presentation(src);n=len(a.slides)
+    if c.get('before_pages') is not None:need(n==c['before_pages'],'page count changed before op')
+    before=[c14n(s.part.blob) for s in a.slides]
+    pics=lambda sl:[sh for sh in sl.shapes if sh.shape_type==MSO_SHAPE_TYPE.PICTURE]
+    log=[]
+    for op in c['ops']:
+        need(type(op.get('slide'))==int and type(op.get('picture'))==int,'slide/picture indices must be int')
+        i,k=op['slide'],op['picture']
+        need(1<=i<=n,'slide out of range')
+        ps=pics(a.slides[i-1]);need(1<=k<=len(ps),'picture index out of range')
+        ph=ps[k-1];old=ph.image.blob
+        need(_sha(old).hexdigest()==op['expect_sha256'],'expect_sha256 does not match current picture')
+        img=Path(op['image']);img=img if img.is_absolute() else Path(plan).parent/img
+        need(img.is_file(),'image file not found: '+str(op['image']))
+        new=img.read_bytes();need(_sha(new).hexdigest()!=_sha(old).hexdigest(),'replacement image is identical')
+        rid=ph._element.blip_rId
+        part=a.slides[i-1].part.related_part(rid)
+        users=[(j+1,q) for j,sl in enumerate(a.slides) for q,sh in enumerate(pics(sl)) if sh._element.blip_rId
+               and sl.part.related_part(sh._element.blip_rId) is part]
+        need(len(users)==1,'image part shared by several pictures: '+str(users))
+        part._blob=new
+        log.append(dict(slide=i,picture=k,name=img.name,before_sha256=_sha(old).hexdigest(),after_sha256=_sha(new).hexdigest(),
+                        frame=[int(ph.left),int(ph.top),int(ph.width),int(ph.height)]))
+    need(not dest.exists(),'choose new version directory')
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        root=Path(tmp);out=root/'talk.pptx';a.save(out)
+        b=Presentation(out)
+        need(len(b.slides)==n,'page count after op')
+        touched={x['slide'] for x in log}
+        for i in range(1,n+1):
+            if i not in touched:need(c14n(b.slides[i-1].part.blob)==before[i-1],'untouched slide changed')
+        s0=Presentation(src)
+        stext=lambda sl:' | '.join(flat(sh.text_frame.text) for sh in sl.shapes if getattr(sh,'has_text_frame',False))
+        need([stext(sl) for sl in b.slides]==[stext(sl) for sl in s0.slides],'slide text changed')
+        for x in log:
+            ph=pics(b.slides[x['slide']-1])[x['picture']-1]
+            need(_sha(ph.image.blob).hexdigest()==x['after_sha256'],'new picture not read back')
+            need([int(ph.left),int(ph.top),int(ph.width),int(ph.height)]==x['frame'],'picture frame changed')
+        from deck import masters
+        need(masters(out)==masters(src),'master/layout/theme changed')
+        save(root/'pictures.json',dict(case_id=c['case_id'],round=c['round'],audience=c['audience'],
+            base_sha256=hashfile(src),out_sha256=hashfile(out),before_pages=n,ops=log,
+            utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            python=platform.python_version(),pptx=pptx.__version__))
+        shutil.copyfile(plan,root/'request.json')
+        root.rename(dest)
+    print('PICTURE VERIFIED',len(log),'image swaps; slides',n)
+
+def _cli():
+    if len(sys.argv)<2:raise ValueError('scan | map | autofix | struct | chart | picture | apply | verify | restore | pixels')
     cmd=sys.argv[1];args=list(map(Path,sys.argv[2:]))
     if cmd=='scan':save(args[1],targets(args[0]))
     elif cmd=='map':mapcmd(*args)
     elif cmd=='autofix':autofix(*args)
+    elif cmd=='struct':structure(*args)
+    elif cmd=='chart':charts(*args)
+    elif cmd=='picture':pictures(*args)
     else:{'apply':apply,'verify':verify,'restore':restore,'pixels':pixels}[cmd](*args)
+
+if __name__=='__main__':
+    sys.exit(guard(sys.argv[1] if len(sys.argv)>1 else 'revise',_cli))

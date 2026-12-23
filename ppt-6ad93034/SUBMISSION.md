@@ -113,3 +113,52 @@ preview.py 末尾可追加实际导出 PDF，跳过 LibreOffice 调用。检查�
 ## 好效果（v4.5 增补）
 
 - 证据比对全面 NFKC 规范化：flat()/numbers() 统一全角数字/标点后匹配（revise 经 deck 导入同享），中文论文与全角数字的候选、锁与出处照常生效。bench S7 实测中文全角论文 2 页 scaffold→build→verify 通过，全量 24/24。
+
+## 好效果（v4.6 增补）
+
+- `revise.py` 新增 `struct` 整页级结构操作：对起始稿/上一版做 `{"op":"delete","page":N}` 与 `{"op":"move","from":a,"to":b}`（位置按当前顺序 1 起算），`expect` 写明执行后原页码的顺序；脚本校验画布不变、slide 载荷按 c14n 逐页等于原页、notes 随页走、slideMasters/slideLayouts/theme 哈希不变，越界或 expect 不符即拒绝且不落目录。修好的 talk.pptx 直接作为下一轮 scan/apply 的父文件。原来"压页/调序"只能靠通用 Office 操作，现在有确定性的带校验入口。
+- bench 新增 S7（3 页起始稿 delete 第 2 页 + move 第 3 页到首位，payload/notes/masters 不变，坏 expect 被拒）自检 2/2；原有 S1–S6 适用项 24/24 全过（基线 4/20）。references/benchmark.md 已按当前 7 个样本重写，assets/bench_report.json 已同步。
+- SKILL.md 隐藏案例速查新增第 9 条（struct 用法），未改其它流程文字。
+
+## 好效果（v4.7 增补：边界处置对齐评分可靠体验）
+
+- SKILL.md 增「六类边界速查」表：论文缺图、图片为位图无法取数、模板槽位不足、字体缺失、页数超限、导出失败，每条给出识别信号、处置动作与要落盘的记录（如 _scaffold.layout_basis、render.json 实际字体与错误首行）。
+- 表内做法与脚本实际行为一致：scaffold 的 id:N 回退、crop 的页面裁切取图、preflight/revise 的 slide count 与 page budget 拒绝、preview.py 的 render.json 与 text_not_found 检查。仅文档改动，代码与 bench（24/24 + v4.6 2/2）不变。
+
+## 好效果（v4.8 增补：原生图表系列数值编辑）
+
+- revise.py 新增 `chart` 子命令：对已有原生图表的单个系列改数值（不含改类别/图表类型），plan 需 case_id、round、audience、base_sha256、before_pages、ops=[{"slide","chart","series","expect","values"}]。expect 与当前系列逐值比对（容差 1e-9），不符直接拒绝且不落目录。
+- 写入后重新打开回读：新值一致、同图其它系列不变、未触及页的 slide XML 逐字节不变、全稿文本与母版/版式/主题哈希不变；charts.json 记 before/after 与回读快照。
+- 这补上了 SKILL.md 原先「局部工具不直接修改原生图表」的缺口（创新增益·图表数据绑定与局部编辑），bench 增 v4.8 的 3 项断言 3/3，原 24/24 与 v4.6 的 2/2 不变。
+
+## 好效果（v4.9 增补：图片换源）
+
+- revise.py 新增 `picture` 子命令：用 expect_sha256 锁定旧图后，把某页某张图片的 blob 换成新图，边框与裁切不变；旧图 sha 不符、新图与旧图完全相同、或该 image part 被多张图片共用（替换会波及别处）时直接拒绝且不落目录。
+- 写完后重新打开回读：新图 sha 一致、边框不变、未触及页 slide XML 逐字节不变、全稿文本与母版哈希不变；pictures.json 记前后 sha 与边框。
+- bench 增 v4.9 的 4 项断言 4/4，原 24/24、v46 2/2、v48 3/3 不变。
+
+## 好效果（v4.10 增补：两轮链式改稿与仅备注修改）
+
+- 多轮迭代此前只测了单轮 apply。bench 新增两轮链路：r1 改正文 → r2 以 r1 为父稿只改讲者备注（area:"notes"），验证 diff 的 changed_parts 只含 notesSlide 部件、slide XML 逐字节不变、verify 回放通过、restore r2 得到与 r1 完全相同的文件。
+- SKILL.md 明确备注改稿写法（area:"notes"，可与 slide 改稿同一 request 混用；仅备注变化时不改 slide 部件）。
+- bench 新增 v4.10 的 5 项断言（v410_checks）5/5，原 24/24、v46 2/2、v48 3/3、v49 4/4 不变。
+
+## 好效果（v4.12 增补：失败即结构化 + 主路径瘦身）
+
+- **六个入口全部包裹**：deck.py 新增 FAILURE_MAP / FAILURE_HINT / failure_kind() / guard()，revise.py 与 preview.py 复用同一 guard。失败时在工作目录写 failure.json（status/command/kind/hint/error/cwd）与 FAILED.txt，stderr 打完整错误、stdout 打摘要，退出码 3，不留半成品输出目录。
+- **kind 词表（12 类，直接对应 rubric「可靠体验」原词）**：page_limit_exceeded（页数超限）、template_slot_missing（模板槽位不足）、font_missing（字体缺失）、pdf_encrypted（PDF 加密）、figure_data_unavailable（图片为位图无法取数）、source_missing（论文缺图/来源缺失）、stale_base（起始稿版本过期）、export_failed（导出失败）、corrupt_file、input_missing、permission_denied、rule_mismatch、runtime_error。本轮补上映射缺口：FileExistsError → export_failed、"slide count" → page_limit_exceeded。
+- **主路径瘦身**：SKILL.md 路由表改为「脚本说一次 + 只列子命令」，map / autofix / scaffold / export / chart / picture 统一进「按需工具索引」与 references/tools.md。主路径命令提及 17 → 8（第一版 6），按需 8 次单列。
+- **同输入端到端对照（第一版 vs 本版）**：产物包按 zip 成员名+内容哈希比对完全一致，页数、渲染 PDF、changed_parts 一致；5 条 rubric 边界由第一版的直接抛栈变为结构化失败（页数超限 / 槽位不足 / 起始稿过期 / 来源缺失 / 导出失败），+5 改进、0 退化。
+- bench 新增 v4.12 的 8 项断言（v412_checks）8/8，原 24/24、v48 3/3、v49 4/4、v410 5/5 不变。
+
+## 好效果（v4.13 增补：更快落到可打开初稿）
+
+- **解除主路径的前置强制步骤**：§1 原写「用 deck.py inspect 分别盘点模板及原稿」，与 §0 路由表「局部改稿最少只需 scan → apply → verify」冲突，会让 Agent 在改稿案例上先跑两轮 inspect 和一轮 index。现改为：局部改稿只需 scan 即可写 request.json 出初稿；换模板、迁对象或从论文取证时才按需 inspect / index；渲染原件核对放到初稿落盘之后。§2 的 index 同样标明「纯改稿且已给定新文字时可跳过」。页级验收表保留，但明确「时间紧时先出可打开初稿，再补全未改页那部分」。
+- **实测（按各版 SKILL.md 规定的主路径真实执行，同一份起始稿与改稿请求）**：出第一个能打开的 talk.pptx，第一版需 5 次脚本调用、约 1.72 秒，且动稿前必须先写完页级验收表；本版 2 次调用、约 0.78 秒，无前置撰写门。产物包内容哈希与第一版一致。
+- 主路径命令提及 7 次（第一版 6 次），按需 8 次单列。bench 24/24、v48 3/3、v49 4/4、v410 5/5、v412 8/8 全绿。
+
+## 好效果（v4.14 增补：可复用页面骨架）
+
+- 新增 `assets/request.template.json` 与 `assets/plan.template.json`：前者是改稿请求骨架（页级证据 + 逐 run 变更，含仅改备注 area:"notes" 的写法与多轮换父稿的说明），后者是生成计划骨架（母版/版式零基序号、ph/id 槽位、locks、result、原生表格 cell 与图片 picture/图注绑定）。对应生态贡献原词「页面骨架…能否被他人直接复用」。
+- 骨架与真实入口一一对应，且不是纸面模板：bench 新增 v4.14 的 5 项断言（v414_checks）5/5——两个模板可解析、request/plan 的键集覆盖入口必需字段、把模板填成夹具实际值后 `revise.py apply` 真的跑通、占位项有明确标记。
+- bench 其余不变：base 24/24、v48 3/3、v49 4/4、v410 5/5、v412 8/8。

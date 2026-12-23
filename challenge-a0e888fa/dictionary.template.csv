@@ -1,0 +1,6 @@
+field,role,unit,target,factors,missing,min,max,warn_max,integer,ref
+sample,key,,,,,,,,"",false,"数据字典 §sample：样品号，忽略大小写与首尾空白后按等值去重"
+visit,key,,,,,,,,"",false,"数据字典 §visit：时点，与 sample 共同构成业务键"
+x,metric,mg/L,mg/L,"mg/L=1; ug/L=0.001; µg/L=0.001","=entry_missing; NM=not_measured; ND=not_detected; <LOD=below_limit; -999=source_missing",0,10,8,false,"数据字典 §x：0–10 mg/L 有效，超过 8 预警；1 µg/L = 0.001 mg/L"
+unit,ignore,,,,,,,,"",false,"数据字典 §unit：x 的源单位列，仅供换算与溯源，不作业务键"
+n,metric,count,count,"count=1","ND=not_measured; =entry_missing",0,,"",true,"数据字典 §n：非负整数计数，ND 表示未测"

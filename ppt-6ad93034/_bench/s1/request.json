@@ -1,0 +1,50 @@
+{
+ "case_id": "demo",
+ "round": "r1",
+ "base_sha256": "cc92494b32b0f045a0f69d9a494e291c67a6cc4c4a765c89efc1b23f05b5daea",
+ "docs": {
+  "paper": "source.txt"
+ },
+ "audience": "reviewers",
+ "limit": 1,
+ "seconds": 45,
+ "pages": [
+  {
+   "page": 1,
+   "role": "result",
+   "claim": "Bench test",
+   "seconds": 30,
+   "boundary": "Only the bench was tested.",
+   "sources": [
+    {
+     "doc": "paper",
+     "page": 1,
+     "locator": "Table A",
+     "kind": "measured",
+     "quote": "The measured delay was 9 ms."
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "page": 1,
+   "area": "slide",
+   "shape": 3,
+   "run": 0,
+   "before": "The measured delay was 8 ms on the bench.",
+   "after": "Delay on the bench was 8 ms.",
+   "why": "Shorten for reviewers",
+   "retain": [
+    "on the bench"
+   ],
+   "refs": [
+    0
+   ],
+   "locks": [
+    "8 ms"
+   ],
+   "result": true
+  }
+ ]
+}

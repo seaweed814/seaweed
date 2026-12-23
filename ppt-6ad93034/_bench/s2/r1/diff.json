@@ -1,0 +1,108 @@
+{
+  "case_id": "demo",
+  "round": "r1",
+  "audience": "reviewers",
+  "size": [
+    9144000,
+    6858000
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "role": "result",
+      "claim": "Bench test",
+      "seconds": 30,
+      "boundary": "Only the bench was tested.",
+      "sources": [
+        {
+          "doc": "paper",
+          "page": 1,
+          "locator": "Table A",
+          "kind": "measured",
+          "quote": "The measured delay was 8 ms on the bench."
+        }
+      ],
+      "changes": [
+        {
+          "page": 1,
+          "area": "slide",
+          "shape": 3,
+          "run": 0,
+          "before": "The measured delay was 8 ms on the bench.",
+          "after": "Delay on the bench was 8 ms.",
+          "why": "Shorten for reviewers",
+          "retain": [
+            "on the bench"
+          ],
+          "refs": [
+            0
+          ],
+          "locks": [
+            "8 ms"
+          ],
+          "result": true,
+          "box": [
+            457200,
+            1600200,
+            8229600,
+            4525963
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "page": 2,
+      "role": "method",
+      "claim": "Method",
+      "seconds": 15,
+      "boundary": "Single trigger setup.",
+      "sources": [
+        {
+          "doc": "paper",
+          "page": 2,
+          "locator": "Protocol",
+          "kind": "method",
+          "quote": "Clocks shared a trigger."
+        }
+      ],
+      "changes": [
+        {
+          "page": 2,
+          "area": "slide",
+          "shape": 3,
+          "run": 0,
+          "before": "Clocks shared a trigger.",
+          "after": "All clocks shared a common trigger.",
+          "why": "State the fan-out explicitly",
+          "retain": [],
+          "refs": [
+            0
+          ],
+          "locks": [],
+          "box": [
+            457200,
+            1600200,
+            8229600,
+            4525963
+          ]
+        }
+      ],
+      "changed": true
+    }
+  ],
+  "changed_parts": [
+    "ppt/slides/slide1.xml",
+    "ppt/slides/slide2.xml"
+  ],
+  "unchanged_parts": 45,
+  "parent": "23e98d03bf6823e277e6f0c0e629ded575e43d2ca8ad95074c04fa326ef5113b",
+  "child": "3c4d3d4adacf0af0d7c946423b3b51c22b83f251a2e2bbc2d14cd33649601c77",
+  "plan": "f2c061e864fc0184c9ae42f23054dc10440d394cb1eb0e280dceb025e2787794",
+  "docs": {
+    "paper": "a9f2e82f4dfc0ddb642aab5cddb8281bd7149c9d9f8e3b63868ccfef3e8acb69"
+  },
+  "utc": "2026-12-21T13:59:54.589516+00:00",
+  "python": "3.12.11",
+  "pptx": "1.0.2"
+}

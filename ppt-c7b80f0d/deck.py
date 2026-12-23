@@ -8,6 +8,75 @@ from pptx import Presentation
 from pptx.enum.shapes import PP_PLACEHOLDER as PH
 from pptx.util import Pt
 
+P=Path
+
+# --- structured failure: every entry point reports kind + hint instead of a bare traceback ---
+FAILURE_MAP=[("slide count","page_limit_exceeded"),("page budget","page_limit_exceeded"),("time budget","page_limit_exceeded"),
+ ("page count","page_limit_exceeded"),("missing slides","page_limit_exceeded"),
+ ("export slide count mismatch","page_limit_exceeded"),("delete page out of range","page_limit_exceeded"),
+ ("slide out of range","page_limit_exceeded"),("nothing left","page_limit_exceeded"),
+ ("missing or ambiguous slot","template_slot_missing"),("not a text slot","template_slot_missing"),
+ ("notes placeholder unavailable","template_slot_missing"),("picture placeholder required","template_slot_missing"),
+ ("unresolved slot geometry","template_slot_missing"),("template has no layouts","template_slot_missing"),
+ ("no usable layout","template_slot_missing"),("layout index out of range","template_slot_missing"),
+ ("layout mismatch","template_slot_missing"),("unexpected master/layout","template_slot_missing"),
+ ("missing or duplicate target","template_slot_missing"),("ambiguous shape","template_slot_missing"),
+ ("small font","font_missing"),("missing or outlined text","font_missing"),
+ ("encrypted PDF","pdf_encrypted"),
+ ("chart index out of range","figure_data_unavailable"),("series index out of range","figure_data_unavailable"),
+ ("empty chart plan","figure_data_unavailable"),("length mismatch between expect","figure_data_unavailable"),
+ ("image part shared","figure_data_unavailable"),("expect_sha256 does not match","figure_data_unavailable"),
+ ("image file not found","source_missing"),("page doc not in docs mapping","source_missing"),
+ ("source mismatch","source_missing"),("source page","source_missing"),
+ ("no usable sentences","source_missing"),("no numeric or figure sentences","source_missing"),
+ ("figmap needs a PDF","source_missing"),("picture reference","source_missing"),
+ ("stale version","stale_base"),("base changed","stale_base"),("parent damaged","stale_base"),
+ ("request changed","stale_base"),("old text changed","stale_base"),("before text mismatch","stale_base"),
+ ("Office renderer absent","export_failed"),("wrong PDF length","export_failed"),
+ ("preview aspect ratio","export_failed"),("preview size changed","export_failed"),
+ ("new report path required","export_failed"),("choose new version directory","export_failed"),
+ ("corrupt","corrupt_file"),("unreadable deck","corrupt_file"),("signed package","corrupt_file"),
+ ("duplicate package member","corrupt_file"),("ZIP64","corrupt_file")]
+FAILURE_HINT={
+ "page_limit_exceeded":"页数或时长超出模板/工单预算：先合并或删页，再重排 seconds，不要硬塞",
+ "template_slot_missing":"模板没有可用槽位或目标不存在：先 inspect 看 layouts/占位符，改用存在的槽位或换母版",
+ "font_missing":"字体缺失或字号过小导致文字不可读：换可用字体或加大字号后重渲染，别把转曲文字当成功",
+ "pdf_encrypted":"PDF 加密：请对方提供可读取的授权副本，不要猜测内容",
+ "figure_data_unavailable":"图是位图或图表对象不可取数：改用原文表格数值并注明来源，不要从像素猜数",
+ "source_missing":"论文缺图/来源文件缺失或引文对不上：补齐来源或删掉该论断，不要编造证据",
+ "stale_base":"起始稿或请求已过期：重新 scan 取最新 sha256 与 run 文本，再重发这一轮",
+ "export_failed":"导出失败：换一个全新输出目录或提供真实 PDF，检查渲染器是否可用",
+ "corrupt_file":"文件损坏或受保护：核对来源与格式，重新导出后再跑",
+ "input_missing":"输入路径不存在：核对文件名与相对路径，不要当空输入继续",
+ "permission_denied":"没有读写权限：换可读副本或申请权限",
+ "rule_mismatch":"计划与模板/证据对不上：按 error 指出的字段改计划，不要重试同一条命令",
+ "runtime_error":"未预期错误：保留 failure.json 与工作目录，向用户报告失败"}
+def failure_kind(exc):
+    if isinstance(exc,(FileNotFoundError,IsADirectoryError)):return "input_missing"
+    if isinstance(exc,PermissionError):return "permission_denied"
+    if isinstance(exc,FileExistsError):return "export_failed"
+    if isinstance(exc,zipfile.BadZipFile):return "corrupt_file"
+    msg=str(exc)
+    for token,kind in FAILURE_MAP:
+        if token in msg:return kind
+    if isinstance(exc,(ValueError,KeyError,IndexError,TypeError)):return "rule_mismatch"
+    return "runtime_error"
+def guard(cmd,fn,*args):
+    """Run one command; on failure write failure.json + FAILED.txt in the working directory and exit 3."""
+    try:
+        fn(*args);return 0
+    except Exception as exc:
+        kind=failure_kind(exc)
+        info=dict(status="failed",command=cmd,kind=kind,hint=FAILURE_HINT[kind],
+                  error=type(exc).__name__+": "+str(exc)[:400],cwd=str(Path.cwd()))
+        payload=json.dumps(info,ensure_ascii=False,indent=1)+"\n"
+        for name in ("failure.json","FAILED.txt"):
+            try:(Path.cwd()/name).write_text(payload,encoding="utf8")
+            except OSError:pass
+        print("FAILED",kind,info["error"][:400],file=sys.stderr)
+        print("FAILED",kind,"see",Path.cwd()/"failure.json")
+        return 3
+
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 def load(p):
@@ -243,7 +312,15 @@ def scaffold(p,q,r):
         for s in sentences(pg['text']):
             score=3*len(numbers(s))+3*len(FIGREF.findall(s))
             if score>0:cands.append(dict(doc=doc,page=pg['page'],sentence=s,score=score))
-    need(cands,'no numeric or figure sentences found')
+    fallback=False
+    if not cands:
+        fallback=True
+        for pg in pages:
+            doc=pg.get('doc') or c.get('doc')
+            for s in sentences(pg['text']):
+                cands.append(dict(doc=doc,page=pg['page'],sentence=s,score=len(s)))
+        need(cands,'no usable sentences found')
+        # qualitative paper: rank by sentence length instead of numeric density
     best={}
     for x in cands:
         if (x['doc'],x['page']) not in best or x['score']>best[(x['doc'],x['page'])]['score']:best[(x['doc'],x['page'])]=x
@@ -271,7 +348,7 @@ def scaffold(p,q,r):
     plan=dict(case_id=c['case_id'],audience=c['audience'],mode=c.get('mode','create'),base=c['base'],
         docs=docs_map,limit=c['limit'],seconds=c['seconds'],min_pt=c.get('min_pt',18),slides=slides,
         _scaffold=dict(pages=len(pages),docs=sorted(docs_map),candidates=len(cands),kept=len(chosen),
-            layout_basis=layout_basis,
+            layout_basis=layout_basis,qualitative_fallback=fallback,
             note='draft: fix kind/result/notes/layout/slots/locators against the inspected template before build'))
     if c.get('exact'):plan['exact']=c['exact']
     save(r,plan)
@@ -303,6 +380,51 @@ def fits(a,b):
         if not b:return True
         return all(any(fits(i,j) for j in b) for i in a)
     return True
+CAPLABEL=re.compile(r'^(Fig(?:ure)?\.?|Table|Tab\.?|图|表)\s*([0-9]+[a-zA-Z]?)\s*([\.:：|\-—]?)\s*(.*)$')
+CAPVERB={'shows','show','is','are','illustrates','illustrate','presents','present','summarizes',
+         'summarize','depicts','reports','gives','compares','display','显示','展示','给出','说明','表明','汇总','列出'}
+
+def caplabel(kind,num):
+    k=kind.lower()
+    if k.startswith('fig'):return 'Fig. '+num
+    if k.startswith('tab'):return 'Table '+num
+    return kind+' '+num
+
+def figmap(pdf,out):
+    """Locate figure/table caption lines in a PDF: label, physical page, caption text and bbox."""
+    import pymupdf
+    pdf,out=Path(pdf),Path(out)
+    need(pdf.suffix.lower()=='.pdf','figmap needs a PDF')
+    with pymupdf.open(pdf) as doc:
+        need(not doc.needs_pass,'encrypted PDF: authorized readable source needed')
+        items=[];skipped=[]
+        for pno,page in enumerate(doc,1):
+            for b in page.get_text('dict')['blocks']:
+                if b.get('type')!=0:continue
+                for l in b['lines']:
+                    t=' '.join(sp['text'].strip() for sp in l['spans'] if sp['text'].strip()).strip()
+                    m=CAPLABEL.match(t)
+                    if not m:continue
+                    rest=m.group(4).strip();sep=m.group(3)
+                    if rest and rest.split(None,1)[0].strip('.,;:').lower() in CAPVERB:
+                        skipped.append(dict(page=pno,line=t[:120],why='looks like an in-text mention'))
+                        continue
+                    if not rest and not sep:
+                        continue
+                    label=caplabel(m.group(1),m.group(2))
+                    bb=[round(float(x),2) for x in l['bbox']]
+                    items.append(dict(label=label,page=pno,caption=t,bbox=bb,has_separator=bool(sep)))
+        seen=set();uniq=[]
+        for it in items:
+            if (it['label'],it['page']) in seen:continue
+            seen.add((it['label'],it['page']));uniq.append(it)
+        res=dict(file=pdf.name,pages=len(doc),items=uniq,skipped_mentions=skipped,
+                 counts=dict(figures=sum(1 for x in uniq if x['label'].startswith('Fig.')),
+                             tables=sum(1 for x in uniq if x['label'].startswith('Table')),
+                             other=sum(1 for x in uniq if not x['label'].startswith(('Fig.','Table')))))
+    save(out,res)
+    print('FIGMAP',len(uniq),'captions;',len(skipped),'mentions skipped')
+
 def export(p,out,delivery,rj=None,contract=None):
     verify(p,out)
     meta=load(out/'evidence.json');plan=load(p)
@@ -314,8 +436,14 @@ def export(p,out,delivery,rj=None,contract=None):
             sources=[dict(doc=v['doc'],page=v['page'],locator=v['locator'],kind=v['kind'],quote=v['quote']) for v in sl['sources']],
             visible=[f['actual'] for f in sl['fields']],boundary=s['boundary'],picture=sl.get('picture')))
         notes.append(f"## {i} · {sl['claim']} ({sl['seconds']} s)\n\n{sl['notes']}")
+    total=sum(x['seconds'] for x in slides);clock=0;per=[]
+    for i,x in enumerate(slides,1):
+        clock+=x['seconds'];per.append(dict(page=i,seconds=x['seconds'],end_seconds=clock))
+    budget=plan.get('seconds')
     save(delivery/'slides.json',dict(case_id=meta['case_id'],audience=meta['audience'],
-        deck_sha256=meta['deck_sha256'],plan_sha256=meta['plan_sha256'],slides=slides,status='exported_for_delivery'))
+        deck_sha256=meta['deck_sha256'],plan_sha256=meta['plan_sha256'],slides=slides,status='exported_for_delivery',
+        timing=dict(total_seconds=total,budget_seconds=budget,within_budget=(budget is None or total<=budget),per_slide=per)))
+    print('TIMING',total,'s of',budget,'s budget;',len(per),'slides')
     (delivery/'notes.md').write_text('\n\n'.join(notes),encoding='utf8')
     if rj:
         r=load(Path(rj));need(r.get('case_id')==meta['case_id'],'result.json case_id mismatch')
@@ -325,8 +453,48 @@ def export(p,out,delivery,rj=None,contract=None):
         print('EXPORT OK',len(slides),'slides; result.json contract checked')
     else:
         print('EXPORT OK',len(slides),'slides (result.json not checked)')
-if __name__=='__main__':
-    args=sys.argv[1:];cmd=args[0];P=Path
+def restructure(ops,src,dest):
+    """Delete or move whole slides on a copy (v4.10): remaining slide payloads, notes and masters stay byte-identical."""
+    import tempfile,shutil,datetime,platform
+    from lxml import etree as ET
+    ops=P(ops);o=load(ops)
+    need(o.get('case_id') and o.get('round') and str(o.get('audience','')).strip() and o.get('ops'),'empty structure plan')
+    src=P(src);need(o['base_sha256']==hashfile(src),'stale version')
+    a=Presentation(src);n=len(a.slides);need(n==o['before_pages'],'page count changed before op')
+    need(not a._element.xpath('.//p:custShowLst | .//p:sectionLst'),'custom shows or sections unsupported')
+    size=(a.slide_width,a.slide_height);order=list(range(1,n+1))
+    for op in o['ops']:
+        if op['op']=='delete':
+            need(type(op.get('page'))==int and 1<=op['page']<=len(order),'delete page out of range');order.pop(op['page']-1)
+        elif op['op']=='move':
+            need(all(type(op.get(k))==int for k in ('from','to')) and 1<=op['from']<=len(order) and 1<=op['to']<=len(order),'move page out of range')
+            order.insert(op['to']-1,order.pop(op['from']-1))
+        else:need(False,'unknown op '+str(op.get('op')))
+    need(order==o['expect'],'expect does not match ops');need(len(order)>=1,'nothing left')
+    canon=lambda b:ET.tostring(ET.fromstring(b),method='c14n')
+    before=[s.part.blob for s in a.slides];keep=[before[i-1] for i in order]
+    ids=list(a.slides._sldIdLst)
+    for i in range(1,n+1):
+        if i not in order:a.part.drop_rel(ids[i-1].rId)
+    lst=a.slides._sldIdLst
+    for e in list(lst):lst.remove(e)
+    for i in order:lst.append(ids[i-1])
+    dest=P(dest);need(not dest.exists(),'choose new version directory')
+    with tempfile.TemporaryDirectory(dir=str(dest.parent)) as tmp:
+        root=P(tmp);out=root/'talk.pptx';a.save(out)
+        b=Presentation(out)
+        need(len(b.slides)==len(order),'page count after op');need((b.slide_width,b.slide_height)==size,'canvas changed')
+        need(all(canon(s.part.blob)==canon(keep[i-1]) for i,s in enumerate(b.slides,1)),'slide payload changed')
+        need(masters(out)==masters(src),'master/layout/theme changed')
+        save(root/'ops.json',dict(case_id=o['case_id'],round=o['round'],audience=o['audience'],base_sha256=hashfile(src),
+            out_sha256=hashfile(out),before_pages=n,order=order,old_to_new={old:new for new,old in enumerate(order,1)},
+            ops=o['ops'],utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),python=platform.python_version(),pptx=pptx.__version__))
+        shutil.copyfile(ops,root/'request.json');root.rename(dest)
+    print('STRUCTURE VERIFIED',n,'->',len(order),'slides; order',order)
+def _cli():
+    args=sys.argv[1:];P=Path
+    if not args:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export | figmap | struct')
+    cmd=args[0]
     if cmd=='inspect':save(P(args[2]),inspect(P(args[1])))
     elif cmd=='index':save(P(args[-1]),[dict(page=i,text=t) for i,t in enumerate(texts(P(args[1])),1)])
     elif cmd=='mergeindex':mergeindex(args[1:-1],P(args[-1]))
@@ -334,4 +502,9 @@ if __name__=='__main__':
     elif cmd=='build':build(P(args[1]),P(args[2]))
     elif cmd=='verify':verify(P(args[1]),P(args[2]))
     elif cmd=='export':export(P(args[1]),P(args[2]),P(args[3]),*[P(x) for x in args[4:6]])
-    else:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export')
+    elif cmd=='figmap':figmap(P(args[1]),P(args[2]))
+    elif cmd=='struct':restructure(args[1],args[2],args[3])
+    else:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export | figmap | struct')
+
+if __name__=='__main__':
+    sys.exit(guard(sys.argv[1] if len(sys.argv)>1 else 'deck',_cli))

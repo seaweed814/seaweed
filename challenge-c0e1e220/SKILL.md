@@ -26,7 +26,22 @@ python3 "$S/selftest.py"
 
 正式执行将两个示例路径替换为实际源文件和配置，使用新目录。plan.json 的 source 填字典、工单文件及行号。id、group、outcome 指向不同列，unit 为已统一的量纲，groups 按第一组减第二组排列，类型须与源数据一致。CSV 默认 utf-8-sig 和逗号，可设 encoding、delimiter；数据库加入 table 表名。missing 填字符串列表，SQL NULL 也视为缺失，真零保留。minimum、maximum 为可选含端点物理界限。dedup 设 review，只有工单认可整行相同可折叠才用 equal_first。相同 ID 的不同记录隔离，配对设计按 ID 与组别判重。仅为样本序号相同而非同一受试者时须先构造全局唯一键。
 
+`design:"auto"` 与 `method:"auto"` 用于题面没有指定设计或检验的场合（显式写出 design/method 时行为与旧版逐字节一致，不写 auto 就不出 auto 块）。脚本按 plan 里实际给出的列选分支：有 row/col 走列联，有 x/y 走关联，否则按 group/outcome；`groups` 缺省时按 group 列首次出现顺序推导。是否配对由数据判定：恰有两组、组内无重复 ID、且同时出现在两组的 ID 数不少于只出现在一组的 ID 数时判 paired，否则判 independent 并写明原因。方法由分布判定：任一组常数、或 Shapiro 拒绝正态且最小组 n<20 时以秩检验为主；配对看差值的 Shapiro；最小组 n≥20 且拒绝正态时仍以均值差为主，另出 `auto.rank_check` 的秩检验复核。关联分支的 method:"auto" 按 x、y 的 Shapiro 选 Pearson 或 Spearman，并注明线性未检验、需先看散点。`analysis.json` 的 `auto` 块记录 requested / resolved / why / unverifiable（无法从文件验证的假设，如观测独立性），最终生效的配置另存 `plan_resolved.json` 便于复跑。
+
 design 为 independent 或两时间点 paired。method 为 describe、mean 或 rank。alpha 是双侧错误率。figure 设 strip 生成真实点图，配对连接同一 ID，独立组水平偏移只用于展示。seed 仅作记录，本计算器无随机过程。每次针对一个连续终点；多个终点按预定比较族跨运行另行校正。
+
+`sensitivity:true` 时另出 analysis.json 的 `sensitivity` 块：剔除带 `IQR_keep` 标记的行（配对按 ID 成对剔除）后，用同一比较方法重算两两比较的 p、差值与区间，给 `n` 与 `conclusion_changed`（是否翻转 alpha 结论），并声明主分析不变；默认不写则不出该块。可选开关（不写则与上述默认行为逐字节一致）：`correction` 取 bonferroni（默认）、holm 或 bh，为同一比较族的每个两两比较补 `p_adjusted`/`reject` 并在 analysis.json 顶层记 `multiplicity`；`equal_var:true` 时两两比较改用合并方差的 Student t（`method` 记 "Student t"），三组及以上另输出 `anova_classical`（SS/df/MS/F/p、eta_squared、omega_squared）。若工单问的是两个连续变量的关联而不是分组对比，用 `design:"association"`：字段写 `id`、`x`、`y`（不再需要 group/outcome），`method` 取 pearson 或 spearman，输出 `pearson`（r、p、Fisher-z CI、r_squared）、`spearman`（rho、p、CI）、`ols`（slope、intercept、se_slope、ci_slope）、`shapiro`（x/y/残差）与可选 `figure:"scatter"` 的 points.svg；未给 CI 时不得声称方向确定。
+
+**六类边界速查**（对齐评分「可靠体验」；脚本失败时退出码 3，写 failure.json 的 kind 与 FAILED.txt，不把失败当空数据）：
+
+| 情形 | 程序行为 | 交付里怎么写 |
+|---|---|---|
+| 样本量不足 | 任一臂 n<2 或配对不齐：comparisons[].reason="insufficient observations"，不算 t 与 CI | 只报描述与分母，写明样本不足无法估计，不给 p |
+| 组内方差为零 | 常数臂：reason="constant group"，不输出除零的 t 或无限区间 | 报告该臂取值恒定、方差 0，改用描述或说明检验不适用 |
+| 缺失比例过高 | 每臂记 n、缺失数与比例；比例 1 的臂 n=0 仍留在 groups | 报工单阈值与限制，不臆造观测、不填补 |
+| 统计假设不成立 | Shapiro 或 Levene 不可用时为空并记原因；偏态小样本改 rank | 写明哪项假设不成立及改用方法，保留原分析与敏感性 |
+| 字段单位不明 | 带单位的文本值判 invalid，计入 actions.invalid，不自动换单位 | 列原始串与无效原因，确认单位后再算，不默认等于 plan.unit |
+| 数据库连接失败 | 只读 URI 打不开、不是数据库或无该表 → kind=db_connect_failed 或 db_query_failed | 报原句与路径并请对方导出 CSV，不当空表继续 |
 
 ## 七个核对点
 
@@ -44,9 +59,13 @@ design 为 independent 或两时间点 paired。method 为 describe、mean 或 r
 
 三组以上独立均值用 Welch ANOVA。令 wᵢ=nᵢ/sᵢ²，W=Σwᵢ，S=Σ(1−wᵢ/W)²/(nᵢ−1)，加权均值为 M。F=[Σwᵢ(均值ᵢ−M)²/(k−1)]/[1+2(k−2)S/(k²−1)]，自由度为 k−1 和 (k²−1)/(3S)。总体检验不指明哪组不同。脚本全对比较 m=k(k−1)/2，校正 p=min(1,mp)，每对均值差用 1−α/m 区间，逐项复核区间排零与校正结论。工单要求普通 ANOVA 时另算 SS、df、MS、F 和 η²=SS组间/SS总，不能给 Welch F 套用普通 η²。
 
-严重偏态小样本且目标为分布或秩时，rank 以 Mann–Whitney 或配对 Wilcoxon 为主，多组先看 Kruskal–Wallis。独立组秩二列相关方向按 2U/(n₁n₂)−1。注明并列、零差、精确或近似算法及对称性条件。相同形状缺少依据时不能解读为中位数差。脚本附带的均值检验仅作敏感性分析；均值 CI 不可配给秩检验或标准化效应。若要求秩或标准化量的区间，另按独立单位分组重采样，配对整对抽取，报告区间算法及退化比例，小样本警示不稳定。
+严重偏态小样本且目标为分布或秩时，rank 以 Mann–Whitney 或配对 Wilcoxon 为主，多组先看 Kruskal–Wallis。独立组秩二列相关方向按 2U/(n₁n₂)−1；配对 Wilcoxon 在 comparisons[i].rank 里给 matched-pairs rank-biserial (W+−W−)/(W++W−)（零差按 zero_method=wilcox 丢弃，同时给 n_pairs、n_nonzero），两者都带 p_bonferroni。注明并列、零差、精确或近似算法及对称性条件。相同形状缺少依据时不能解读为中位数差。脚本附带的均值检验仅作敏感性分析；均值 CI 不可配给秩检验或标准化效应。若要求秩或标准化量的区间，另按独立单位分组重采样，配对整对抽取，报告区间算法及退化比例，小样本警示不稳定。
 
-若问题是连续关联，优先保留原尺度，检查散点、离群、线性与分层，按目标选 Pearson 或 Spearman，记录成对完整 n、方向和区间。若是分类关联则按真实列联表核对期望频数，按设计选精确或卡方检验并报效应。上述分支需另写并执行代码。脚本不处理复杂重复测量、生存分析、聚类模型或实验设计。
+若问题是连续关联，优先保留原尺度，检查散点、离群、线性与分层，按目标选 Pearson 或 Spearman，记录成对完整 n、方向和区间（`design:"association"`，字段 id/x/y，method 取 pearson 或 spearman，figure 取 scatter）。
+
+若是分类关联用 `design:"contingency"`（字段 id/row/col，row、col 为两个分类列，figure 可设 bar 出堆叠比例图）：按首次出现顺序固定行列水平，输出 r×c 表、行/列合计、期望频数、`min_expected`、期望<5 的格子数、Pearson 卡方（不做连续性校正，df=(r−1)(c−1)）、Cramér's V。2×2 另给 Yates 校正卡方与 Fisher 精确双侧 p、条件 MLE 比值比及 Woolf 对数 CI；`decision` 在 min_expected<5 时取 use_fisher 并把 `p_primary` 换成 Fisher p，否则用卡方 p，`warnings` 写明期望频数告警，`reject` 按 alpha 判定。表另存 table.csv（含行列合计）。
+
+脚本不处理复杂重复测量、生存分析、聚类模型或实验设计。
 
 ## 示例与最终交付
 
@@ -55,3 +74,7 @@ design 为 independent 或两时间点 paired。method 为 describe、mean 或 r
 逐条写明估计对象、比较顺序、样本量、估计与单位、置信水平及区间、检验与校正、实际阈值、局限和证据坐标。区间描述估计不确定性，不能当作个体取值范围。观察性差异不推因果。主观选择保留参考判断、出处、可接受替代及不确定性。
 
 analysis.json 为中间结果，配合 audit.json、included.csv、fields.json、run.json、配置、脚本及图逐项核对。最终 /app/output/result.json 必须保留原 case_id 和 output_contract 全部字段、类型及约定文件名。按契约附可复跑代码、真实运行日志、来源定位和变更，封闭结构把额外说明放入允许附件。区分缺材料、无法判断、程序失败和部分成功。回读最终文件，验证相对路径、单位、非有限数、组别方向、有效分母和显著性叙述。
+
+**口径不明先追问**：用了 auto 时，`analysis.json` 的 `auto.questions` 会逐条给出 field / issue / evidence / question——配对 ID 对不上、组顺序与差值方向、源表没有单位列、被排除的取值、无法从文件验证的假设，都会带着证据问出来，而不是替你假定。把这些问题原样交给用户确认，未确认前结论只按已验证的条件表述。显式写 design/method 时不出该块。
+
+**可复用资源**：`references/report_template.md` 是结果报告模板（数据口径、描述、方法依据、结论与区间绑定、边界未决、复跑六段），把 analysis.json 的数字填进去即可；`selftest.py` 是金标准自检，`references/benchmark.md` 是评分对照表。

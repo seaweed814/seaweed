@@ -5,7 +5,7 @@ academic-slide-revisions (revise.py apply/verify/restore + preview.py render
 
 No model calls. LibreOffice render only. Run:  python3 scripts/bench.py --out <dir>
 """
-import argparse, json, shutil, subprocess, sys, time, zipfile
+import argparse, hashlib, json, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -464,6 +464,230 @@ def main():
         "baseline": {"secs": None, "checks": {}, "note": "baseline has no scaffold"},
         "skill": {"secs": None, "rc": r7["rc"], "checks": {"c11_scaffold_claims": ok7}}})
 
+    # S8 slide-level structure ops (v4.6): delete one page, move another to front
+    d8 = out / "s8fx"; d8.mkdir(parents=True, exist_ok=True)
+    from pptx import Presentation as _P8
+    prs8 = _P8()
+    for i8 in (1, 2, 3):
+        s8 = prs8.slides.add_slide(prs8.slide_layouts[1])
+        s8.shapes.title.text = f"Claim {i8}"
+        s8.notes_slide.notes_text_frame.text = f"note {i8}"
+    prs8.save(d8 / "initial.pptx")
+    ops8 = dict(case_id="bench-s8", round=1, audience="reviewers",
+                base_sha256=deck.hashfile(d8 / "initial.pptx"), before_pages=3,
+                ops=[{"op": "delete", "page": 2}, {"op": "move", "from": 2, "to": 1}],
+                expect=[3, 1])
+    (d8 / "ops.json").write_text(json.dumps(ops8), encoding="utf8")
+    r8 = run_cmd([str(ROOT / "revise.py"), "struct", "ops.json", "initial.pptx", "s8out"], cwd=d8)
+    ok8 = r8["rc"] == 0 and (d8 / "s8out" / "talk.pptx").exists()
+    if ok8:
+        b8 = _P8(d8 / "s8out" / "talk.pptx")
+        ok8 = ([s.shapes.title.text for s in b8.slides] == ["Claim 3", "Claim 1"]
+               and [s.notes_slide.notes_text_frame.text for s in b8.slides] == ["note 3", "note 1"])
+    ops8b = dict(ops8, expect=[1, 3])
+    (d8 / "ops_bad.json").write_text(json.dumps(ops8b), encoding="utf8")
+    rb8 = run_cmd([str(ROOT / "revise.py"), "struct", "ops_bad.json", "initial.pptx", "s8bad"], cwd=d8)
+    ok8n = rb8["rc"] != 0 and not (d8 / "s8bad").exists()
+    report["samples"].append({
+        "name": "slide-level struct: delete page 2 + move page 3 to front (payload, notes, masters unchanged; bad expect rejected)",
+        "applicable": [],
+        "v46_checks": {"s1_struct_verified": bool(ok8), "s2_bad_expect_rejected": bool(ok8n)},
+        "baseline": {"secs": None, "checks": {}, "note": "baseline has no whole-slide ops"},
+        "skill": {"secs": None, "rc": r8["rc"], "checks": {}}})
+
+    # S9 native chart series edit (v4.8): edit one series' values with expect check, reject a wrong expect
+    d9 = out / "s9fx"; d9.mkdir(parents=True, exist_ok=True)
+    from pptx import Presentation as _P9
+    from pptx.chart.data import CategoryChartData as _CD9
+    from pptx.enum.chart import XL_CHART_TYPE as _CT9
+    from pptx.util import Inches as _In9
+    prs9 = _P9()
+    sl9 = prs9.slides.add_slide(prs9.slide_layouts[5]); sl9.shapes.title.text = "Chart slide"
+    cd9 = _CD9(); cd9.categories = ["a", "b", "c"]
+    cd9.add_series("S1", (1.0, 2.0, 3.0)); cd9.add_series("S2", (4.0, 5.0, 6.0))
+    sl9.shapes.add_chart(_CT9.COLUMN_CLUSTERED, _In9(1), _In9(2), _In9(6), _In9(4), cd9)
+    sl92 = prs9.slides.add_slide(prs9.slide_layouts[5]); sl92.shapes.title.text = "Other slide"
+    prs9.save(d9 / "base.pptx")
+    plan9 = dict(case_id="bench-s9", round=1, audience="reviewers",
+                 base_sha256=deck.hashfile(d9 / "base.pptx"), before_pages=2,
+                 ops=[{"slide": 1, "chart": 1, "series": 2, "expect": [4, 5, 6], "values": [4, 5.5, 7]}])
+    (d9 / "plan.json").write_text(json.dumps(plan9), encoding="utf8")
+    r9 = run_cmd([str(ROOT / "revise.py"), "chart", "plan.json", "base.pptx", "s9out"], cwd=d9)
+    c9 = {}
+    c9["t1_chart_verified"] = r9["rc"] == 0 and (d9 / "s9out" / "talk.pptx").exists() \
+        and (d9 / "s9out" / "charts.json").exists()
+    if c9["t1_chart_verified"]:
+        b9 = _P9(d9 / "s9out" / "talk.pptx")
+        ch9 = next(sh.chart for sh in b9.slides[0].shapes if sh.has_chart)
+        vals9 = [[float(v) for v in se.values] for se in ch9.series]
+        c9["t2_readback_and_sibling_series"] = (vals9[1] == [4.0, 5.5, 7.0] and vals9[0] == [1.0, 2.0, 3.0]
+                                                and len(b9.slides) == 2
+                                                and b9.slides[1].shapes.title.text == "Other slide")
+    plan9b = dict(plan9, ops=[dict(plan9["ops"][0], expect=[4, 5, 6.5])])
+    (d9 / "plan_bad.json").write_text(json.dumps(plan9b), encoding="utf8")
+    r9b = run_cmd([str(ROOT / "revise.py"), "chart", "plan_bad.json", "base.pptx", "s9bad"], cwd=d9)
+    c9["t3_bad_expect_rejected"] = r9b["rc"] != 0 and not (d9 / "s9bad").exists()
+    report["v48_checks"] = c9
+
+    # S10 picture blob swap (v4.9): same frame, sha-locked; wrong expect rejected
+    import struct as _st10, zlib as _zl10
+    def _png10(w, h, rgb):
+        raw = b"".join(b"\x00" + bytes(rgb) * w for _ in range(h))
+        ch = lambda t, d: _st10.pack(">I", len(d)) + t + d + _st10.pack(">I", _zl10.crc32(t + d) & 0xffffffff)
+        return (b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", _st10.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + ch(b"IDAT", _zl10.compress(raw)) + ch(b"IEND", b""))
+    d10 = out / "s10fx"; d10.mkdir(parents=True, exist_ok=True)
+    (d10 / "a.png").write_bytes(_png10(24, 18, (200, 30, 30)))
+    (d10 / "b.png").write_bytes(_png10(24, 18, (30, 30, 200)))
+    prs10 = _P9()
+    s10 = prs10.slides.add_slide(prs10.slide_layouts[5]); s10.shapes.title.text = "Fig slide"
+    s10.shapes.add_picture(str(d10 / "a.png"), _In9(1), _In9(1.5), _In9(3), _In9(2.25))
+    s102 = prs10.slides.add_slide(prs10.slide_layouts[5]); s102.shapes.title.text = "Other"
+    prs10.save(d10 / "base.pptx")
+    sha10 = deck.hashfile(d10 / "a.png")
+    plan10 = dict(case_id="bench-s10", round=1, audience="reviewers",
+                  base_sha256=deck.hashfile(d10 / "base.pptx"), before_pages=2,
+                  ops=[dict(slide=1, picture=1, expect_sha256=sha10, image="b.png")])
+    (d10 / "plan.json").write_text(json.dumps(plan10), encoding="utf8")
+    r10 = run_cmd([str(ROOT / "revise.py"), "picture", "plan.json", "base.pptx", "s10out"], cwd=d10)
+    c10 = {"p1_picture_verified": r10["rc"] == 0 and (d10 / "s10out" / "pictures.json").exists()}
+    if c10["p1_picture_verified"]:
+        b10 = _P9(d10 / "s10out" / "talk.pptx")
+        pics10 = [sh for sh in b10.slides[0].shapes if sh.shape_type == 13]
+        pj10 = json.loads((d10 / "s10out" / "pictures.json").read_text(encoding="utf8"))
+        fr = pj10["ops"][0]["frame"]
+        c10["p2_readback_sha_and_frame"] = (len(pics10) == 1 and hashlib.sha256(pics10[0].image.blob).hexdigest() == deck.hashfile(d10 / "b.png")
+                                            and [int(pics10[0].left), int(pics10[0].top), int(pics10[0].width), int(pics10[0].height)] == fr
+                                            and b10.slides[1].shapes.title.text == "Other")
+        c10["p3_frame_recorded"] = pj10["ops"][0]["frame"][2] == _In9(3) and pj10["ops"][0]["frame"][3] == _In9(2.25)
+    plan10b = dict(plan10, ops=[dict(plan10["ops"][0], expect_sha256="0" * 64)])
+    (d10 / "plan_bad.json").write_text(json.dumps(plan10b), encoding="utf8")
+    r10b = run_cmd([str(ROOT / "revise.py"), "picture", "plan_bad.json", "base.pptx", "s10bad"], cwd=d10)
+    c10["p4_bad_expect_rejected"] = r10b["rc"] != 0 and not (d10 / "s10bad").exists()
+    report["v49_checks"] = c10
+
+    c11 = {}
+    # S11 (v4.10) two-round chain: r1 slide text -> r2 notes-only on r1; restore r2 returns r1 bytes
+    d11 = out / "s11"; d11.mkdir(parents=True, exist_ok=True)
+    try:
+        from pptx import Presentation as _P11
+        import hashlib as _h11
+        _p = _P11(); _s = _p.slides.add_slide(_p.slide_layouts[1])
+        _s.shapes.title.text = "Bench test"; _s.placeholders[1].text = "The measured delay was 8 ms on the bench."
+        _s.notes_slide.notes_text_frame.text = "Old note about 8 ms."
+        _p.save(d11 / "initial.pptx")
+        (d11 / "source.txt").write_text("Table A. The measured delay was 8 ms on the bench.", encoding="utf8")
+        run_cmd([str(ROOT / "revise.py"), "scan", "initial.pptx", "scan.json"], cwd=d11)
+        _sc = json.loads((d11 / "scan.json").read_text(encoding="utf8"))
+        _st = next(t for t in _sc["targets"] if t["area"] == "slide" and t["runs"][0].startswith("The measured"))
+        _pages = [{"page": 1, "role": "result", "claim": "Bench test", "seconds": 30, "boundary": "Only the bench was tested.",
+                   "sources": [{"doc": "paper", "page": 1, "locator": "Table A", "kind": "measured",
+                                "quote": "The measured delay was 8 ms on the bench."}]}]
+        _q1 = {"case_id": "demo", "round": "r1", "base_sha256": _sc["sha256"], "docs": {"paper": "source.txt"},
+               "audience": "reviewers", "limit": 1, "seconds": 45, "pages": _pages,
+               "changes": [{"page": 1, "area": "slide", "shape": _st["shape"], "run": 0, "before": _st["runs"][0],
+                            "after": "Delay on the bench was 8 ms.", "why": "Shorten", "refs": [0],
+                            "locks": ["8 ms"], "result": True}]}
+        (d11 / "q1.json").write_text(json.dumps(_q1), encoding="utf8")
+        r11b = run_cmd([str(ROOT / "revise.py"), "apply", "q1.json", "initial.pptx", "r1"], cwd=d11)
+        import sys as _sys11
+        if str(ROOT) not in _sys11.path: _sys11.path.insert(0, str(ROOT))
+        import revise as _rv11
+        _inv2 = _rv11.targets(d11 / "r1" / "talk.pptx")
+        _nt = next(t for t in _inv2["targets"] if t["area"] == "notes")
+        _q2 = json.loads(json.dumps(_q1)); _q2["round"] = "r2"; _q2["base_sha256"] = _inv2["sha256"]
+        _q2["changes"] = [{"page": 1, "area": "notes", "shape": _nt["shape"], "run": 0, "before": _nt["runs"][0],
+                           "after": "New note about 8 ms.", "why": "refresh note", "refs": [0], "locks": ["8 ms"]}]
+        (d11 / "q2.json").write_text(json.dumps(_q2), encoding="utf8")
+        r11c = run_cmd([str(ROOT / "revise.py"), "apply", "q2.json", "r1/talk.pptx", "r2"], cwd=d11)
+        r11d = run_cmd([str(ROOT / "revise.py"), "verify", "q2.json", "r2"], cwd=d11)
+        r11e = run_cmd([str(ROOT / "revise.py"), "restore", "r2", "rec2.pptx"], cwd=d11)
+        _dj = json.loads((d11 / "r2" / "diff.json").read_text(encoding="utf8")) if r11c["rc"] == 0 else {}
+        c11["n1_chain_applies"] = r11b["rc"] == 0 and r11c["rc"] == 0
+        c11["n2_notes_only_part"] = (_dj.get("changed_parts") == ["ppt/notesSlides/notesSlide1.xml"]
+                                     and _dj.get("pages", [{}])[0].get("changed") is True
+                                     and _dj.get("parent") == _inv2["sha256"])
+        c11["n3_verify_round2"] = r11d["rc"] == 0
+        c11["n4_restore_returns_r1"] = (r11e["rc"] == 0
+                                        and _h11.sha256((d11 / "rec2.pptx").read_bytes()).hexdigest() == _h11.sha256((d11 / "r1" / "talk.pptx").read_bytes()).hexdigest())
+        _z1 = zipfile.ZipFile(d11 / "r1" / "talk.pptx"); _z2 = zipfile.ZipFile(d11 / "r2" / "talk.pptx")
+        _p2 = _P11(d11 / "r2" / "talk.pptx")
+        c11["n5_slide_intact_and_notes_readback"] = (_z1.read("ppt/slides/slide1.xml") == _z2.read("ppt/slides/slide1.xml")
+            and _p2.slides[0].notes_slide.notes_text_frame.text == "New note about 8 ms."
+            and _p2.slides[0].placeholders[1].text == "Delay on the bench was 8 ms.")
+    except Exception as _e11:
+        c11["n0_error"] = str(_e11)[:120]
+    report["v410_checks"] = c11
+
+    # v4.12: every entry point fails structurally (kind + hint + exit 3), no half-written output
+    d12 = out / "s12fail"; d12.mkdir(parents=True, exist_ok=True)
+    make_base(d12, two_pages=True)
+    req12 = build_request(d12, two_pages=True)
+    shutil.copyfile(d12 / "initial.pptx", d12 / "base.pptx")
+    def _fail(name, mutate, script="revise.py", cmd="apply"):
+        w = d12 / name; w.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(d12 / "initial.pptx", w / "initial.pptx")
+        shutil.copyfile(d12 / "source.txt", w / "source.txt")
+        c = json.loads(json.dumps(req12))
+        mutate(c)
+        (w / "request.json").write_text(json.dumps(c, indent=1), encoding="utf8")
+        r = run_cmd([str(ROOT / script), cmd, "request.json", "initial.pptx", "v1"], cwd=w)
+        f = json.loads((w / "failure.json").read_text(encoding="utf8")) if (w / "failure.json").exists() else {}
+        return dict(rc=r["rc"], kind=f.get("kind"), hint=bool(f.get("hint")),
+                    failed_txt=(w / "FAILED.txt").exists(), no_output=not (w / "v1").exists(),
+                    err=r["err"])
+    f_limit = _fail("limit", lambda c: c.update(limit=1))
+    f_slot = _fail("slot", lambda c: c["changes"][0].update(shape="sp:999"))
+    f_stale = _fail("stale", lambda c: c.update(base_sha256="0" * 64))
+    f_src = _fail("src", lambda c: c.update(docs={"paper": "absent.txt"}))
+    w = d12 / "export"; w.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(d12 / "initial.pptx", w / "initial.pptx")
+    shutil.copyfile(d12 / "source.txt", w / "source.txt")
+    (w / "request.json").write_text(json.dumps(req12, indent=1), encoding="utf8")
+    (w / "v1").mkdir()
+    r_exp = run_cmd([str(ROOT / "revise.py"), "apply", "request.json", "initial.pptx", "v1"], cwd=w)
+    f_exp = json.loads((w / "failure.json").read_text(encoding="utf8")) if (w / "failure.json").exists() else {}
+    ch12 = {
+        "g1_page_limit_kind": f_limit["rc"] == 3 and f_limit["kind"] == "page_limit_exceeded",
+        "g2_slot_kind": f_slot["rc"] == 3 and f_slot["kind"] == "template_slot_missing",
+        "g3_stale_kind": f_stale["rc"] == 3 and f_stale["kind"] == "stale_base",
+        "g4_missing_source_kind": f_src["rc"] == 3 and f_src["kind"] in ("source_missing", "input_missing"),
+        "g5_export_kind": r_exp["rc"] == 3 and f_exp.get("kind") == "export_failed",
+        "g6_hint_and_marker": all(x["hint"] and x["failed_txt"] for x in (f_limit, f_slot, f_stale, f_src))
+                              and (w / "FAILED.txt").exists(),
+        "g7_no_partial_output": all(x["no_output"] for x in (f_limit, f_slot, f_stale, f_src)),
+        "g8_message_on_stderr": all(x["kind"] and x["err"] for x in (f_limit, f_slot, f_stale, f_src)),
+    }
+    report["v412_checks"] = ch12
+
+    # v4.14 可复用骨架：模板必须与真实入口的字段一致，且填实后能跑通
+    tpl_req = json.loads((ROOT / "assets" / "request.template.json").read_text(encoding="utf8"))
+    tpl_plan = json.loads((ROOT / "assets" / "plan.template.json").read_text(encoding="utf8"))
+    wt = out / "tpl"; wt.mkdir(parents=True, exist_ok=True)
+    make_base(wt)          # 同时写好 initial.pptx 与 source.txt
+    real = build_request(wt)
+    filled = {k: v for k, v in tpl_req.items() if not k.startswith("_")}
+    filled.update(case_id=real["case_id"], round=real["round"], base_sha256=real["base_sha256"],
+                  docs=real["docs"], audience=real["audience"], limit=real["limit"],
+                  seconds=real["seconds"], pages=real["pages"], changes=real["changes"][:1])
+    (wt / "request.json").write_text(json.dumps(filled, indent=1), encoding="utf8")
+    rt = run_cmd([str(ROOT / "revise.py"), "apply", "request.json", "initial.pptx", "t1"], cwd=wt)
+    ch14 = {
+        "t1_templates_parse": isinstance(tpl_req.get("pages"), list) and isinstance(tpl_plan.get("slides"), list),
+        "t2_request_template_keys": set(tpl_req) >= {"case_id", "round", "base_sha256", "docs",
+                                                     "audience", "limit", "seconds", "pages", "changes"}
+                                    and set(tpl_req["changes"][0]) >= {"page", "area", "shape", "run",
+                                                                       "before", "after", "why", "refs", "locks"},
+        "t3_plan_template_keys": set(tpl_plan) >= {"case_id", "mode", "base", "docs", "audience",
+                                                   "limit", "seconds", "slides"}
+                                 and set(tpl_plan["slides"][0]) >= {"layout", "seconds", "claim",
+                                                                    "sources", "fields"},
+        "t4_request_skeleton_applies": rt["rc"] == 0 and (wt / "t1" / "talk.pptx").exists(),
+        "t5_placeholders_marked": all("<" in json.dumps(tpl_req[k], ensure_ascii=False)
+                                      for k in ("case_id", "base_sha256")),
+    }
+    report["v414_checks"] = ch14
+
     totals = {"checks": CHECKS, "baseline_pass": 0, "skill_pass": 0,
               "baseline_applicable": 0, "skill_applicable": 0}
     for smp in report["samples"]:
@@ -483,6 +707,9 @@ def main():
         json.dumps(report, indent=1, ensure_ascii=False), encoding="utf8")
     print(json.dumps(totals, ensure_ascii=False))
     print(json.dumps(pr, ensure_ascii=False))
+    print(json.dumps({"v48": report.get("v48_checks"), "v49": report.get("v49_checks"), "v410_pass": sum(1 for v in c11.values() if v), "v410_total": len(c11),
+                      "v412_pass": sum(1 for v in ch12.values() if v), "v412_total": len(ch12),
+                      "v414_pass": sum(1 for v in ch14.values() if v), "v414_total": len(ch14)}, ensure_ascii=False))
     for smp in report["samples"]:
         sp = sum(1 for k in smp["applicable"] if smp["skill"]["checks"].get(k))
         print(f"{smp['name'][:58]:58s}  skill={sp}  skill_secs={smp['skill']['secs']}")

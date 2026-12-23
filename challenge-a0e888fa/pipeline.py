@@ -3,7 +3,7 @@ from pathlib import Path
 import csv,io,sys,json,hashlib,shutil,tempfile,traceback
 from collections import defaultdict,Counter
 from decimal import Decimal as D
-from clean import run,write,dump,require,unique,norm
+from clean import run,write,dump,require,unique,norm,guard
 from verify import verify
 
 def read(p):
@@ -137,7 +137,10 @@ def build(spec,folder):
         (folder/'FAILED.txt').write_text(traceback.format_exc(),encoding='utf8')
         raise
 
-if __name__=='__main__':
+def _cli():
     if len(sys.argv)==4 and sys.argv[1]=='run':build(Path(sys.argv[2]),Path(sys.argv[3]))
     elif len(sys.argv)==3 and sys.argv[1]=='check':check(Path(sys.argv[2]))
-    else:sys.exit('pipeline.py run batch.json NEW_DIRECTORY | check DIRECTORY')
+    else:raise ValueError('pipeline.py run batch.json NEW_DIRECTORY | check DIRECTORY')
+
+if __name__=='__main__':
+    sys.exit(guard(sys.argv[1] if len(sys.argv)>1 else 'pipeline',_cli))

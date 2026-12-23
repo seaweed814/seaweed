@@ -37,6 +37,8 @@ description: 按工单和逐指标字典清洗已发表科研汇总表的转录�
 {"long":{"metric":"metric","value":"value","unit":"unit"}}
 ```
 
+5. 手头没有可用配置时先起草，再逐条确认：`python3 -B "$S/autoconf.py" SOURCE --dict DICT --order ORDER --out ac01 --sample 200`。它按真实表头和可选字典生成 rules.draft.json、fields.json（每列 role、来源、置信度、证据）、needs_confirm.json 和 autoconf.json，并用 clean.validate 校验草案；校验不过就写 failure.json、退出码 3，不留非法配置。草案只用字典或数据能证明的东西：换算系数、上下界、token 数值一律不臆造，缺依据的项进 needs_confirm（例如某单位没有换算系数时，相应行会记为 unknown_unit，而不是被悄悄换算）。`--sample` 把前 N 行真实回放一遍，摘要写进 autoconf.json。草案必须逐条确认 needs_confirm 后才改名用于正式运行，示例 rules.json 的阈值不得沿用。
+
 ## 五类处理的决策顺序
 
 1. **缺失和删失**。先按指标查 missing。支持 blank、entry_missing、source_missing、not_measured、not_detected、below_limit、above_limit、censored、invalid_source。同一个 ND 在不同字段可能有不同语义。空白默认 blank；真零与负零均作为数值。编码不明确则待核。仅工单明确比较符语义时启用 limits，保留原运算符和阈值、换算后阈值，不将阈值当测量值。若未检出明确代表左删失，映射到 below_limit 并保留原码。
@@ -59,6 +61,7 @@ python3 "$S/clean.py" "$S/example.csv" "$S/rules.json" qc01
 python3 "$S/verify.py" qc01
 ```
 
+
 示例字典以 sample、visit、指标为键，样品号忽略大小写，按等值首条去重。§x 规定 0 至 10 mg/L 有效，超过 8 标记，1 µg/L = 0.001 mg/L；ND 未检出、NM 未测、-999 源缺失。§n 为非负整数，ND 未测。示例预期为 14 行共 28 个度量，13 个可用、3 个重复、12 个待核。第 3 行 x 从 2.50E3 µg/L 转为 2.50 mg/L，第 4 行 x 的 <500 ug/L 仅保留 <0.500 mg/L 的界限。第 9、10 行 x 冲突而 n 等值。以上仅为接口示例。
 
 ## 输出及独立验收
@@ -69,6 +72,20 @@ python3 "$S/verify.py" qc01
 - profile.csv 分指标和源字段统计；quality.json 含分组成员、规则来源和原列空白数。missing 包含空白、漏录、源缺失、未测和分类为未检出的记录，censored 独立。invalid 包括非法源码、格式不可解析和硬违规。unknown_unit 是单独标记。分母为去重前度量数。scale_candidates 与 scaled_kept 分别表示非一倍率候选和最终保留换算，单位同倍率改名另见 changed_unit_kept。
 - verify.py 回读原字节与各表，以有理数复算保留值，检查来源覆盖、键唯一、去向、报告分子分母和逐文件复跑一致性。它不能证明规则解读正确，须独立抽查每种变换和所有冲突。空表与整列缺失分开报告。坏编码、缺列、配置错误、权限错误等保存实际命令、退出码和错误位置，缺材料、未决和执行失败分开写。
 
+**七类边界速查**（机器可读：quality.json 的 status 与 anomalies，失败时 failure.json 的 kind；clean.py 退出码 0 产出、3 为结构化失败，失败目录同样落盘。verify.py / pipeline.py 失败时同样在工作目录写 failure.json 与 FAILED.txt 并退出 3，先读 kind 与 hint 再决定下一步，不要原样重试）：
+
+| 情形 | 识别 | 处置 | 写入 |
+|---|---|---|---|
+| 空表 | 只有表头、0 条记录 | 照常产出空表，比率留 null，不当错误也不做推断 | status=empty, anomalies=[empty_input] |
+| 全列缺失 | 某源列 blank 数等于记录数 | 不删列，缺失率记 1.0，不拿该列改口径 | anomalies=[all_missing:列] |
+| 编码乱码 | 形如 Âµg/mL 的 mojibake、全角数字、NBSP 或细空格、千分位、en/em dash 负号 | 只逆转有证据的字符并记步骤，无依据不猜 | audit.steps, anomalies=[encoding_repaired:n] |
+| 单位不明 | 源单位不在 units 映射 | 不默认等于目标单位，保留 raw_unit 并 review | flags.unknown_unit, anomalies=[unknown_unit:指标] |
+| 主键冲突 | 同键同指标出现不等值 | 不私自取值，整组 review 记成员与原因 | flags.key_conflict, anomalies=[key_conflict:指标] |
+| 文件损坏 | 解码失败、含 NUL 或替换符、ragged 列数不齐 | 不静默当空集，退出码 3，行列定位 | kind=corrupt_file |
+| 权限不足 | PermissionError | 不静默当空集，退出码 3，报路径与错误 | kind=permission_denied |
+
+主路径只需要上面的清洗与回读验收。跨表对齐、审计图、可逆自证、无配置起草都是**按需**能力，任务要求时才用，参数见下一节。
+
 ## 交付前最后一次回读
 
 工具产生中间表，不能替代实际工单。若要求原行数或宽表，按 record 和 field 从 all.csv 及原字段回填，遵守指定空值和标记，不能只导出有效子集。若目标是 SQL、复合单位、日期时区、数值与单位混排、非线性换算、整行选择或复杂 QC，在工作区写专用适配及逆向检查，保留来源坐标与转换差异。记录实际表名、查询与返回行数；日期按明确时区转换，歧义待核。超内存数据按完整业务键分区。任务不适用于统计建模、推断个体数据或恢复不可识别的源值。
@@ -76,3 +93,15 @@ python3 "$S/verify.py" qc01
 把所需最终表、适配脚本、规则、可复跑代码、日志、证据和质量报告保存到 /app/output，遵守原件复制限制。生成 result.json，逐项填入原 case_id 和 output_contract 全部字段及正确类型，不自创替代结构。记录状态、来源、未决项、受影响范围与限制，封闭结构将补充信息放入允许的附件。若要求图表，按口径选择缺失率条形图或同量纲点图，注明分母，按要求附可编辑文件和真实渲染预览。
 
 **从最终交付文件重新计算**每列有效数、空值数、异常数、重复组及转换数，核对原度量数 = 有效 + 冗余 + 待核，检查漏行、重复键、单位和未授权修改。适配后不得沿用失效的中间数字。验证 JSON 无非有限数、文件名大小写和相对路径正确，逐条核对每项工单有结果或明确失败原因。
+
+## 按需工具索引（任务要求时才用）
+
+**跨表主键对齐**：两张表要按主键对齐（例如样品表 + 分组表）时用 align.py：`python3 -B "$S/align.py" spec.json out01`，spec 写 source、left、right（相对 spec 的路径）、on（键列）、how（left 或 inner）、trim、fold、dup_right（error 或 first）。产出 joined.csv 与 align.json：左右行数与唯一键数、重复键行数、matched_left_rows、unmatched_left/right（规范化后的键）、cardinality（one_to_one / many_to_one / one_to_many / many_to_many）、左右重名列加 _left/_right 后缀并记进 columns.renamed。右表键重复且 dup_right=error 时直接拒绝不落目录；how=left 时未匹配左行保留、右列留空。
+
+**审计图（要求图表时）**：chart.py 生成审计图：`python3 chart.py quality.json all.csv charts` → missing_rate.svg（每个指标/字段一条，分母取 quality.json 的 missing.denominator，宽表里与指标重复的字段条已去重）、bounds.svg（只画 qc_action=keep 且已换算到目标单位的值，红=min/max，琥珀=warn）、chart.json（选型理由、分母与输入哈希）。图为可编辑 SVG，不依赖绘图库，重复运行逐字节一致。
+
+**可逆自证（要求证明转换无信息损失时）**：revert.py 做可逆自证：`python3 revert.py qc01 原文件.csv [--encoding utf-8-sig] [--delimiter ,] [--out revert.json]` → 由 audit.jsonl 的 raw 原文（解码后、任何规范化之前）按记录号重建源表，与给定源文件逐格比对。一致时打印 `REVERT OK n rows / m columns identical to source` 并退出 0；有差异打印首处差异（`first=record:field source=… audit=…`）并退出 1。它证明单位换算、全角/乱码修复、空白规范化没有丢信息；源文件被改一格也能被抓出。
+
+**随包数据字典模板**：`dictionary.template.csv` 列出 field / role / unit / target / factors / missing / min / max / warn_max / integer / ref 十一列，可直接改成真实字典喂给 autoconf 的 `--dict`；也支持 JSON 与 markdown 表，列名认中英文别名。模板里的阈值只是示例，必须换成工单实际值。
+
+**无现成配置时起草草案**：`python3 -B "$S/autoconf.py" 源文件.csv --out ac01 --sample 200`，产出 rules.draft.json / fields.json / needs_confirm.json / autoconf.json；草案先给人确认换算系数与上下界，再交给 clean.py 正式跑。

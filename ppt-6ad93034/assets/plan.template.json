@@ -1,0 +1,64 @@
+{
+ "case_id": "<原样抄 case_id>",
+ "mode": "create",
+ "base": "<无示例页的真实模板 pptx>",
+ "docs": {
+  "paper": "<论文路径>"
+ },
+ "audience": "<受众>",
+ "limit": 6,
+ "exact": 6,
+ "seconds": 300,
+ "min_pt": 18,
+ "slides": [
+  {
+   "layout": [
+    0,
+    1
+   ],
+   "seconds": 40,
+   "claim": "<封面/问题页主张>",
+   "sources": [
+    {
+     "doc": "paper",
+     "page": 1,
+     "locator": "Title",
+     "kind": "measured",
+     "quote": "<原文短引>"
+    }
+   ],
+   "fields": [
+    {
+     "slot": "ph:0",
+     "text": "<标题：一句结论句>",
+     "refs": [
+      0
+     ],
+     "locks": [],
+     "pt": 28
+    },
+    {
+     "slot": "ph:1",
+     "text": "<正文：条件与基准>",
+     "refs": [
+      0
+     ],
+     "locks": [
+      "<量+单位>"
+     ],
+     "pt": 22
+    }
+   ],
+   "explain": "<讲者备注：看哪里、为什么重要>",
+   "boundary": "<边界>",
+   "transition": "<下一页要回答什么>"
+  }
+ ],
+ "_说明": [
+  "layout 是零基 [母版序号, 版式序号]；slot 用 ph:<占位符 idx> 或 id:<shape ID>，先 inspect 实查。",
+  "每个标题/正文槽位单段；不写 pt 表示继承模板，但仍要检查有效字号。",
+  "mode=edit 时页数须与 base 一致，每个 field 另填 before，每页另填 before_notes。",
+  "定量结论的字段设 result:true；数字、含单位的完整量、方法名、编号进 locks。",
+  "原生表格用 cell 的一基行列；图片用 picture（slot/ref/rect/caption），图注另作可编辑字段绑定同一来源。"
+ ]
+}

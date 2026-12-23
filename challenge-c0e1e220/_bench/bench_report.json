@@ -1,0 +1,172 @@
+{
+ "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+ "samples": [
+  {
+   "name": "example.csv (11 rows, golden: 8 included, Welch B-A diff 2.0, CI [-0.234,4.234])",
+   "applicable": [
+    "c1_plan_applied",
+    "c2_audit_accounted",
+    "c3_assumptions_checked",
+    "c4_group_stats_correct",
+    "c5_comparison_correct",
+    "c6_ci_bound_to_estimate",
+    "c7_figure_valid",
+    "c8_selftest_pass",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.0167,
+    "out": {
+     "t": 2.5342103744997617,
+     "p": 0.03502506490973376
+    },
+    "checks": {
+     "c9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 1.0943,
+    "rc": 0,
+    "checks": {
+     "c1_plan_applied": true,
+     "c2_audit_accounted": true,
+     "c3_assumptions_checked": true,
+     "c4_group_stats_correct": true,
+     "c5_comparison_correct": true,
+     "c6_ci_bound_to_estimate": true,
+     "c7_figure_valid": true,
+     "c8_selftest_pass": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": false
+    }
+   }
+  },
+  {
+   "name": "synthetic60.csv (60 rows: missing, conflict, NA, extreme 55, below-min, malformed)",
+   "applicable": [
+    "c1_plan_applied",
+    "c2_audit_accounted",
+    "c3_assumptions_checked",
+    "c4_group_stats_correct",
+    "c5_comparison_correct",
+    "c6_ci_bound_to_estimate",
+    "c7_figure_valid",
+    "c8_selftest_pass",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": 0.0144,
+    "out": {
+     "t": 0.3877073706746429,
+     "p": 0.6997290481273261
+    },
+    "checks": {
+     "c9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": 1.086,
+    "rc": 0,
+    "checks": {
+     "c1_plan_applied": true,
+     "c2_audit_accounted": true,
+     "c3_assumptions_checked": true,
+     "c4_group_stats_correct": true,
+     "c5_comparison_correct": true,
+     "c6_ci_bound_to_estimate": true,
+     "c7_figure_valid": true,
+     "c8_selftest_pass": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": false
+    }
+   }
+  },
+  {
+   "name": "paired14.csv (7 pairs, 1 incomplete pair -> 6 analysed)",
+   "applicable": [
+    "c1_plan_applied",
+    "c2_audit_accounted",
+    "c3_assumptions_checked",
+    "c4_group_stats_correct",
+    "c6_ci_bound_to_estimate",
+    "c7_figure_valid",
+    "c8_selftest_pass",
+    "c9_rerun_deterministic"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline is independent-t only"
+   },
+   "skill": {
+    "secs": 1.1084,
+    "rc": 0,
+    "checks": {
+     "c1_plan_applied": true,
+     "c2_audit_accounted": true,
+     "c3_assumptions_checked": true,
+     "c4_group_stats_correct": true,
+     "c5_comparison_correct": null,
+     "c6_ci_bound_to_estimate": true,
+     "c7_figure_valid": true,
+     "c8_selftest_pass": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": null
+    }
+   }
+  },
+  {
+   "name": "s4.db (example.csv mirrored into SQLite; same numbers as CSV branch)",
+   "applicable": [
+    "c1_plan_applied",
+    "c3_assumptions_checked",
+    "c4_group_stats_correct",
+    "c5_comparison_correct",
+    "c6_ci_bound_to_estimate",
+    "c7_figure_valid",
+    "c8_selftest_pass",
+    "c9_rerun_deterministic",
+    "c10_db_branch_consistent"
+   ],
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline reads CSV only"
+   },
+   "skill": {
+    "secs": 1.2386,
+    "rc": 0,
+    "checks": {
+     "c1_plan_applied": true,
+     "c2_audit_accounted": true,
+     "c3_assumptions_checked": true,
+     "c4_group_stats_correct": true,
+     "c5_comparison_correct": true,
+     "c6_ci_bound_to_estimate": true,
+     "c7_figure_valid": true,
+     "c8_selftest_pass": true,
+     "c9_rerun_deterministic": true,
+     "c10_db_branch_consistent": true
+    }
+   }
+  }
+ ],
+ "totals": {
+  "checks": [
+   "c1_plan_applied",
+   "c2_audit_accounted",
+   "c3_assumptions_checked",
+   "c4_group_stats_correct",
+   "c5_comparison_correct",
+   "c6_ci_bound_to_estimate",
+   "c7_figure_valid",
+   "c8_selftest_pass",
+   "c9_rerun_deterministic",
+   "c10_db_branch_consistent"
+  ],
+  "baseline_pass": 2,
+  "skill_pass": 35,
+  "baseline_applicable": 2,
+  "skill_applicable": 35
+ }
+}

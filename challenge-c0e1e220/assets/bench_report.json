@@ -15,7 +15,7 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0167,
+    "secs": 0.0048,
     "out": {
      "t": 2.5342103744997617,
      "p": 0.03502506490973376
@@ -25,7 +25,7 @@
     }
    },
    "skill": {
-    "secs": 1.0943,
+    "secs": 0.7466,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -55,7 +55,7 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0144,
+    "secs": 0.0017,
     "out": {
      "t": 0.3877073706746429,
      "p": 0.6997290481273261
@@ -65,7 +65,7 @@
     }
    },
    "skill": {
-    "secs": 1.086,
+    "secs": 0.7179,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -99,7 +99,7 @@
     "note": "baseline is independent-t only"
    },
    "skill": {
-    "secs": 1.1084,
+    "secs": 0.7178,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -134,7 +134,7 @@
     "note": "baseline reads CSV only"
    },
    "skill": {
-    "secs": 1.2386,
+    "secs": 0.6983,
     "rc": 0,
     "checks": {
      "c1_plan_applied": true,
@@ -149,8 +149,109 @@
      "c10_db_branch_consistent": true
     }
    }
+  },
+  {
+   "name": "assoc40.csv (40 pairs: Pearson/Spearman + Fisher-z CI + OLS; 1 missing, 1 NA, 1 invalid, 1 dup)",
+   "applicable": [],
+   "v46_checks": {
+    "a1_corr_matches_scipy": true,
+    "a2_accounting": true,
+    "a3_states": true,
+    "a4_assumptions": true,
+    "a5_scatter": true,
+    "a6_ols_ci": true,
+    "a7_rerun": true,
+    "a8_selftest": true
+   },
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline is two-group t only"
+   },
+   "skill": {
+    "secs": 0.6942,
+    "rc": 0,
+    "checks": {},
+    "out": "verified 41 {'missing': 2, 'invalid': 1, 'include': 37, 'duplicate': 1}"
+   }
+  },
+  {
+   "name": "three48.csv (3 arms x16) + correction=holm + equal_var=true (Holm p, classical ANOVA eta^2, Student t)",
+   "applicable": [],
+   "v46_checks": {
+    "h1_holm_adjusted": true,
+    "h2_multiplicity_block": true,
+    "h3_bh_adjusted": true,
+    "h4_classical_anova": true,
+    "h5_student_t": true,
+    "h6_student_t_matches_scipy": true
+   },
+   "baseline": {
+    "secs": null,
+    "checks": {},
+    "note": "baseline has no multiplicity or ANOVA"
+   },
+   "skill": {
+    "secs": 0.7853,
+    "rc": 0,
+    "checks": {},
+    "out": "verified 48 {'missing': 1, 'include': 47}"
+   }
   }
  ],
+ "v47_checks": {
+  "g1_insufficient_n": true,
+  "g2_constant_group": true,
+  "g3_all_missing_arm": true,
+  "g4_unit_text_invalid": true,
+  "g5_db_connect_failed": true,
+  "g6_missing_input": true
+ },
+ "v48_checks": {
+  "k1_table_counts": true,
+  "k2_chi2_matches_scipy": true,
+  "k3_fisher_2x2": true,
+  "k4_yates_matches_scipy": true,
+  "k5_cramers_v": true,
+  "k6_accounting": true,
+  "k7_figure_and_table": true,
+  "k8_3x2_chi_square": true
+ },
+ "v49_checks": {
+  "m1_sensitivity_present": true,
+  "m2_pvalue_matches_direct": true,
+  "m3_primary_unchanged": true,
+  "m4_default_has_no_sensitivity": true,
+  "m5_conclusion_flag_is_bool": true
+ },
+ "v414_checks": {
+  "q1_questions_present_in_auto": true,
+  "q2_every_question_has_evidence": true,
+  "q3_pairing_question_when_ids_do_not_match": true,
+  "q4_group_direction_question": true,
+  "q5_unit_question_when_no_unit_column": true,
+  "q6_no_questions_without_auto": true
+ },
+ "v411_checks": {
+  "a1_auto_detects_paired": true,
+  "a2_auto_method_mean_on_normal_pairs": true,
+  "a3_auto_method_rank_on_outlier": true,
+  "a4_auto_design_independent_when_ids_do_not_pair": true,
+  "a5_auto_records_why_and_unverifiable": true,
+  "a6_auto_association_resolves_method": [
+   "Shapiro-Wilk does not reject normality (x p=0.5514, y p=0.5514)"
+  ],
+  "a7_auto_contingency_records_decision": true,
+  "a8_plan_resolved_written": true,
+  "a9_non_auto_plan_untouched": true
+ },
+ "v410_checks": {
+  "q1_wilcoxon_matches_scipy": true,
+  "q2_wilcoxon_effect_size": true,
+  "q3_mannwhitney_matches_scipy": true,
+  "q4_zero_diffs_dropped": true,
+  "q5_multigroup_bonferroni": true
+ },
  "totals": {
   "checks": [
    "c1_plan_applied",

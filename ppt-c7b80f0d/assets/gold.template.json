@@ -1,0 +1,56 @@
+{
+ "case_id": "<原样抄 /input/case.json 的 case_id>",
+ "template": "<目标模板 pptx，相对本 gold.json>",
+ "docs": {
+  "paper": "<论文 PDF 或校对文本，相对本 gold.json>"
+ },
+ "required": [
+  "question",
+  "method",
+  "result",
+  "limit"
+ ],
+ "seconds": 300,
+ "fonts": [],
+ "pages": [
+  {
+   "roles": [
+    "result"
+   ],
+   "layout": [
+    0,
+    1
+   ],
+   "claim": "<该页可见主张，须与页面可编辑文字逐字一致>",
+   "seconds": 40,
+   "cue": "<只在备注出现的读图动作，例如：先看两条曲线的触发沿>",
+   "forbid": [
+    "<起始稿里禁止残留的词组>"
+   ],
+   "evidence": [
+    {
+     "doc": "paper",
+     "page": 3,
+     "locator": "Table 2",
+     "quote": "<决定结论方向的原文连续短引，须能在该物理页搜到>",
+     "keep": [
+      "8 ms",
+      "on the bench"
+     ],
+     "panel": "<多子图时填子图字母，如 b；单图省略>"
+    }
+   ]
+  }
+ ],
+ "_说明": [
+  "本文件是骨架，尖括号项必须换成实际值；pages 数量必须与成稿页数一致。",
+  "判据从原件写下，禁止由成品反填；时间紧时先出可打开初稿，再整理成本文件复核。",
+  "required 是题面要求必须覆盖的页角色全集，缺角色会报 missing role。",
+  "seconds 是总时长预算，逐页 seconds 之和超出会报 time budget。",
+  "evidence.page 用 PDF 物理页（从 1 起）；quote 与 locator 都要能在该页原文里找到。",
+  "keep 里的每个字面量必须同时出现在 quote 和页面正文中（锁住量、单位、编号、限定词）。",
+  "cue 必须只出现在备注、不出现在正文；备注还需含解读、边界与过渡三类口语句。",
+  "fonts 留空表示不校验字体；填写后导出 PDF 的字体必须是其子集。",
+  "用法：python -B review.py gold.json build1/talk.pptx audit1 render1/talk.pdf（无 PDF 时省略末参并披露仅检查源稿）。"
+ ]
+}

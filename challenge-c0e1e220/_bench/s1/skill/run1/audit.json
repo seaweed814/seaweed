@@ -1,0 +1,106 @@
+[
+  {
+    "row": 1,
+    "id": "01",
+    "group": "A",
+    "raw": "1",
+    "action": "include",
+    "flags": [],
+    "value": 1.0
+  },
+  {
+    "row": 2,
+    "id": "02",
+    "group": "A",
+    "raw": "2",
+    "action": "include",
+    "flags": [],
+    "value": 2.0
+  },
+  {
+    "row": 3,
+    "id": "03",
+    "group": "A",
+    "raw": "3",
+    "action": "include",
+    "flags": [],
+    "value": 3.0
+  },
+  {
+    "row": 4,
+    "id": "04",
+    "group": "A",
+    "raw": "4",
+    "action": "include",
+    "flags": [],
+    "value": 4.0
+  },
+  {
+    "row": 5,
+    "id": "05",
+    "group": "B",
+    "raw": "3",
+    "action": "include",
+    "flags": [],
+    "value": 3.0
+  },
+  {
+    "row": 6,
+    "id": "06",
+    "group": "B",
+    "raw": "4",
+    "action": "include",
+    "flags": [],
+    "value": 4.0
+  },
+  {
+    "row": 7,
+    "id": "07",
+    "group": "B",
+    "raw": "5",
+    "action": "include",
+    "flags": [],
+    "value": 5.0
+  },
+  {
+    "row": 8,
+    "id": "08",
+    "group": "B",
+    "raw": "6",
+    "action": "include",
+    "flags": [
+      "repeat"
+    ],
+    "value": 6.0,
+    "prior": "include"
+  },
+  {
+    "row": 9,
+    "id": "08",
+    "group": "B",
+    "raw": "6",
+    "action": "duplicate",
+    "flags": [
+      "repeat"
+    ],
+    "value": 6.0,
+    "prior": "include",
+    "peer": 8
+  },
+  {
+    "row": 10,
+    "id": "09",
+    "group": "B",
+    "raw": "NA",
+    "action": "missing",
+    "flags": []
+  },
+  {
+    "row": 11,
+    "id": "10",
+    "group": "A",
+    "raw": "-3",
+    "action": "invalid",
+    "flags": []
+  }
+]

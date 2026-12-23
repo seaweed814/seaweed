@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-21T13:46:22.761005+00:00",
+  "python": "3.12.11",
+  "scipy": "1.17.1",
+  "numpy": "1.26.4",
+  "source_sha256": "d1dc45e7ffee037ab0f77d37cd2e2796a6d69f752306f9d2e0cd7ac55240808a",
+  "source": "paired14.csv",
+  "seed": 721,
+  "random_used": false,
+  "files": {
+    "analysis.json": "a172b8e710ac2b5dd08222f0462592c6051b36c1c2522ff748eecb77fa22aad7",
+    "analyze.py": "39147b4ae375150f4514d996c682cb904fc16ac6c8b38ac0faf3a20417620c64",
+    "audit.json": "9d266546d24c1b868c2d244a019d3cf62dca8b5fa66d8798e4ceb8f09d7f4dde",
+    "fields.json": "de62c9e3f0a99f1606cccfa34e4b894106a596fe4724e01750eb9d45e6dd8d4f",
+    "included.csv": "9eda1a9d43f83ea5a4c474cbfa8b9fa56e6957dc3272556f54031a3400ff2726",
+    "plan.json": "0c06d4b2e11d2aa7cbf0cd8357d10df2749f7d7eefb5bdbb3e89e902c09c3865",
+    "points.svg": "d3620634f90dcf89a992b341230b5d1aad50f7e68dcff971889e1305ff09b8af"
+  }
+}
