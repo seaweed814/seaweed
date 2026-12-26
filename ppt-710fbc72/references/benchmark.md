@@ -1,57 +1,55 @@
-# 对照基准：academic-template-transfer（0 次模型调用）
+# 本地对照基准：academic-template-transfer v3（0 次模型调用）
 
-## 协议
+本基准只验证本地真实文件、真实继承关系与真实导出，不代表平台正式案例分数。所有样本均为自造合成模板、论文片段与起始稿，不能冒充平台材料。
 
-两条条件跑同一套 10 项机械检查，实现与样本公开在 `scripts/bench.py`。
-渲染用 LibreOffice 真实导出 PDF/PNG，不做任何模拟。
+## 运行方式
 
-- **条件 A（基线）**：无 Skill 的典型做法——python-pptx 往模板加页、只填
-  标题，无证据核对、无母版锁定、无审计、无渲染复核。
-- **条件 B（本 Skill）**：`deck.py` preflight/build/verify（母版/版式/主题
-  关系、占位符绑定、锁与单位核对）+ `adapt.py` 继承审计 + `preview.py`
-  导出文本核对 + `review.py` 源文优先复核表。
+```sh
+python3 -B scripts/bench.py --out /tmp/old_bench       # 旧版 10 项机械检查
+python3 -B scripts/bench_v3.py --out /tmp/v3_bench      # 旧版回归 + v3 新场景 + 负向探针
+# 可选历史对照（v2 包目录只用于本地能力缺口探针，不是复现必需）
+python3 -B scripts/bench_v3.py --out /tmp/v3_bench_ab --v2 <v2-skill-dir>
+```
 
-## 样本（自造模板与起始稿，与平台正式案例无关）
+渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json` 保存 2026-12-26 一次完整运行的原始输出。
 
-| 样本 | 内容 |
-|---|---|
-| S1 create 单页 | claim=证据、备注三要素 + 引文、复核表（cue/keep/forbid）+ PDF |
-| S2 create 双页 | measured 结果页（锁 8 ms、result）+ method 页，exact=2，min_pt=16 |
-| S3 edit 模式 | 跨稿继承（start+start_hash+routes 全覆盖）、before/after 文本与备注 |
-| 6 项负向探针 | 引文缺失 / 不支持的锁值 / 未锁定数字 / 字号过小 / 备注照抄 / claim 不可见 |
+## 旧版回归（10 项机械检查）
 
-## 检查项
+条件 A 为基线模拟：python-pptx 向模板加页、只填标题，不绑定证据、不做继承审计/渲染复核。条件 B 为本 Skill 全流程。
 
-c1 计划预检（case/audience/时间预算/claim 可见/备注三要素互异）；
-c2 证据绑定（quote+locator 在引用页、kind 合法、refs 有效）；c3 锁与数字
-（锁值在文本且被引文支持、无未锁定数字、单位/引用 token 有出处）；
-c4 模板完整（隐藏页、版式/主题关系、画布）；c5 占位符绑定（模板槽位
-idx/type 一致、位置未动）；c6 备注生成（explain/boundary/transition 齐全）；
-c7 审计复放（INHERITANCE VERIFIED）；c8 渲染文本（导出页数、PDF 文本层
-含全部可见字段）；c9 复核表通过（issue 空 + PDF 已查）；c10 六项负向探针
-全部拦截。
-
-## 结果（2026-12-21，云主机，Python 3.12.11，python-pptx + PyMuPDF + LibreOffice）
-
-| 样本 | 基线 | 本 Skill | 本 Skill 用时 |
+| 样本 | 基线 | 本 Skill | 用时 |
 |---|---|---|---|
-| S1 create 单页 + 复核表 | 2/10 | **10/10** | 8.1 s |
-| S2 create 双页（锁+result） | 2/10 | **9/9** | 8.0 s |
-| S3 edit 跨稿继承 | 0/9（基线无 routes 概念） | **9/9** | 8.2 s |
-| 6 项负向探针 | — | **6/6 拦截** | — |
+| create 单页（claim=证据、三要素备注、复核表、PDF） | 2/10 | **10/10** | 10.3 s |
+| create 双页（measured 锁 8 ms、result、exact=2） | 2/10 | **9/9** | 10.3 s |
+| edit 模式（跨稿继承、routes、before 文本/备注） | 0/9 | **9/9** | 10.5 s |
+| 6 项负向探针（引文缺失/不支持锁值/未锁数字/字号过小/备注照抄/claim 不可见） | — | **6/6 拦截** | — |
 
-适用项合计：基线 4/19 → 本 Skill **28/28**。基线只碰巧保留标题与占位符
-位置；证据绑定、锁与单位核对、母版锁定、审计复放、渲染核对与复核表均为
-本 Skill 独有。
+适用项合计：基线 4/19，本 Skill **28/28**。基线只偶然保留标题与占位符位置。
+
+## v3 新能力场景（30 项检查）
+
+| 场景 | 检查点 | 结果 |
+|---|---|---|
+| S1 新建：多段落 + 自由文本框 + 合同 | build/verify、自由框审计（binding=free、fallback_reason）、真实渲染、review、export+contract | **5/5** |
+| S2 新建：PDF 原图裁取 + 图注 + 视觉核对 | build/verify、图片占位符绑定、PDF 图区域视觉匹配、review、export+contract | **5/5** |
+| S3 起始稿迁移到目标模板（文本+图片+讲稿+路由） | migrate 草稿无 unresolved、build/verify、routes 覆盖所有原对象、渲染、review、export+contract | **6/6** |
+| S4 原位多段落改稿 | build/verify、未命中对象 XML 原样保留、渲染、review、export+contract | **5/5** |
+| S5 论文 PDF → 模板草稿（含图注候选与裁图） | scaffold 生成≥3 页且图已附着、build/verify、渲染、review、export+contract | **6/6** |
+| S6 未知 case.json 扫描 | template/start/docs 识别、audience/seconds/limit/min_pt 识别、缺失路径报告与 migrate 推荐 | **3/3** |
+
+合计：**30/30**。完整 v3 运行（含旧版回归 3 次 LibreOffice 导出、5 个新场景导出与负向探针）耗时 **98.6 s**。
+
+## v3 负向探针（10 项，全部应拦截）
+
+`free_box_without_reason`、`duplicate_target_slot`、`unlocked_number`、`notes_copied_from_slide`、`picture_not_in_picture_placeholder`、`picture_crop_outside_page`、`start_route_missing`、`start_hash_mismatch`、`contract_missing_field`、`tamper_after_build`：**10/10 按预期失败**（退出码非 0 且错误定位符合预期）。
+
+## v2 能力缺口探针（可选，本地历史包）
+
+用 v2 工作副本运行 S1 的 v3 plan：`deck.py` 在 preflight 因缺少多段落/自由框支持而报错退出（rc=1）；v2 包无 `migrate.py`、`scaffold.py`、`contract.py`，`deck.py` 无 `start_page` 起始稿图片绑定。该探针仅记录本地旧包能力边界，不代表 v2 平台分数，也不参与默认复现。
 
 ## 边界
 
-- 合成模板与起始稿与平台正式案例无关；不声称任何正式分数；基线是"无
-  Skill 填标题"的机械模拟，不代表平台基础 Agent 的真实输出。
-- 渲染文本核对只能证明文字可提取，字体替代与视觉布局仍须人工看图。
-
-## 复跑
-
-```sh
-python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
-```
+- 所有样本为合成材料，与平台固定案例无关；不声称任何隐藏测试或平台分数。
+- 机械检查通过只证明结构、证据绑定、版式继承、PDF 文本/区域和合同字段一致；科学解释正确性、审美与受众适配仍需人工查看 PNG/PDF。
+- 基线是“只填标题”的机械模拟，不代表平台基础 Agent 的真实输出；公平平台对照由平台生成。
+- 字体替换、稀疏线稿和 PDF 分块可能使视觉阈值报警或漏报，需看原尺寸 PNG。

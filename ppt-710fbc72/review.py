@@ -3,7 +3,7 @@ from deck import *
 import pymupdf,platform
 from collections import Counter
 def norm(t):
-    return re.sub(r'\s+','',flat(t)).casefold()
+    return re.sub(r'\s+','',flat(t).replace(chr(0x2022),'').replace(chr(0x25cf),'').replace(chr(0x25aa),'').replace(chr(0x25e6),'')).casefold()
 def actual(shapes):
     for z in shapes:
         if hasattr(z,'shapes'):
@@ -36,7 +36,9 @@ def check(sheet,file,dest,pdf=None):
         m,l=g['layout']
         flag(sl.slide_layout.part==d.slide_masters[m].slide_layouts[l].part,'layout')
         flag(sl._element.get('show','1') not in ['false','0'],'hidden')
-        flag(g['claim'].strip() and flat(g['claim']) in map(flat,visible),'claim missing from editable text')
+        lines=[]
+        for t in visible:lines.extend(t.splitlines())
+        flag(g['claim'].strip() and (flat(g['claim']) in map(flat,lines) or flat(g['claim']) in map(flat,visible)),'claim missing from editable text')
         flag(g['seconds']>0 and g['roles'] and g['evidence'],'empty page spec')
         total+=g['seconds']
         lines=[flat(t) for t in note.splitlines() if t.strip()]

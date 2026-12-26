@@ -1,0 +1,30 @@
+{
+  "template": "template.pptx",
+  "docs": {
+    "paper": "paper.pdf"
+  },
+  "seconds": 60,
+  "required": ["result"],
+  "pages": [
+    {
+      "claim": "CLAIM_TEXT_EXACTLY_VISIBLE_IN_ONE_FIELD_OR_PARAGRAPH",
+      "seconds": 30,
+      "layout": [0, 5],
+      "roles": ["result"],
+      "evidence": [
+        {
+          "doc": "paper",
+          "page": 1,
+          "locator": "SECTION_OR_FIGURE_LOCATOR_ON_THAT_PAGE",
+          "quote": "VERBATIM_QUOTE_FROM_THE_CITED_PAGE",
+          "kind": "measured",
+          "keep": ["8 ms"]
+        }
+      ],
+      "acceptable": "WHAT_PARAPHRASE_OR_UNITS_ARE_STILL_ACCEPTABLE",
+      "uncertainty": "WHAT_REMAINS_UNCERTAIN_IN_THE_SOURCE",
+      "cue": "SHORT_CUE_ONLY_FOR_SPEAKER_NOTES",
+      "forbid": ["STRING_THAT_MUST_NOT_REMAIN_ON_SLIDE"]
+    }
+  ]
+}

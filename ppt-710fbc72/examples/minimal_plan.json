@@ -1,0 +1,72 @@
+{
+  "case_id": "minimal-demo",
+  "mode": "create",
+  "base": "template.pptx",
+  "docs": {
+    "paper": "paper.txt"
+  },
+  "audience": "Lab meeting",
+  "seconds": 60,
+  "limit": 1,
+  "exact": 1,
+  "min_pt": 16,
+  "slides": [
+    {
+      "role": "result",
+      "layout": [
+        0,
+        5
+      ],
+      "seconds": 30,
+      "claim": "The delay was 8 ms",
+      "sources": [
+        {
+          "doc": "paper",
+          "page": 1,
+          "locator": "Results",
+          "quote": "The delay was 8 ms on the bench. Two groups were tested. The bench was warm.",
+          "kind": "measured"
+        }
+      ],
+      "fields": [
+        {
+          "slot": "ph:0",
+          "text": "The delay was 8 ms",
+          "refs": [
+            0
+          ],
+          "locks": [
+            "8 ms",
+            "8"
+          ],
+          "result": true
+        },
+        {
+          "slot": "box:body",
+          "paras": [
+            "Two groups were tested.",
+            "The bench was warm."
+          ],
+          "refs": [
+            0
+          ],
+          "pt": 20
+        }
+      ],
+      "boxes": {
+        "body": {
+          "box_pt": [
+            48,
+            130,
+            624,
+            300
+          ]
+        }
+      },
+      "fallback_reason": "The template layout has no content placeholder; a native text box is placed on the slide grid.",
+      "explain": "Point to the bench measurement and the two tested groups.",
+      "boundary": "Only the bench condition is reported here.",
+      "transition": "How was the bench controlled?"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "template": "template.pptx",
+  "docs": {
+    "paper": "paper.txt"
+  },
+  "seconds": 60,
+  "required": [
+    "result"
+  ],
+  "pages": [
+    {
+      "claim": "The delay was 8 ms",
+      "seconds": 30,
+      "layout": [
+        0,
+        5
+      ],
+      "roles": [
+        "result"
+      ],
+      "evidence": [
+        {
+          "doc": "paper",
+          "page": 1,
+          "locator": "Results",
+          "quote": "The delay was 8 ms on the bench. Two groups were tested. The bench was warm.",
+          "kind": "measured",
+          "keep": [
+            "8 ms"
+          ]
+        }
+      ],
+      "acceptable": "Equivalent wording is acceptable if 8 ms and the bench condition are kept.",
+      "uncertainty": "One bench only; no uncertainty interval is reported.",
+      "cue": "bench measurement",
+      "forbid": [
+        "placeholder text"
+      ]
+    }
+  ]
+}

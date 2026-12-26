@@ -1,0 +1,11 @@
+{
+  "case_id": "minimal-demo",
+  "status": "completed",
+  "deck": "talk.pptx",
+  "slides": "slides.json",
+  "notes": "notes.md",
+  "evidence": "evidence.json",
+  "inheritance": "inheritance.json",
+  "summary": "One result slide generated from the supplied template; evidence and speaker notes are recorded.",
+  "limitations": []
+}

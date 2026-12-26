@@ -1,9 +1,716 @@
 {
- "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
- "samples": [
-  {
-   "name": "create 1 slide (claim=evidence, notes, review sheet + PDF)",
-   "applicable": [
+ "environment": {
+  "python": "3.12.11"
+ },
+ "generated": true,
+ "negative": {
+  "free_box_without_reason": {
+   "passed": true,
+   "detail": "ild(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 146, in preflight\n    need(str(s"
+  },
+  "duplicate_target_slot": {
+   "passed": true,
+   "detail": "odule>\n    elif cmd=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 1"
+  },
+  "unlocked_number": {
+   "passed": true,
+   "detail": "md=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 173, in preflight\n"
+  },
+  "notes_copied_from_slide": {
+   "passed": true,
+   "detail": "^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 144, in preflight\n    need(all(s.get(k,'').strip() and flat(s[k]) not in {flat(t) for t in textli"
+  },
+  "picture_not_in_picture_placeholder": {
+   "passed": true,
+   "detail": "odule>\n    elif cmd=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 1"
+  },
+  "picture_crop_outside_page": {
+   "passed": true,
+   "detail": "54579033207298/submission/v3/ppt-710fbc72/deck.py\", line 249, in build\n    for pic in slide_pictures(s):graphic(slide,pic['slot'],picture_bytes(base,c,s,pic))\n                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 198, in picture_bytes\n    need(not rect.is_empty and page.rect"
+  },
+  "start_route_missing": {
+   "passed": true,
+   "detail": "back (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 111, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                                  ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 28, in audit\n    need(set(c['routes'])==set(lineage['objects'])"
+  },
+  "start_hash_mismatch": {
+   "passed": true,
+   "detail": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 111, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                                  ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 27, in audit\n    need(lineage['sha256']==c['start_hash'],'"
+  },
+  "contract_missing_field": {
+   "passed": true,
+   "detail": "CONTRACT FAIL 1 errors; 1 warnings\n - $.deck: missing required field"
+  },
+  "tamper_after_build": {
+   "passed": true,
+   "detail": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 437, in <module>\n    elif cmd=='verify':verify(Path(a[1]),Path(a[2]))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 286, in verify\n    need(tf.text==want,'edited text differs"
+  }
+ },
+ "scenarios": {
+  "s1_multipara_free": {
+   "name": "v3 create: multi-paragraph + free text box + contract",
+   "checks": {
+    "build_verify": true,
+    "free_box_audit": true,
+    "preview_render": true,
+    "review_pass": true,
+    "export_contract": true
+   },
+   "secs": null,
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_bench_final/s1_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s1_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "err": "error : Unknown IO error"
+     },
+     {
+      "rc": 0,
+      "out": "TALK REVIEW 1 slides, PDF checked: True visual and scientific review required",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nSCAFFOLD WRITTEN (incomplete placeholders): delivery/result.json\nEXPORT OK 1 slides -> delivery",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 7 contract fields; 0 warnings",
+      "err": ""
+     }
+    ]
+   },
+   "plan": {
+    "case_id": "s1",
+    "mode": "create",
+    "base": "template.pptx",
+    "docs": {
+     "d": "paper.txt"
+    },
+    "audience": "Lab",
+    "seconds": 60,
+    "limit": 1,
+    "exact": 1,
+    "min_pt": 16,
+    "slides": [
+     {
+      "layout": [
+       0,
+       5
+      ],
+      "seconds": 30,
+      "claim": "The delay was 8 ms",
+      "sources": [
+       {
+        "doc": "d",
+        "page": 1,
+        "locator": "Results",
+        "quote": "The delay was 8 ms on the bench.",
+        "kind": "measured"
+       },
+       {
+        "doc": "d",
+        "page": 2,
+        "locator": "Two groups",
+        "quote": "Two groups were tested.",
+        "kind": "method"
+       }
+      ],
+      "fields": [
+       {
+        "slot": "ph:0",
+        "text": "The delay was 8 ms",
+        "refs": [
+         0
+        ],
+        "locks": [
+         "8 ms",
+         "8"
+        ],
+        "result": true
+       },
+       {
+        "slot": "box:body",
+        "paras": [
+         "Two groups were tested.",
+         "The bench was warm."
+        ],
+        "refs": [
+         0,
+         1
+        ],
+        "pt": 20
+       }
+      ],
+      "boxes": {
+       "body": {
+        "box_pt": [
+         48,
+         130,
+         624,
+         300
+        ]
+       }
+      },
+      "fallback_reason": "Template layout has no content placeholder; native box on the grid for this test.",
+      "explain": "Point to the bench measurement and the two tested groups.",
+      "boundary": "Only the bench condition is reported here.",
+      "transition": "How was the bench controlled?"
+     }
+    ]
+   },
+   "work": "/tmp/ppt710_bench_final/s1_work"
+  },
+  "s2_pdf_picture": {
+   "name": "v3 create: PDF figure crop + visual check + contract",
+   "checks": {
+    "build_verify": true,
+    "picture_binding": true,
+    "visual_match": true,
+    "review_pass": true,
+    "export_contract": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_bench_final/s2_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s2_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "err": "error : Unknown IO error"
+     },
+     {
+      "rc": 0,
+      "out": "TALK REVIEW 1 slides, PDF checked: True visual and scientific review required",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nSCAFFOLD WRITTEN (incomplete placeholders): delivery/result.json\nEXPORT OK 1 slides -> delivery",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 7 contract fields; 0 warnings",
+      "err": ""
+     }
+    ]
+   },
+   "work": "/tmp/ppt710_bench_final/s2_work"
+  },
+  "s3_migrate": {
+   "name": "v3 migrate: starting deck -> target template (text+picture+notes+routes)",
+   "checks": {
+    "migrate_plan_clean": true,
+    "build_verify": true,
+    "routes_complete": true,
+    "preview_render": true,
+    "review_pass": true,
+    "export_contract": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "MIGRATE DRAFT 2 slides; 0 unresolved items; review before build",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 2 pages 120 seconds\nDECK VERIFIED 2 pages 120 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 2 pages 120 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups\nconvert /tmp/ppt710_bench_final/s3_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s3_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "err": "error : Unknown IO error"
+     },
+     {
+      "rc": 0,
+      "out": "TALK REVIEW 2 slides, PDF checked: True visual and scientific review required",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 2 pages 120 seconds\nSCAFFOLD WRITTEN (incomplete placeholders): delivery/result.json\nEXPORT OK 2 slides -> delivery",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 7 contract fields; 0 warnings",
+      "err": ""
+     }
+    ]
+   },
+   "plan": {
+    "case_id": "s3",
+    "mode": "create",
+    "base": "template.pptx",
+    "start": "start_mig.pptx",
+    "start_hash": "58b80189b3e72ce5dbfc97a72dadbce5b73136a959a797eb733a975e2dd52265",
+    "routes": {
+     "1/2": {
+      "to": [
+       [
+        1,
+        "ph:0"
+       ]
+      ],
+      "why": "draft: migrate source title into target title slot"
+     },
+     "1/3": {
+      "to": [
+       [
+        1,
+        "ph:1"
+       ]
+      ],
+      "why": "draft: migrate source text block into target content slot"
+     },
+     "1/notes": {
+      "to": [
+       [
+        1,
+        "notes"
+       ]
+      ],
+      "why": "draft: migrate notes and re-cite"
+     },
+     "2/2": {
+      "to": [
+       [
+        2,
+        "ph:0"
+       ]
+      ],
+      "why": "draft: migrate source title into target title slot"
+     },
+     "2/3": {
+      "to": [
+       [
+        2,
+        "ph:2"
+       ]
+      ],
+      "why": "draft: migrate source text block into target content slot"
+     },
+     "2/4": {
+      "to": [
+       [
+        2,
+        "ph:1"
+       ]
+      ],
+      "why": "draft: migrate source picture 4 into target picture placeholder"
+     },
+     "2/notes": {
+      "to": [
+       [
+        2,
+        "notes"
+       ]
+      ],
+      "why": "draft: migrate notes and re-cite"
+     }
+    },
+    "docs": {
+     "d": "paper.txt"
+    },
+    "audience": "Lab",
+    "seconds": 120,
+    "limit": 2,
+    "min_pt": 12,
+    "slides": [
+     {
+      "layout": [
+       0,
+       1
+      ],
+      "seconds": 12,
+      "claim": "The measured delay was 8 ms on the bench.",
+      "sources": [
+       {
+        "doc": "d",
+        "page": 1,
+        "locator": "Results",
+        "quote": "The measured delay was 8 ms on the bench.",
+        "kind": "context"
+       },
+       {
+        "doc": "d",
+        "page": 1,
+        "locator": "Results",
+        "quote": "Two groups were tested.",
+        "kind": "context"
+       },
+       {
+        "doc": "d",
+        "page": 1,
+        "locator": "Results",
+        "quote": "The bench was warm.",
+        "kind": "context"
+       }
+      ],
+      "fields": [
+       {
+        "slot": "ph:0",
+        "text": "The measured delay was 8 ms on the bench.",
+        "refs": [
+         0
+        ],
+        "locks": [
+         "8 ms",
+         "8"
+        ]
+       },
+       {
+        "slot": "ph:1",
+        "paras": [
+         "Two groups were tested.",
+         "The bench was warm."
+        ],
+        "refs": [
+         1,
+         2
+        ]
+       }
+      ],
+      "explain": "Explain the bench measurement.",
+      "boundary": "Boundary note: no extrapolation beyond the cited sentence.",
+      "transition": "Next slide."
+     },
+     {
+      "layout": [
+       0,
+       8
+      ],
+      "seconds": 108,
+      "claim": "Delay comparison.",
+      "sources": [
+       {
+        "doc": "d",
+        "page": 2,
+        "locator": "Figure 1",
+        "quote": "Delay comparison for two groups.",
+        "kind": "context"
+       },
+       {
+        "doc": "d",
+        "page": 2,
+        "locator": "Figure 1",
+        "quote": "Figure 1. Delay comparison for two groups.",
+        "kind": "context"
+       }
+      ],
+      "fields": [
+       {
+        "slot": "ph:0",
+        "text": "Delay comparison.",
+        "refs": [
+         0
+        ]
+       },
+       {
+        "slot": "ph:2",
+        "text": "Figure 1. Delay comparison for two groups.",
+        "refs": [
+         1
+        ],
+        "locks": [
+         "Figure 1",
+         "1"
+        ]
+       }
+      ],
+      "explain": "Show the figure caption.",
+      "boundary": "Boundary note: no extrapolation beyond the cited sentence.",
+      "transition": "Next slide.",
+      "picture": {
+       "slot": "ph:1",
+       "start_page": 2,
+       "shape_id": 4,
+       "caption": "Figure 1. Delay comparison for two groups."
+      }
+     }
+    ]
+   },
+   "work": "/tmp/ppt710_bench_final/s3_work"
+  },
+  "s4_edit_multipara": {
+   "name": "v3 edit: multi-paragraph rewrite + untouched object preserved",
+   "checks": {
+    "build_verify": true,
+    "edit_untouched_preserved": true,
+    "preview_render": true,
+    "review_pass": true,
+    "export_contract": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 25 seconds\nDECK VERIFIED 1 pages 25 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 25 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_bench_final/s4_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s4_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "err": "error : Unknown IO error"
+     },
+     {
+      "rc": 0,
+      "out": "TALK REVIEW 1 slides, PDF checked: True visual and scientific review required",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 25 seconds\nSCAFFOLD WRITTEN (incomplete placeholders): delivery/result.json\nEXPORT OK 1 slides -> delivery",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 7 contract fields; 0 warnings",
+      "err": ""
+     }
+    ]
+   },
+   "work": "/tmp/ppt710_bench_final/s4_work"
+  },
+  "s5_scaffold_fig": {
+   "name": "v3 scaffold: paper -> template draft with figure candidate",
+   "checks": {
+    "scaffold_draft": true,
+    "figure_attached": true,
+    "build_verify": true,
+    "preview_render": true,
+    "review_pass": true,
+    "export_contract": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "FIGMAP 1 candidates",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "SCAFFOLD DRAFT 3 slides; review every claim, role, quote and note before build",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 3 pages 120 seconds\nDECK VERIFIED 3 pages 120 seconds\nINHERITANCE VERIFIED 3 slides 6 style groups",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 3 pages 120 seconds\nINHERITANCE VERIFIED 3 slides 6 style groups\nconvert /tmp/ppt710_bench_final/s5_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s5_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "err": "error : Unknown IO error"
+     },
+     {
+      "rc": 0,
+      "out": "TALK REVIEW 3 slides, PDF checked: True visual and scientific review required",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 3 pages 120 seconds\nSCAFFOLD WRITTEN (incomplete placeholders): delivery/result.json\nEXPORT OK 3 slides -> delivery",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 7 contract fields; 0 warnings",
+      "err": ""
+     }
+    ]
+   },
+   "work": "/tmp/ppt710_bench_final/s5_work"
+  },
+  "s6_case_scan": {
+   "name": "v3 case_scan: unknown case.json input discovery",
+   "checks": {
+    "files_detected": true,
+    "constraints_detected": true,
+    "missing_reported": true
+   },
+   "details": {
+    "step": {
+     "rc": 0,
+     "out": "CASE SCAN 4 paths; 1 missing; recommended: migrate.py -> options.json\n missing: no-such.pdf",
+     "err": ""
+    }
+   }
+  }
+ },
+ "v2_regression": {
+  "protocol": "same 10 mechanical checks on two conditions, 0 model calls",
+  "samples": [
+   {
+    "name": "create 1 slide (claim=evidence, notes, review sheet + PDF)",
+    "applicable": [
+     "c1_plan_preflight",
+     "c2_evidence_binding",
+     "c3_locks_numbers",
+     "c4_template_integrity",
+     "c5_placeholder_binding",
+     "c6_notes_generated",
+     "c7_audit_replay",
+     "c8_render_text",
+     "c9_review_pass",
+     "c10_negative_intercepts"
+    ],
+    "baseline": {
+     "secs": 0.014,
+     "checks": {
+      "c1_plan_preflight": false,
+      "c2_evidence_binding": false,
+      "c3_locks_numbers": false,
+      "c4_template_integrity": true,
+      "c5_placeholder_binding": true,
+      "c6_notes_generated": false,
+      "c7_audit_replay": false,
+      "c8_render_text": false,
+      "c9_review_pass": false,
+      "c10_negative_intercepts": false
+     }
+    },
+    "skill": {
+     "secs": 10.2337,
+     "rc": 0,
+     "checks": {
+      "c1_plan_preflight": true,
+      "c2_evidence_binding": true,
+      "c3_locks_numbers": true,
+      "c4_template_integrity": true,
+      "c5_placeholder_binding": true,
+      "c6_notes_generated": true,
+      "c7_audit_replay": true,
+      "c8_render_text": true,
+      "c9_review_pass": true,
+      "c10_negative_intercepts": true
+     }
+    }
+   },
+   {
+    "name": "create 2 slides (measured result + method, locks, exact=2)",
+    "applicable": [
+     "c1_plan_preflight",
+     "c2_evidence_binding",
+     "c3_locks_numbers",
+     "c4_template_integrity",
+     "c5_placeholder_binding",
+     "c6_notes_generated",
+     "c7_audit_replay",
+     "c8_render_text",
+     "c9_review_pass"
+    ],
+    "baseline": {
+     "secs": 0.0189,
+     "checks": {
+      "c1_plan_preflight": false,
+      "c2_evidence_binding": false,
+      "c3_locks_numbers": false,
+      "c4_template_integrity": true,
+      "c5_placeholder_binding": true,
+      "c6_notes_generated": false,
+      "c7_audit_replay": false,
+      "c8_render_text": false,
+      "c9_review_pass": false,
+      "c10_negative_intercepts": false
+     }
+    },
+    "skill": {
+     "secs": 10.6072,
+     "rc": 0,
+     "checks": {
+      "c1_plan_preflight": true,
+      "c2_evidence_binding": true,
+      "c3_locks_numbers": true,
+      "c4_template_integrity": true,
+      "c5_placeholder_binding": true,
+      "c6_notes_generated": true,
+      "c7_audit_replay": true,
+      "c8_render_text": true,
+      "c9_review_pass": true,
+      "c10_negative_intercepts": null
+     }
+    }
+   },
+   {
+    "name": "edit mode (cross-deck inheritance, routes, before/after notes)",
+    "applicable": [
+     "c1_plan_preflight",
+     "c2_evidence_binding",
+     "c3_locks_numbers",
+     "c4_template_integrity",
+     "c5_placeholder_binding",
+     "c6_notes_generated",
+     "c7_audit_replay",
+     "c8_render_text",
+     "c9_review_pass"
+    ],
+    "baseline": {
+     "secs": null,
+     "checks": {},
+     "note": "baseline cannot express routes/inheritance"
+    },
+    "skill": {
+     "secs": 10.4573,
+     "rc": 0,
+     "checks": {
+      "c1_plan_preflight": true,
+      "c2_evidence_binding": true,
+      "c3_locks_numbers": true,
+      "c4_template_integrity": true,
+      "c5_placeholder_binding": true,
+      "c6_notes_generated": true,
+      "c7_audit_replay": true,
+      "c8_render_text": true,
+      "c9_review_pass": true,
+      "c10_negative_intercepts": null
+     }
+    }
+   }
+  ],
+  "negative_probes": {
+   "p1_quote_absent": true,
+   "p2_unsupported_lock": true,
+   "p3_unlocked_number": true,
+   "p4_small_font": true,
+   "p5_copied_notes": true,
+   "p6_claim_not_visible": true
+  },
+  "totals": {
+   "checks": [
     "c1_plan_preflight",
     "c2_evidence_binding",
     "c3_locks_numbers",
@@ -15,143 +722,17 @@
     "c9_review_pass",
     "c10_negative_intercepts"
    ],
-   "baseline": {
-    "secs": 0.0347,
-    "checks": {
-     "c1_plan_preflight": false,
-     "c2_evidence_binding": false,
-     "c3_locks_numbers": false,
-     "c4_template_integrity": true,
-     "c5_placeholder_binding": true,
-     "c6_notes_generated": false,
-     "c7_audit_replay": false,
-     "c8_render_text": false,
-     "c9_review_pass": false,
-     "c10_negative_intercepts": false
-    }
-   },
-   "skill": {
-    "secs": 8.0578,
-    "rc": 0,
-    "checks": {
-     "c1_plan_preflight": true,
-     "c2_evidence_binding": true,
-     "c3_locks_numbers": true,
-     "c4_template_integrity": true,
-     "c5_placeholder_binding": true,
-     "c6_notes_generated": true,
-     "c7_audit_replay": true,
-     "c8_render_text": true,
-     "c9_review_pass": true,
-     "c10_negative_intercepts": true
-    }
-   }
-  },
-  {
-   "name": "create 2 slides (measured result + method, locks, exact=2)",
-   "applicable": [
-    "c1_plan_preflight",
-    "c2_evidence_binding",
-    "c3_locks_numbers",
-    "c4_template_integrity",
-    "c5_placeholder_binding",
-    "c6_notes_generated",
-    "c7_audit_replay",
-    "c8_render_text",
-    "c9_review_pass"
-   ],
-   "baseline": {
-    "secs": 0.035,
-    "checks": {
-     "c1_plan_preflight": false,
-     "c2_evidence_binding": false,
-     "c3_locks_numbers": false,
-     "c4_template_integrity": true,
-     "c5_placeholder_binding": true,
-     "c6_notes_generated": false,
-     "c7_audit_replay": false,
-     "c8_render_text": false,
-     "c9_review_pass": false,
-     "c10_negative_intercepts": false
-    }
-   },
-   "skill": {
-    "secs": 8.03,
-    "rc": 0,
-    "checks": {
-     "c1_plan_preflight": true,
-     "c2_evidence_binding": true,
-     "c3_locks_numbers": true,
-     "c4_template_integrity": true,
-     "c5_placeholder_binding": true,
-     "c6_notes_generated": true,
-     "c7_audit_replay": true,
-     "c8_render_text": true,
-     "c9_review_pass": true,
-     "c10_negative_intercepts": null
-    }
-   }
-  },
-  {
-   "name": "edit mode (cross-deck inheritance, routes, before/after notes)",
-   "applicable": [
-    "c1_plan_preflight",
-    "c2_evidence_binding",
-    "c3_locks_numbers",
-    "c4_template_integrity",
-    "c5_placeholder_binding",
-    "c6_notes_generated",
-    "c7_audit_replay",
-    "c8_render_text",
-    "c9_review_pass"
-   ],
-   "baseline": {
-    "secs": null,
-    "checks": {},
-    "note": "baseline cannot express routes/inheritance"
-   },
-   "skill": {
-    "secs": 8.2136,
-    "rc": 0,
-    "checks": {
-     "c1_plan_preflight": true,
-     "c2_evidence_binding": true,
-     "c3_locks_numbers": true,
-     "c4_template_integrity": true,
-     "c5_placeholder_binding": true,
-     "c6_notes_generated": true,
-     "c7_audit_replay": true,
-     "c8_render_text": true,
-     "c9_review_pass": true,
-     "c10_negative_intercepts": null
-    }
-   }
+   "baseline_pass": 4,
+   "skill_pass": 28,
+   "baseline_applicable": 19,
+   "skill_applicable": 28
   }
- ],
- "negative_probes": {
-  "p1_quote_absent": true,
-  "p2_unsupported_lock": true,
-  "p3_unlocked_number": true,
-  "p4_small_font": true,
-  "p5_copied_notes": true,
-  "p6_claim_not_visible": true
  },
- "totals": {
-  "checks": [
-   "c1_plan_preflight",
-   "c2_evidence_binding",
-   "c3_locks_numbers",
-   "c4_template_integrity",
-   "c5_placeholder_binding",
-   "c6_notes_generated",
-   "c7_audit_replay",
-   "c8_render_text",
-   "c9_review_pass",
-   "c10_negative_intercepts"
-  ],
-  "baseline_pass": 4,
-  "skill_pass": 28,
-  "baseline_applicable": 19,
-  "skill_applicable": 28
+ "summary": {
+  "v2_regression_skill": "28/28",
+  "v2_regression_baseline": "4/19",
+  "v3_new_skill": "30/30",
+  "negative": "10/10",
+  "elapsed_secs": 98.6
  }
 }

@@ -1,0 +1,50 @@
+{
+  "case_id": "CASE_ID",
+  "mode": "create",
+  "base": "template.pptx",
+  "docs": {
+    "paper": "paper.pdf"
+  },
+  "audience": "AUDIENCE",
+  "seconds": 60,
+  "limit": 1,
+  "exact": 1,
+  "min_pt": 16,
+  "slides": [
+    {
+      "role": "result",
+      "layout": [0, 5],
+      "seconds": 30,
+      "claim": "CLAIM_TEXT_EXACTLY_VISIBLE_IN_ONE_FIELD_OR_PARAGRAPH",
+      "sources": [
+        {
+          "doc": "paper",
+          "page": 1,
+          "locator": "SECTION_OR_FIGURE_LOCATOR_ON_THAT_PAGE",
+          "quote": "VERBATIM_QUOTE_FROM_THE_CITED_PAGE",
+          "kind": "measured"
+        }
+      ],
+      "fields": [
+        {
+          "slot": "ph:0",
+          "text": "CLAIM_TEXT_EXACTLY_VISIBLE_IN_ONE_FIELD_OR_PARAGRAPH",
+          "refs": [0],
+          "locks": ["8 ms", "8"],
+          "result": true
+        },
+        {
+          "slot": "ph:1",
+          "paras": [
+            "FIRST_SHORT_PARAGRAPH_FROM_SOURCE",
+            "SECOND_SHORT_PARAGRAPH_FROM_SOURCE"
+          ],
+          "refs": [0]
+        }
+      ],
+      "explain": "SPEAKER_EXPLANATION_NOT_COPIED_FROM_SLIDE",
+      "boundary": "SCOPE_OR_LIMITATION_NOT_COPIED_FROM_SLIDE",
+      "transition": "QUESTION_OR_LINK_TO_NEXT_SLIDE_NOT_COPIED_FROM_SLIDE"
+    }
+  ]
+}

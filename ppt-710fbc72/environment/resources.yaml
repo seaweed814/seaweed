@@ -5,25 +5,50 @@ resources:
     kind: documentation
   - path: SUBMISSION.md
     kind: documentation
-  - path: adapt.py
-    kind: resource
-  - path: assets/bench_report.json
-    kind: evidence
-  - path: deck.py
-    kind: resource
-  - path: preview.py
-    kind: resource
+  - path: references/tools.md
+    kind: documentation
   - path: references/benchmark.md
     kind: documentation
+  - path: assets/plan.template.json
+    kind: template
+  - path: assets/gold.template.json
+    kind: template
+  - path: assets/bench_report.json
+    kind: evidence
+  - path: examples/README.md
+    kind: documentation
+  - path: examples/minimal_plan.json
+    kind: example
+  - path: examples/minimal_gold.json
+    kind: example
+  - path: examples/minimal_result.json
+    kind: example
+  - path: case_scan.py
+    kind: code
+  - path: deck.py
+    kind: code
+  - path: adapt.py
+    kind: code
+  - path: preview.py
+    kind: code
   - path: review.py
-    kind: resource
+    kind: code
+  - path: contract.py
+    kind: code
+  - path: scaffold.py
+    kind: code
+  - path: migrate.py
+    kind: code
   - path: scripts/bench.py
+    kind: code
+  - path: scripts/bench_v3.py
     kind: code
 runtime:
   python: "3.10+"
   dependencies: ["python-pptx>=1.0", "lxml", "PyMuPDF", "Pillow"]
-  entrypoint: adapt.py
+  entrypoint: case_scan.py
+  pipeline: [case_scan.py, deck.py, scaffold.py, migrate.py, adapt.py, preview.py, review.py, contract.py]
   renderer: LibreOffice
-  benchmark: scripts/bench.py
+  benchmark: scripts/bench_v3.py
   offline: true
   model_calls_in_scripts: 0
