@@ -3,6 +3,7 @@
 
 Usage: python3 panels.py <source.csv|source.db> <panels_config.json> <new_out_dir>
 """
+import csv
 import math
 import sys
 from collections import Counter
@@ -14,9 +15,10 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import NullFormatter, ScalarFormatter
 
-from vizlib import (STYLES, accessibility_report, finalize, load_json, missing_codes,
-                    parse_cell, quantile, read_table, require, resolve_font,
-                    save_figure, save_json, setup_style, text_collision_check)
+from vizlib import (STYLES, accessibility_report, finalize, holm_adjust, load_json,
+                    mean_interval, missing_codes, parse_cell, quantile, read_table, require,
+                    resolve_font, save_figure, save_json, setup_style,
+                    text_collision_check, welch_test)
 
 
 def safe_raw(v):
@@ -99,6 +101,17 @@ def panel_letter(i):
     return chr(65 + i)
 
 
+def stars_for(q):
+    if q is None:
+        return ""
+    return "***" if q < 0.001 else ("**" if q < 0.01 else ("*" if q < 0.05 else "ns"))
+
+
+COMP_COLS = ["panel", "measure", "group_a", "group_b", "n_a", "n_b", "mean_a", "mean_b",
+             "mean_diff_a_minus_b", "se", "df", "t", "p", "holm_p", "ci_low", "ci_high",
+             "cohens_d", "significant", "note"]
+
+
 def main():
     source, cfg_path, out = map(Path, sys.argv[1:4])
     cfg = load_json(cfg_path)
@@ -115,9 +128,19 @@ def main():
     require(cfg.get("width_mm", 0) >= 75, "width_mm must be >= 75")
     require(isinstance(cfg.get("show_box", False), bool), "show_box must be true/false")
     show_box = bool(cfg.get("show_box", False))
+    summary_mode = cfg.get("summary", "median_iqr")
+    require(summary_mode in ("median_iqr", "mean_sd", "mean_sem", "mean_ci95"),
+            "summary must be median_iqr/mean_sd/mean_sem/mean_ci95")
+    sig_method = cfg.get("sig", "none")
+    require(sig_method in ("none", "welch"), "sig must be none/welch")
+    show_sig = cfg.get("show_sig", False)
+    require(isinstance(show_sig, bool), "show_sig must be true/false")
+    require(not show_sig or sig_method == "welch", "show_sig requires sig='welch'")
+    sig_alpha = float(cfg.get("sig_alpha", 0.05))
+    require(0 < sig_alpha < 1, "sig_alpha must be between 0 and 1")
     require(1 <= len(cfg.get("groups", [])) <= 12, "invalid groups")
     n = len(measures)
-    ncols = int(cfg.get("ncols") or (2 if n <= 4 else 3 if n <= 9 else 4))
+    ncols = int(cfg.get("ncols") or (1 if n == 1 else 2 if n <= 4 else 3 if n <= 9 else 4))
     require(1 <= ncols <= min(5, n), "bad ncols")
     nrows = math.ceil(n / ncols)
     width_mm = float(cfg["width_mm"])
@@ -130,7 +153,9 @@ def main():
     require(any(e["action"] == "keep" for e in audit), "no usable observations after cleaning")
     text_for_font = [cfg["title"], cfg["source"]] + [m["label"] + " " + m["unit"] for m in measures] + groups
     font, font_path = resolve_font(cfg.get("font"), text_for_font)
-    cfg.update(width_mm=width_mm, height_mm=height_mm, ncols=ncols, font=font)
+    cfg.update(width_mm=width_mm, height_mm=height_mm, ncols=ncols, font=font,
+               summary=summary_mode, sig=sig_method, show_sig=show_sig,
+               sig_alpha=sig_alpha, sig_family="panel")
     setup_style(font)
     w, h = width_mm / 25.4, height_mm / 25.4
     Hpt = h * 72.0
@@ -144,13 +169,26 @@ def main():
     fig.subplots_adjust(left=.078, right=.985, top=axes_top, bottom=bottom, hspace=.55, wspace=.27)
     fig.text(.055, title_y, cfg["title"], size=11.5, weight="bold", va="center")
     log_names = [m["label"] for m in measures if m.get("scale") == "log"]
+    narrow = width_mm < 110
     if show_box:
         sub = (f"{n} panels | points: observations | boxes: Q1-Q3, Tukey whiskers"
-               if width_mm >= 120 else f"{n} panels | Tukey boxes + points")
+               if not narrow else f"{n} panels | Tukey boxes + points")
+    elif summary_mode == "mean_sd":
+        sub = (f"{n} panels | points: observations | marker/bar: mean +/- 1 SD"
+               if not narrow else f"{n} panels | mean +/- 1 SD")
+    elif summary_mode == "mean_sem":
+        sub = (f"{n} panels | points: observations | marker/bar: mean +/- 1 SE"
+               if not narrow else f"{n} panels | mean +/- 1 SE")
+    elif summary_mode == "mean_ci95":
+        sub = (f"{n} panels | points: observations | marker/bar: mean +/- 95% CI"
+               if not narrow else f"{n} panels | mean +/- 95% CI")
     else:
-        sub = f"{n} panels | points: individual observations | black diamond/line: median and Q1-Q3 (IQR)"
+        sub = (f"{n} panels | points: individual observations | black diamond/line: median and Q1-Q3 (IQR)"
+               if not narrow else f"{n} panels | median and Q1-Q3")
     if log_names:
         sub += " | log10 panels marked"
+    if show_sig:
+        sub += " | Welch+Holm brackets"
     fig.text(.055, sub_y, sub, size=8, color="#425766", va="center")
     legend_handles = [Line2D([0], [0], ls="none", marker=STYLES[i][1], color=STYLES[i][0],
                              mec=STYLES[i][0], mfc=STYLES[i][0], ms=5, mew=.6, label=g)
@@ -160,7 +198,10 @@ def main():
                columnspacing=.95, borderaxespad=0, fontsize=7.8)
     mapping = dict(kind="panels", source=cfg["source"], title=cfg["title"],
                    font=font, font_path=str(font_path), width_mm=width_mm, height_mm=height_mm,
-                   dpi=cfg["dpi"], n_source=len(rows), groups=[], panels=[])
+                   dpi=cfg["dpi"], n_source=len(rows), groups=[], panels=[],
+                   summary_mode=summary_mode, sig_method=sig_method,
+                   sig_alpha=sig_alpha, show_sig=show_sig, sig_family="panel",
+                   comparisons=[])
     for gi, g in enumerate(groups):
         color, marker = STYLES[gi]
         mapping["groups"].append(dict(group=g, color=color, marker=marker))
@@ -187,9 +228,15 @@ def main():
         ax.grid(axis="y", color="#DBE2E7", lw=.55)
         ax.tick_params(length=3, width=.65, labelsize=7.2)
         panel = dict(letter=letter, measure=mname, label=m["label"], unit=m["unit"], scale=scale,
-                     n_by_group={}, rows_by_group={}, q_by_group={})
+                     summary_mode=summary_mode, n_by_group={}, rows_by_group={}, q_by_group={})
         if show_box:
             panel["box_by_group"] = {}
+        if summary_mode != "median_iqr":
+            panel["mean_by_group"] = {}
+        if sig_method == "welch":
+            panel["comparisons"] = []
+        if show_sig:
+            panel["drawn_significance"] = []
         n_total_panel = 0
         for gi, g in enumerate(groups):
             color, marker = STYLES[gi]
@@ -231,10 +278,27 @@ def main():
                               mfc=color, alpha=alpha, label=str(g))
             artist.set_gid(f"observations-{letter}-{gi}")
             pos = gi + .14
-            line, = ax.plot([pos, pos], [q[0], q[2]], color="#17212B", lw=1.45, solid_capstyle="butt")
-            line.set_gid(f"iqr-{letter}-{gi}")
-            med, = ax.plot([pos], [q[1]], marker="D", ms=4.1, color="#17212B", mec="white", mew=.5)
-            med.set_gid(f"median-{letter}-{gi}")
+            if summary_mode == "median_iqr":
+                line, = ax.plot([pos, pos], [q[0], q[2]], color="#17212B", lw=1.45,
+                                solid_capstyle="butt")
+                line.set_gid(f"iqr-{letter}-{gi}")
+                med, = ax.plot([pos], [q[1]], marker="D", ms=4.1, color="#17212B",
+                               mec="white", mew=.5)
+                med.set_gid(f"median-{letter}-{gi}")
+            else:
+                kind = {"mean_sd": "sd", "mean_sem": "se", "mean_ci95": "ci95"}[summary_mode]
+                mi = mean_interval(vals, kind)
+                panel["mean_by_group"][g] = dict(mi, kind=summary_mode)
+                med, = ax.plot([pos], [mi["mean"]], marker="D", ms=4.1, color="#17212B",
+                               mec="white", mew=.5)
+                med.set_gid(f"mean-{letter}-{gi}")
+                if mi["lo"] is not None:
+                    eline, = ax.plot([pos, pos], [mi["lo"], mi["hi"]], color="#17212B", lw=1.35,
+                                     solid_capstyle="butt")
+                    eline.set_gid(f"err-{letter}-{gi}")
+                    for tag, yy in (("lo", mi["lo"]), ("hi", mi["hi"])):
+                        cap, = ax.plot([pos - .075, pos + .075], [yy, yy], color="#17212B", lw=.9)
+                        cap.set_gid(f"errcap-{tag}-{letter}-{gi}")
         ax.set_xticks(range(len(groups)),
                       [wrap_label(g, 14) + f"\nn={panel['n_by_group'][g]}" for g in groups])
         if rotation:
@@ -244,7 +308,77 @@ def main():
             ax.text(.5, .5, "No valid observations", transform=ax.transAxes, ha="center",
                     va="center", color="#6B7280", fontsize=8, gid=f"nodata-{letter}")
         ax.margins(y=.12)
-        letter_text = ax.text(-.115, 1.022, letter, transform=ax.transAxes, weight="bold",
+        if sig_method == "welch":
+            def gvals(gname):
+                return [e["values"][mname]["value"] for e in audit
+                        if e["action"] == "keep" and e["group"] == gname
+                        and e["values"][mname]["status"] == "ok"]
+            pairs = []
+            for ia in range(len(groups)):
+                for ib in range(ia + 1, len(groups)):
+                    a, b = gvals(groups[ia]), gvals(groups[ib])
+                    if len(a) >= 2 and len(b) >= 2:
+                        rec = welch_test(a, b)
+                    else:
+                        rec = dict(status="insufficient_n", n_a=len(a), n_b=len(b),
+                                   mean_a=(sum(a) / len(a) if a else None),
+                                   mean_b=(sum(b) / len(b) if b else None),
+                                   mean_diff=None, se=None, df=None, t=None, p=None,
+                                   ci_low=None, ci_high=None, cohen_d=None)
+                    rec.update(group_a=groups[ia], group_b=groups[ib],
+                               group_a_index=ia, group_b_index=ib)
+                    pairs.append(rec)
+            for rec, q in zip(pairs, holm_adjust([r.get("p") for r in pairs])):
+                rec["holm_p"] = q
+                rec["significant"] = bool(q is not None and q < sig_alpha)
+                rec["note"] = "" if rec.get("status") == "ok" else str(rec.get("status"))
+            panel["comparisons"] = pairs
+            for rec in pairs:
+                mapping["comparisons"].append(dict(panel=letter, measure=mname, **rec))
+            if show_sig and n_total_panel > 0:
+                sigs = [r for r in pairs if r.get("holm_p") is not None and r["holm_p"] < sig_alpha]
+                sigs.sort(key=lambda r: (r["holm_p"], abs(r["group_a_index"] - r["group_b_index"]),
+                                         r["group_a_index"], r["group_b_index"]))
+                drawn = sigs[:6]
+                if drawn:
+                    cur_lo, cur_hi = ax.get_ylim()
+                    log_axis = (scale == "log")
+                    if log_axis:
+                        lo_l, hi_l = math.log10(cur_lo), math.log10(cur_hi)
+                        span = hi_l - lo_l
+                        def at(u):
+                            return 10 ** (hi_l + u * span)
+                        tick_delta = 0.025 * span
+                        ypos = lambda y: math.log10(y) - tick_delta
+                        txtpos = lambda y: 10 ** (math.log10(y) + 0.012 * span)
+                    else:
+                        lo_l, hi_l = cur_lo, cur_hi
+                        span = hi_l - lo_l
+                        def at(u):
+                            return hi_l + u * span
+                        tick_delta = 0.025 * span
+                        ypos = lambda y: y - tick_delta
+                        txtpos = lambda y: y + 0.012 * span
+                    top_u = 0.10 + 0.05 * len(drawn) + 0.06
+                    ax.set_ylim(cur_lo, at(top_u))
+                    for k, rec in enumerate(drawn):
+                        x1, x2 = rec["group_a_index"], rec["group_b_index"]
+                        y = at(0.07 + 0.05 * k)
+                        ylow = (10 ** ypos(y)) if log_axis else ypos(y)
+                        line, = ax.plot([x1, x1, x2, x2], [ylow, y, y, ylow],
+                                        color="#17212B", lw=.8, zorder=6)
+                        line.set_gid(f"sig-{letter}-{k}")
+                        stars = stars_for(rec["holm_p"])
+                        ty = txtpos(y)
+                        tx = ax.text((x1 + x2) / 2.0, ty, stars, ha="center", va="bottom",
+                                     fontsize=7.2, color="#17212B", weight="bold", zorder=7)
+                        tx.set_gid(f"sigtext-{letter}-{k}")
+                        panel["drawn_significance"].append(dict(
+                            index=k, group_a=rec["group_a"], group_b=rec["group_b"],
+                            group_a_index=x1, group_b_index=x2, p=rec.get("p"),
+                            holm_p=rec["holm_p"], stars=stars, y_top=y, y_low=ylow,
+                            text_y=ty))
+        letter_text = ax.text(-.115 if ncols > 1 else -.045, 1.022, letter, transform=ax.transAxes, weight="bold",
                               fontsize=10, va="bottom", ha="left")
         texts_to_check.append(letter_text)
         mapping["panels"].append(panel)
@@ -280,11 +414,26 @@ def main():
     for p in mapping["panels"]:
         ns = ", ".join(f"{g} n={p['n_by_group'][g]}" for g in groups)
         parts.append(f"{p['letter']} {p['label']} ({p['unit']}): {ns}")
+    if summary_mode == "median_iqr":
+        overlay = ("black diamonds mark medians and vertical lines span Q1-Q3 (linear interpolation), "
+                   "not confidence intervals or error bars. ")
+    elif summary_mode == "mean_sd":
+        overlay = ("black diamonds mark group means and vertical error bars span +/- 1 sample SD "
+                   "(n-1 denominator), not standard error, confidence interval or IQR; groups with "
+                   "n=1 have no interval. ")
+    elif summary_mode == "mean_sem":
+        overlay = ("black diamonds mark group means and vertical error bars span +/- 1 standard "
+                   "error (SE = sample SD/sqrt(n)), not +/-1 SD, 95% confidence interval or IQR; "
+                   "groups with n=1 have no interval. ")
+    else:
+        overlay = ("black diamonds mark group means and vertical error bars span the 95% confidence "
+                   "interval of the mean using the t critical value (n-1 df; mean +/- t*SD/sqrt(n)), "
+                   "not +/-1 SD, standard error or IQR; groups with n=1 have no interval. ")
     cap = (f"{cfg['title']}. Panels: " + "; ".join(parts) +
            (". Overlaid Tukey boxes span Q1-Q3 with whiskers to the most extreme observations "
             "within 1.5 IQR; " if show_box else ". Points are individual observations (horizontal offsets separate points only); ")
-           + "black diamonds mark medians and vertical lines span Q1-Q3 (linear interpolation), "
-           "not confidence intervals or error bars. Panels marked [log10] use a log10 y-axis; "
+           + overlay
+           + "Panels marked [log10] use a log10 y-axis; "
            "non-positive values are excluded and counted in rows.json. "
            f"Source: {cfg['source']}. {len(rows)} records; {mapping['n_excluded']} not plotted "
            "(see rows.json for reasons); finite in-range observations are retained, including "
@@ -292,19 +441,54 @@ def main():
            + (f"{sum(1 for e in audit if 'duplicate_row_review' in e['flags'])} exact duplicate rows retained "
               "under review policy. " if any('duplicate_row_review' in e['flags'] for e in audit) else "")
            + (f"{sum(1 for e in audit if 'duplicate_equal_first' in e['reasons'])} exact duplicate rows dropped "
-              "(first copy kept). " if any('duplicate_equal_first' in e['reasons'] for e in audit) else "")
-           + "Descriptive only.")
+              "(first copy kept). " if any('duplicate_equal_first' in e['reasons'] for e in audit) else ""))
+    if sig_method == "welch":
+        sig_total = sum(1 for c in mapping["comparisons"] if c.get("significant"))
+        sig_drawn = sum(len(p.get("drawn_significance", [])) for p in mapping["panels"])
+        cap += (f"Group comparisons: two-sided Welch t-tests on raw values, Holm-adjusted within "
+                f"each panel (family = estimable pairs in that panel, alpha={sig_alpha:g}); "
+                f"{sig_total} of {len(mapping['comparisons'])} pairwise comparison(s) significant")
+        if show_sig:
+            cap += (f"; the {sig_drawn} most significant bracket(s) are drawn (up to 6 per panel; "
+                    "* p<0.05, ** p<0.01, *** p<0.001 based on Holm-adjusted p)")
+        cap += (". Full statistics, 95% CI of the mean difference and Cohen's d are in "
+                "comparisons.csv. ")
+    else:
+        cap += "Descriptive only."
     (out / "caption.txt").write_text(cap + "\n", encoding="utf8")
+    if sig_method == "welch":
+        with (out / "comparisons.csv").open("w", newline="", encoding="utf8") as f:
+            w = csv.DictWriter(f, fieldnames=COMP_COLS)
+            w.writeheader()
+            for rec in mapping["comparisons"]:
+                row = dict(panel=rec.get("panel", ""), measure=rec.get("measure", ""),
+                           group_a=rec.get("group_a", ""), group_b=rec.get("group_b", ""),
+                           n_a=rec.get("n_a"), n_b=rec.get("n_b"),
+                           mean_a=rec.get("mean_a"), mean_b=rec.get("mean_b"),
+                           mean_diff_a_minus_b=rec.get("mean_diff"),
+                           se=rec.get("se"), df=rec.get("df"), t=rec.get("t"),
+                           p=rec.get("p"), holm_p=rec.get("holm_p"),
+                           ci_low=rec.get("ci_low"), ci_high=rec.get("ci_high"),
+                           cohens_d=rec.get("cohen_d"),
+                           significant=("" if rec.get("significant") is None
+                                        else ("yes" if rec["significant"] else "no")),
+                           note=rec.get("note", ""))
+                w.writerow({k: ("" if v is None else v) for k, v in row.items()})
     save_json(out / "figure.json", cfg)
     acc = accessibility_report([(g, STYLES[i][0], STYLES[i][1]) for i, g in enumerate(groups)],
                                mode="panels", direct_labels=True)
     save_json(out / "accessibility.json", acc)
+    files = ["figure.pdf", "figure.svg", "figure.png", "gray.png", "caption.txt",
+             "rows.json", "mapping.json", "fields.json", "accessibility.json"]
+    if sig_method == "welch":
+        files.append("comparisons.csv")
     summary = dict(kind="panels", status="complete", n_source=len(rows),
                    n_kept_any=mapping["n_kept_any"], n_excluded=mapping["n_excluded"],
                    panels=len(measures), groups=groups, dpi=cfg["dpi"],
-                   width_mm=width_mm, height_mm=height_mm,
-                   files=["figure.pdf", "figure.svg", "figure.png", "gray.png", "caption.txt",
-                          "rows.json", "mapping.json", "fields.json", "accessibility.json"])
+                   summary_mode=summary_mode, sig_method=sig_method,
+                   n_comparisons=len(mapping["comparisons"]),
+                   n_significant=sum(1 for c in mapping["comparisons"] if c.get("significant")),
+                   width_mm=width_mm, height_mm=height_mm, files=files)
     finalize(out, source, cfg, ["panels.py", "verify_panels.py"], summary)
     print("rendered", count_actions)
 

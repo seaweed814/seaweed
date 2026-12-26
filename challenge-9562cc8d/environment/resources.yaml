@@ -11,13 +11,17 @@ resources:
     kind: evidence
   - path: assets/bench_v3_report.json
     kind: evidence
+  - path: assets/bench_v4_report.json
+    kind: evidence
   - path: assets/real_check_report.json
     kind: evidence
-  - path: draw.py
+  - path: assets/real_check_v4_report.json
+    kind: evidence
+  - path: inventory.py
     kind: code
-  - path: verify.py
+  - path: contract.py
     kind: code
-  - path: vizlib.py
+  - path: prep.py
     kind: code
   - path: profile_data.py
     kind: code
@@ -33,11 +37,23 @@ resources:
     kind: code
   - path: verify_scatter.py
     kind: code
+  - path: deliver.py
+    kind: code
+  - path: draw.py
+    kind: code
+  - path: verify.py
+    kind: code
+  - path: vizlib.py
+    kind: code
   - path: scripts/bench.py
     kind: code
   - path: scripts/bench_v3.py
     kind: code
+  - path: scripts/bench_v4.py
+    kind: code
   - path: scripts/real_check.py
+    kind: code
+  - path: scripts/real_check_v4.py
     kind: code
   - path: example.csv
     kind: example
@@ -55,22 +71,29 @@ resources:
     kind: example
 runtime:
   python: "3.10+"
-  entrypoint: draw.py
+  entrypoint: SKILL.md
   workflows:
+    - inventory.py
+    - contract.py
+    - prep.py
     - profile_data.py
-    - draw.py
     - panels.py
     - heatmap.py
     - scatter.py
-  verify: verify.py
+    - deliver.py
+    - draw.py
+  verify: verify_panels.py
   verifiers:
     - verify.py
     - verify_panels.py
     - verify_heatmap.py
     - verify_scatter.py
+    - contract.py
   benchmarks:
     - scripts/bench.py
     - scripts/bench_v3.py
+    - scripts/bench_v4.py
     - scripts/real_check.py
+    - scripts/real_check_v4.py
   offline: true
   model_calls_in_scripts: 0

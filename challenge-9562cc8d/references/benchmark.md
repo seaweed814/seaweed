@@ -1,8 +1,51 @@
 # 对照基准：source-linked-figures（0 次模型调用）
 
-本文件记录三组可复跑检查：旧版单面板对照 `scripts/bench.py`、v3 多面板/热图/散点对照 `scripts/bench_v3.py`，以及公开 UCI 快照复跑 `scripts/real_check.py`。所有样本均为自备合成样本或公开 UCI 快照，**不是平台正式案例**；数据、注入缺陷、基线实现与检查代码全部在包内公开，任何环境可复跑，不需要模型、网络或平台账号。
+本文件记录可复跑检查：v4 契约/准备/统计/交付套件 `scripts/bench_v4.py` 与真实数据复跑 `scripts/real_check_v4.py`；旧版单面板对照 `scripts/bench.py`、v3 多面板/热图/散点对照 `scripts/bench_v3.py` 与公开 UCI 快照复跑 `scripts/real_check.py` 保留为回归证据。所有样本均为自备合成样本或公开 UCI 快照，**不是平台正式案例**；数据、注入缺陷、基线实现与检查代码全部在包内公开，任何环境可复跑，不需要模型、网络或平台账号。
 
-## 一、v3 对照（2026-12-26）
+## 一、v4 能力与契约套件（2026-12-26）
+
+### 协议
+
+- **性质**：能力回归套件（26 项），只验证当前 Skill 的 v4 能力是否真实可复跑，不构造弱基线；与“无 Skill”对照的差异见第二、三节。
+- **数据**：`scripts/bench_v4.py` 在临时目录生成三组合成数据——36 行宽表（3 组×12，2 测量）、n=1 边界表（1+5 行）、20 行长表（中文列“样本/组别/指标/数值/日期”，2 组×5 样本×2 测量，日期 5 天）、SQLite 镜像表；非平台案例。
+- **流程**：`inventory.py` → `prep.py`/`profile_data.py` → `panels.py` + `verify_panels.py`（mean±SD、mean±SEM、mean±95%CI、Welch+Holm、n=1、log）→ 三类篡改（误差线、显著性括号、`comparisons.csv`）→ `contract.py` 9 项 → `deliver.py` 4 项。
+
+### 26 项检查
+
+| 类别 | 检查数 | 内容 |
+|---|---|---|
+| `inventory.py` | 1 | 5 个输入文件的表/库/列/行数/哈希/`case_id`/`output_contract` 完整记录 |
+| `prep.py` | 1 | 中文列改名、20 行长表→10 行宽表、`--long-keep date`、`--date` 生成 `date_days`（0–4）、源哈希 |
+| `profile_data.py` | 3 | 长表+日期提示；列名后缀 `_cm` 单位自动填 `cm`；未知单位保持 `REPLACE_ME_UNIT` 且渲染被拒 |
+| `panels.py` 均值/SEM/CI | 3 | mean±SD、mean±SEM、mean±95%CI 独立重算组均值、样本 SD、SE、t 临界值、上下界并与 mapping/SVG 对上；图注定义与“不是什么”通过 `verify_panels.py`；95%CI 一并在 2 面板×3 对=6 行 `comparisons.csv` 上验证 Welch/Holm：独立重算首对均值差/t/df，Holm 单调且 `significant == holm_p<alpha`，每面板全部显著对括号路径+`<use>` 字形数=星号数 |
+| 边界 | 2 | n=1 组无误差线/无检验（`insufficient_n`）且图注说明；log 面板+Welch 括号通过独立核验 |
+| 篡改检测 | 3 | 修改误差线路径坐标、修改显著括号路径坐标并同步更新 `run.json` 哈希，仍被 `verify_panels.py` 拒绝；修改 `comparisons.csv` p 值被拒 |
+| `contract.py` | 9 | 有效嵌套契约通过并写 report；`--scaffold` 生成全部 required 且占位仅 warning；缺字段、类型错、case_id 不符、引用文件不存在、NaN、list-of-names 契约形状、输入引用（相对路径在 case.json 旁存在）分别正确处理 |
+| `deliver.py` | 4 | 真实渲染目录打包+`--set comparison_p=0.0123` 后自动填 `case_id/status/summary/figure/figure_svg/n_source/caption/figures/files` 等并过 contract；错误类型非零退出；缺路径非零退出；已有手工 `summary/comparison_p` 不被覆盖且 `--status` 生效 |
+
+### 结果（云主机，Python 3.12.11 / Matplotlib 3.11.0 / NumPy 1.26.4 / Pillow 10.4.0）
+
+| 套件 | 结果 |
+|---|---|
+| `scripts/bench_v4.py` | **26/26**（`assets/bench_v4_report.json`） |
+| `scripts/real_check_v4.py` | **全链路通过**（`assets/real_check_v4_report.json`） |
+
+复跑：`python3 -B scripts/bench_v4.py --out _bench_v4`。
+
+### v4 真实公开数据复跑（`scripts/real_check_v4.py`）
+
+对公开 UCI Iris(150)、Wine(178) 归一化快照执行 `inventory` → `profile` → `panels`（`summary: mean_ci95`, `sig: welch`, `show_sig: true`）→ `verify_panels` → `deliver` → `contract`：
+
+| 管线 | 结果 |
+|---|---|
+| `inventory` + `profile`（Iris） | 3 张表；`iris.csv` 150 行；4 个测量单位全部由列名后缀推断为 `cm` |
+| Iris mean±95%CI + Welch/Holm | 4 面板，149 行保留（1 条整行重复 `equal_first` 排除）；12 对比较全部显著，12 个括号；首对 `Iris-setosa`–`Iris-versicolor`：mean diff −0.930 cm，t=−10.521，df=86.538，p=3.75e−17，Holm p=7.49e−17，Cohen's d=−2.104；`verify_panels` 通过 |
+| Wine mean±95%CI + Welch/Holm | 13 面板，178 行全部保留；39 对比较，35 对显著，35 个括号；`verify_panels` 通过（mapping 保留全部 39 对，不因只画 35 括号而截断） |
+| `deliver` + `contract`（Iris） | 输出 17 个文件；自动填 `n_source=150`、`n_significant=12`、状态 `complete`；contract 0 错误通过 |
+
+上述为自备公开快照验证，不是平台正式案例；未使用任何平台白板或声称平台得分。复跑需要从 UCI 下载 `bezdekIris.data`、`wine.data`、`concrete.csv`，原始文件哈希记录在 `assets/real_check_v4_report.json`。
+
+## 二、v3 对照（2026-12-26）
 
 ### 协议
 
@@ -40,7 +83,7 @@
 python3 -B scripts/bench_v3.py --out _bench_v3
 ```
 
-## 二、旧版单面板对照（2026-12-21，保留）
+## 三、旧版单面板对照（2026-12-21，保留）
 
 - **协议**：`scripts/bench.py` 对同一套 10 项机械检查跑两条条件；基线为“跳过非数值行、一次性 scatter 出 100 dpi PNG”，本 Skill 为 `draw.py` + `verify.py`。
 - **样本**：`example.csv`（21 行，3 组，18 保留）；`compare150.csv`（150 行，注入缺失/同值重复/键冲突/格式错/离群/越界）；`scatter80.csv`（80 行，注入缺失 x/y 与越界 x）；`s4.db`（`example.csv` 镜像只读 SQLite）。
@@ -56,7 +99,7 @@ python3 -B scripts/bench_v3.py --out _bench_v3
 
 原始值：`assets/bench_report.json`。复跑：`python3 -B scripts/bench.py --out _bench`。
 
-## 三、公开 UCI 快照复跑（2026-12-26）
+## 四、公开 UCI 快照复跑（2026-12-26）
 
 `scripts/real_check.py --raw-dir <目录含 bezdekIris.data, wine.data, concrete.csv> --out <新目录>` 将原始文件规范化为带表头 CSV（并镜像 Iris SQLite），运行五条管线及独立核验；**不包含任何平台案例或预写答案**。
 
@@ -74,5 +117,5 @@ python3 -B scripts/bench_v3.py --out _bench_v3
 
 - 所有合成样本与公开 UCI 快照均不冒充平台 3 个正式案例；不声称任何平台得分，正式增益由平台统一对照。
 - 基线是对“无 Skill 一次性画图”的机械模拟，不代表平台基础 Agent 的真实输出。
-- 分位数用 `statistics.quantiles(method="inclusive")` 独立重算；热图 p/Holm、OLS 与趋势网格均独立重算。核验不证明科学口径正确，仍需人工确认刻度、图注与模型假设。
+- 分位数用 `statistics.quantiles(method="inclusive")` 独立重算；均值/SD/SE/95%CI、Welch 统计量与 Holm 校正、热图 p/Holm、OLS 与趋势网格均独立重算。核验不证明科学口径正确，仍需人工确认刻度、图注与模型假设。
 - 复跑两次产物中 `run.json` 含时间戳，确定性比对只覆盖图件与数据产物。

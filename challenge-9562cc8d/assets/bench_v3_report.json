@@ -4,7 +4,7 @@
   {
    "name": "wide_iris.csv: 92 rows, 3 groups, 4 panels, injected faults",
    "baseline": {
-    "secs": 0.543,
+    "secs": 0.567,
     "checks": {
      "p1_workorder_units": false,
      "p2_cleaning_accounted": false,
@@ -73,7 +73,7 @@
   {
    "name": "concrete_xy.csv: 121 rows, log10 x, OLS+CI, injected faults",
    "baseline": {
-    "secs": 0.076,
+    "secs": 0.061,
     "checks": {
      "s1_workorder_axes": false,
      "s2_cleaning_log_guard": false,

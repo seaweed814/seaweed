@@ -325,3 +325,142 @@ def fmt_p(p):
 
 def fmt_num(x, nd=3):
     return f"{x:.{nd}f}" if x is not None else "n/a"
+
+def betacf(a, b, x):
+    """Continued fraction for the regularized incomplete beta function."""
+    MAXIT, EPS, FPMIN = 250, 3e-14, 1e-300
+    qab, qap, qam = a + b, a + 1, a - 1
+    c, d = 1.0, 1.0 - qab * x / qap
+    if abs(d) < FPMIN:
+        d = FPMIN
+    d = 1.0 / d
+    h = d
+    for m in range(1, MAXIT + 1):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < FPMIN:
+            d = FPMIN
+        c = 1.0 + aa / c
+        if abs(c) < FPMIN:
+            c = FPMIN
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < FPMIN:
+            d = FPMIN
+        c = 1.0 + aa / c
+        if abs(c) < FPMIN:
+            c = FPMIN
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < EPS:
+            break
+    return h
+
+
+def betai(a, b, x):
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    bt = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+                  + a * math.log(x) + b * math.log(1 - x))
+    if x < (a + 1) / (a + b + 2):
+        return bt * betacf(a, b, x) / a
+    return 1.0 - bt * betacf(b, a, 1 - x) / b
+
+
+def student_t_p(t, df):
+    """Two-sided p-value for a Student t statistic."""
+    if t is None or df is None or df <= 0:
+        return None
+    x = df / (df + float(t) * float(t))
+    return max(0.0, min(1.0, betai(df / 2.0, 0.5, x)))
+
+
+def t_crit_975(df):
+    """Two-sided 95% Student t critical value via deterministic bisection."""
+    require(df > 0, "df must be positive")
+    lo, hi = 0.0, 1.0
+    while student_t_p(hi, df) > 0.05:
+        hi *= 2.0
+        require(hi < 1e9, "t critical search did not converge")
+    for _ in range(120):
+        mid = (lo + hi) / 2.0
+        if student_t_p(mid, df) > 0.05:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2.0
+
+
+def sample_sd(vals):
+    n = len(vals)
+    if n < 2:
+        return None
+    m = sum(vals) / n
+    return math.sqrt(sum((x - m) ** 2 for x in vals) / (n - 1))
+
+
+def mean_interval(vals, kind="ci95"):
+    """Return mean, sample SD, n, SE, lo, hi for a group; None interval if n<2."""
+    n = len(vals)
+    require(n >= 1, "empty group")
+    mean = sum(vals) / n
+    sd = sample_sd(vals)
+    if n < 2 or sd is None:
+        return dict(n=n, mean=mean, sd=None, se=None, lo=None, hi=None, tcrit=None)
+    se = sd / math.sqrt(n)
+    if kind == "sd":
+        return dict(n=n, mean=mean, sd=sd, se=se, lo=mean - sd, hi=mean + sd, tcrit=None)
+    if kind == "se":
+        return dict(n=n, mean=mean, sd=sd, se=se, lo=mean - se, hi=mean + se, tcrit=None)
+    if kind == "ci95":
+        tc = t_crit_975(n - 1)
+        return dict(n=n, mean=mean, sd=sd, se=se, lo=mean - tc * se, hi=mean + tc * se, tcrit=tc)
+    raise ValueError("unknown mean interval kind: " + str(kind))
+
+
+def holm_adjust(pvals):
+    """Holm step-down adjusted p-values; None entries stay None (input order kept)."""
+    valid = [(i, p) for i, p in enumerate(pvals) if p is not None]
+    m = len(valid)
+    valid.sort(key=lambda z: z[1])
+    out = [None] * len(pvals)
+    prev = 0.0
+    for i, (idx, p) in enumerate(valid):
+        adj = min(1.0, max(prev, p * (m - i)))
+        out[idx] = adj
+        prev = adj
+    return out
+
+
+def welch_test(a, b):
+    """Two-sided Welch t-test for independent samples (a - b), no SciPy."""
+    n1, n2 = len(a), len(b)
+    require(n1 >= 2 and n2 >= 2, "Welch test requires n>=2 in both groups")
+    m1, m2 = sum(a) / n1, sum(b) / n2
+    v1 = sum((x - m1) ** 2 for x in a) / (n1 - 1)
+    v2 = sum((x - m2) ** 2 for x in b) / (n2 - 1)
+    se2 = v1 / n1 + v2 / n2
+    if se2 <= 0:
+        return dict(status="zero_variance", n_a=n1, n_b=n2, mean_a=m1, mean_b=m2,
+                    mean_diff=m1 - m2, se=None, df=None, t=None, p=None,
+                    ci_low=None, ci_high=None, cohen_d=None)
+    se = math.sqrt(se2)
+    df = se2 * se2 / ((v1 / n1) ** 2 / (n1 - 1) + (v2 / n2) ** 2 / (n2 - 1))
+    t = (m1 - m2) / se
+    p = student_t_p(t, df)
+    tc = t_crit_975(df)
+    pooled = None
+    denom = (n1 - 1) * v1 + (n2 - 1) * v2
+    if denom > 0 and (n1 + n2 - 2) > 0:
+        pooled = math.sqrt(denom / (n1 + n2 - 2))
+    d = (m1 - m2) / pooled if pooled else None
+    return dict(status="ok", n_a=n1, n_b=n2, mean_a=m1, mean_b=m2,
+                mean_diff=m1 - m2, se=se, df=df, t=t, p=p,
+                ci_low=m1 - m2 - tc * se, ci_high=m1 - m2 + tc * se,
+                cohen_d=d)

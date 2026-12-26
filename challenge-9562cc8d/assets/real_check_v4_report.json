@@ -1,0 +1,63 @@
+{
+ "protocol": "real UCI snapshots; v4 mean/CI + Welch/Holm + delivery; no platform case",
+ "raw_sha256": {
+  "bezdekIris.data": "0fed2a99db77ec533a62dc66894d3ec6df3b58b6a8f3cf4a6b47e4086b7f97dc",
+  "wine.data": "6be6b1203f3d51df0b553a70e57b8a723cd405683958204f96d23d7cd6aea659",
+  "concrete.csv": "6f8164f045d1ce520fcbf4beea72df8b2360c11379f66a2958f90776ef8e29c6"
+ },
+ "results": {
+  "inventory_profile": {
+   "inventory_rc": 0,
+   "n_tables": 3,
+   "iris_rows": 150,
+   "profile_rc": 0,
+   "units": [
+    "cm",
+    "cm",
+    "cm",
+    "cm"
+   ]
+  },
+  "iris_mean_ci_welch": {
+   "render_rc": 0,
+   "verify_rc": 0,
+   "verify": "verified 4 panels, 149 source rows, 3 groups, positions, quantiles, exports, fonts, hashes",
+   "panels": 4,
+   "n_source": 150,
+   "n_kept_any": 149,
+   "n_comparisons": 12,
+   "n_significant": 12,
+   "n_drawn": 12,
+   "sample_comparison": {
+    "group_a": "Iris-setosa",
+    "group_b": "Iris-versicolor",
+    "mean_diff": -0.9299999999999997,
+    "t": -10.52098626754911,
+    "df": 86.53800179765497,
+    "p": 3.746742613983905e-17,
+    "holm_p": 7.49348522796781e-17,
+    "cohen_d": -2.104197253509822
+   }
+  },
+  "wine_mean_ci_welch": {
+   "render_rc": 0,
+   "verify_rc": 0,
+   "verify": "verified 13 panels, 178 source rows, 3 groups, positions, quantiles, exports, fonts, hashes",
+   "panels": 13,
+   "n_source": 178,
+   "n_comparisons": 39,
+   "n_significant": 35,
+   "n_drawn": 35
+  },
+  "deliver_contract": {
+   "rc": 0,
+   "contract_passed": true,
+   "errors": [],
+   "n_source": 150,
+   "n_significant": 12,
+   "status": "complete",
+   "n_files": 17
+  }
+ },
+ "all_pass": true
+}

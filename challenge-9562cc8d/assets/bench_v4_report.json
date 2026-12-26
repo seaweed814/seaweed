@@ -1,0 +1,112 @@
+{
+  "protocol": "v4 deterministic unit/integration checks (synthetic data; no model calls)",
+  "total_checks": 26,
+  "passed": 26,
+  "failed": 0,
+  "checks": {
+    "inventory_scan": {
+      "ok": true,
+      "detail": "files/table/db/hash/contract recorded"
+    },
+    "prep_long_rename_date": {
+      "ok": true,
+      "detail": "20 long rows -> 10 wide rows + date_days"
+    },
+    "profile_long_date": {
+      "ok": true,
+      "detail": "long format + date warning + prep command drafted"
+    },
+    "profile_units": {
+      "ok": true,
+      "detail": "column suffix units cm filled in draft"
+    },
+    "profile_placeholder_guard": {
+      "ok": true,
+      "detail": "unknown units stay placeholder and render is refused"
+    },
+    "panels_mean_sd": {
+      "ok": true,
+      "detail": "mean +/- sample SD recomputed; verifier passed"
+    },
+    "panels_mean_sem": {
+      "ok": true,
+      "detail": "mean +/- SEM independently recomputed; verifier passed"
+    },
+    "panels_ci95_welch_sig": {
+      "ok": true,
+      "detail": "Welch/Holm 6 pairs; 6 brackets; formulas independently matched"
+    },
+    "panels_n1_edge": {
+      "ok": true,
+      "detail": "single-observation group passes without fake error bar/test"
+    },
+    "panels_log_sig": {
+      "ok": true,
+      "detail": "log-scale panel with mean CI and Welch brackets verified"
+    },
+    "tamper_errbar_caught": {
+      "ok": true,
+      "detail": "modified error-bar coordinate rejected even with updated run.json hash"
+    },
+    "tamper_sig_caught": {
+      "ok": true,
+      "detail": "modified significance bracket rejected"
+    },
+    "tamper_comparisons_csv_caught": {
+      "ok": true,
+      "detail": "edited comparisons.csv p rejected"
+    },
+    "contract_valid_and_report": {
+      "ok": true,
+      "detail": "nested properties/types/paths and case_id accepted"
+    },
+    "contract_scaffold": {
+      "ok": true,
+      "detail": "scaffold contains all required keys; placeholders warned"
+    },
+    "contract_missing_field": {
+      "ok": true,
+      "detail": "missing required field rejected"
+    },
+    "contract_wrong_type": {
+      "ok": true,
+      "detail": "wrong scalar type rejected"
+    },
+    "contract_case_id": {
+      "ok": true,
+      "detail": "case_id mismatch rejected"
+    },
+    "contract_missing_file": {
+      "ok": true,
+      "detail": "referenced missing file rejected"
+    },
+    "contract_nan": {
+      "ok": true,
+      "detail": "NaN rejected"
+    },
+    "contract_list_shape": {
+      "ok": true,
+      "detail": "list-of-field-names contract shape supported"
+    },
+    "contract_input_ref_tolerated": {
+      "ok": true,
+      "detail": "relative input reference beside case.json tolerated as warning"
+    },
+    "deliver_contract_fill": {
+      "ok": true,
+      "detail": "result fields auto-filled from real files; contract passed; hashes match"
+    },
+    "deliver_bad_type_exit": {
+      "ok": true,
+      "detail": "manual wrong type is reported and exit non-zero"
+    },
+    "deliver_missing_path_exit": {
+      "ok": true,
+      "detail": "manual missing path is reported"
+    },
+    "deliver_existing_preserve": {
+      "ok": true,
+      "detail": "non-empty existing fields preserved; missing fields scaffolded/filled"
+    }
+  }
+}

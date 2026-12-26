@@ -15,14 +15,14 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.1618,
+    "secs": 0.1482,
     "n_points": 20,
     "checks": {
      "c9_rerun_deterministic": true
     }
    },
    "skill": {
-    "secs": 4.426,
+    "secs": 4.3728,
     "draw_rc": 0,
     "verify_out": "verified 18 source marks, 3 groups, dimensions, fonts, hashes",
     "checks": {
@@ -53,14 +53,14 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.3739,
+    "secs": 0.3412,
     "n_points": 147,
     "checks": {
      "c9_rerun_deterministic": true
     }
    },
    "skill": {
-    "secs": 4.2111,
+    "secs": 4.313,
     "draw_rc": 0,
     "verify_out": "verified 143 source marks, 3 groups, dimensions, fonts, hashes",
     "checks": {
@@ -90,14 +90,14 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.2279,
+    "secs": 0.2125,
     "n_points": 79,
     "checks": {
      "c9_rerun_deterministic": true
     }
    },
    "skill": {
-    "secs": 3.1588,
+    "secs": 3.3271,
     "draw_rc": 0,
     "verify_out": "verified 77 source marks, 1 groups, dimensions, fonts, hashes",
     "checks": {
@@ -133,7 +133,7 @@
     "note": "baseline reads CSV only"
    },
    "skill": {
-    "secs": 4.2547,
+    "secs": 4.1799,
     "draw_rc": 0,
     "verify_out": "verified 18 source marks, 3 groups, dimensions, fonts, hashes",
     "checks": {
