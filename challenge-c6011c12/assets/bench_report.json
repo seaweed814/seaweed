@@ -34,7 +34,7 @@
     }
    },
    "skill": {
-    "secs": 0.3131,
+    "secs": 0.3214,
     "rc": 0,
     "checks": {
      "c1_manifest_complete": true,
@@ -68,7 +68,7 @@
     "c11_series_audit"
    ],
    "baseline": {
-    "secs": 0.0001,
+    "secs": 0.0002,
     "checks": {
      "c1_manifest_complete": false,
      "c2_chain_layout": false,
@@ -85,7 +85,7 @@
     }
    },
    "skill": {
-    "secs": 0.2622,
+    "secs": 0.3155,
     "rc": 0,
     "checks": {
      "c1_manifest_complete": true,
@@ -123,5 +123,23 @@
   "skill_pass": 22,
   "baseline_applicable": 22,
   "skill_applicable": 22
- }
+ },
+ "v6_checks": {
+  "v6a_restyle_unify": true,
+  "v6b_restyle_text_changes": true,
+  "v6c_restyle_unmapped_guard": true,
+  "v6d_stylecheck_css_offstyle": true,
+  "v6e_stylecheck_extract_canon": true,
+  "v6f_compose_svg_verify": true,
+  "v6g_compose_text_guard": true,
+  "v6h_compose_raster_pixels": true,
+  "v6i_contract_valid": true,
+  "v6j_contract_negatives": true,
+  "v6k_free_layout_sidecars": true,
+  "v6l_inventory": true,
+  "v6m_compose_erase_complex": true,
+  "v6n_compose_prior_guard": true
+ },
+ "v6_pass": 14,
+ "v6_total": 14
 }

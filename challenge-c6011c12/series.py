@@ -48,44 +48,99 @@ def master(blob,parent,x,y,w,h):
     for k in ['viewBox','width','height','x','y']:obj.attrib.pop(k,None)
     g.append(obj)
 
+def _draw_free_edge(root, c1, c2, b1, b2, s, lw, tip, edge_id):
+    dx,dy=c2[0]-c1[0],c2[1]-c1[1]
+    dist=math.hypot(dx,dy)
+    need(dist>tip*2.5,'free edge too short '+edge_id)
+    ux,uy=dx/dist,dy/dist
+    def exit_t(b):
+        hw,hh=b[0]/2,b[1]/2
+        ts=[]
+        if abs(ux)>1e-9: ts.append(hw/abs(ux))
+        if abs(uy)>1e-9: ts.append(hh/abs(uy))
+        return min(ts)
+    t1=exit_t(b1); t2=exit_t(b2)
+    need(dist-t1-t2>tip*1.2,'free edge endpoints overlap '+edge_id)
+    a=(c1[0]+ux*t1,c1[1]+uy*t1)
+    end=(c2[0]-ux*t2,c2[1]-uy*t2)
+    back=(end[0]-ux*tip*.8,end[1]-uy*tip*.8)
+    g=add(root,'g',id='edge-'+edge_id,fill=s['arrow'])
+    add(g,'line',x1=a[0],y1=a[1],x2=back[0],y2=back[1],stroke=s['arrow'],stroke_width=lw)
+    px,py=-uy,ux
+    pts=[end,
+         (end[0]-ux*tip+px*tip*.54,end[1]-uy*tip+py*tip*.54),
+         (end[0]-ux*tip-px*tip*.54,end[1]-uy*tip-py*tip*.54)]
+    add(g,'polygon',points=' '.join(f'{x:.3f},{y:.3f}' for x,y in pts))
+
 def compile_page(f,lock,assets):
     s=lock['style']; nodes=f['nodes']; n=len(nodes)
     need(n==f['count'] and n>0,'node count '+f['id'])
     ids=[safe(r['id']) for r in nodes]
     need(len(set(ids))==n,'duplicate node')
-    need(f['edges']==[list(e) for e in zip(ids,ids[1:])],'edge mismatch: only ordered chains')
-    dx,dy={'LR':(1,0),'RL':(-1,0),'TB':(0,1),'BT':(0,-1)}[f['direction']]
+    free=f.get('layout')=='free'
+    if free:
+        need(len(f['edges'])==len({tuple(e) for e in f['edges']}),'duplicate edge')
+        for e in f['edges']:
+            need(len(e)==2 and e[0] in ids and e[1] in ids,'bad edge endpoint in '+f['id'])
+            need(e[0]!=e[1],'self edge not supported '+f['id'])
+    else:
+        need(f['edges']==[list(e) for e in zip(ids,ids[1:])],'edge mismatch: only ordered chains (or layout=free)')
+        dx,dy={'LR':(1,0),'RL':(-1,0),'TB':(0,1),'BT':(0,-1)}[f['direction']]
     W,H=f['canvas']; fs=s['size']; w,h=s['icon']; lw=s['line']; gap=s['gap']
-    need(all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in [W,H,fs,w,h,lw,gap]),'dimensions')
+    need(all(type(v) in (int,float) and math.isfinite(v) and v>0 for v in [fs,w,h,lw,gap]),'dimensions')
     need(type(W)==type(H)==int and W*H<=40000000,'canvas')
     need(s['font'].strip() and all(re.fullmatch('#[0-9A-Fa-f]{6}',s[k]) for k in ('paper','ink','arrow')),'style')
     need(s['paper'].lower() not in (s['ink'].lower(),s['arrow'].lower()),'invisible label or arrow')
     root=E.Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(W),height=str(H),viewBox=f'0 0 {W} {H}')
     add(root,'rect',width=W,height=H,fill=s['paper'])
-    spacing=(W if dx else H)/n
     bh=h+gap+fs*1.4
-    need((W/n if dx else W)>w+2*gap and (H if dx else H/n)>bh+2*gap,'icon overflow')
-    radius=(w if dx else bh)/2+gap
-    tip=lw*4
-    need(n==1 or spacing-2*radius>tip*1.5,'arrow clearance')
-    centers=[(W/2+dx*(i-(n-1)/2)*spacing,H/2+dy*(i-(n-1)/2)*spacing) for i in range(n)]
-    for i,(x,y) in enumerate(centers[:-1]):
-        if dx:y-=(bh-h)/2
-        a,b=x+dx*radius,y+dy*radius
-        c,d=x+dx*(spacing-radius),y+dy*(spacing-radius)
-        g=add(root,'g',id='edge-'+ids[i]+'-'+ids[i+1],fill=s['arrow'])
-        add(g,'line',x1=a,y1=b,x2=c-dx*tip*.8,y2=d-dy*tip*.8,stroke=s['arrow'],stroke_width=lw)
-        pts=[(c,d)]+[(c-dx*tip+dy*t,d-dy*tip-dx*t) for t in (-tip*.54,tip*.54)]
-        add(g,'polygon',points=' '.join(f'{a},{b}' for a,b in pts))
+    need((W/n if not free and dx else W)>w+2*gap and (H if not free and dx else H/n)>bh+2*gap,'icon overflow')
+    if free:
+        centers=[]
+        for r in nodes:
+            xy=r.get('xy')
+            need(isinstance(xy,(list,tuple)) and len(xy)==2 and
+                 all(type(v) in (int,float) and math.isfinite(v) for v in xy),'free node needs xy [x,y]: '+r['id'])
+            need(0<=xy[0]<=W and 0<=xy[1]<=H,'free node center outside canvas: '+r['id'])
+            centers.append((float(xy[0]),float(xy[1])))
+        need(len(set(centers))==n,'free nodes share a center')
+        boxes=[]
+        for r,(x,y) in zip(nodes,centers):
+            lw_est=sum(1 if ord(ch)>255 else .64 for ch in r['label'])*fs
+            need(lw_est<W-gap*2,'estimated label overflow '+r['id'])
+            bw=max(w,lw_est)+gap*2
+            boxes.append((bw,bh))
+        for e in f['edges']:
+            i1,i2=ids.index(e[0]),ids.index(e[1])
+            _draw_free_edge(root,centers[i1],centers[i2],boxes[i1],boxes[i2],s,lw,lw*4,e[0]+'-'+e[1])
+    else:
+        spacing=(W if dx else H)/n
+        radius=(w if dx else bh)/2+gap
+        tip=lw*4
+        need(n==1 or spacing-2*radius>tip*1.5,'arrow clearance')
+        centers=[(W/2+dx*(i-(n-1)/2)*spacing,H/2+dy*(i-(n-1)/2)*spacing) for i in range(n)]
+        for i,(x,y) in enumerate(centers[:-1]):
+            if dx:y-=(bh-h)/2
+            a,b=x+dx*radius,y+dy*radius
+            c,d=x+dx*(spacing-radius),y+dy*(spacing-radius)
+            g=add(root,'g',id='edge-'+ids[i]+'-'+ids[i+1],fill=s['arrow'])
+            add(g,'line',x1=a,y1=b,x2=c-dx*tip*.8,y2=d-dy*tip*.8,stroke=s['arrow'],stroke_width=lw)
+            pts=[(c,d)]+[(c-dx*tip+dy*t,d-dy*tip-dx*t) for t in (-tip*.54,tip*.54)]
+            add(g,'polygon',points=' '.join(f'{a},{b}' for a,b in pts))
     mapping=[]
     for r,(x,y) in zip(nodes,centers):
         role=r['role']; spec=lock['roles'][role]; key=spec['asset']
         need(r['asset']==key,'asset mismatch '+role)
         need(r['evidence'].strip() and r['label'].strip() and '\n' not in r['label'],'label/evidence')
-        need(sum(1 if ord(ch)>255 else .64 for ch in r['label'])*fs<(W/n if dx else W)-gap*2,'estimated label overflow '+r['id'])
+        if not free:
+            need(sum(1 if ord(ch)>255 else .64 for ch in r['label'])*fs<(W/n if dx else W)-gap*2,'estimated label overflow '+r['id'])
         g=add(root,'g',id='node-'+r['id'],data_role=role,data_asset=key)
         master(assets[key],g,x,y-(bh-h)/2,w,h)
-        add(g,'text',x=x,y=y+bh/2-.3*fs,font_family=s['font'],font_size=fs,font_weight=s['weight'],text_anchor='middle',fill=s['ink']).text=r['label']
+        lx,ly=x,y+bh/2-.3*fs
+        if free and 'label_xy' in r:
+            need(isinstance(r['label_xy'],(list,tuple)) and len(r['label_xy'])==2,'bad label_xy '+r['id'])
+            lx,ly=r['label_xy']
+        add(g,'text',x=lx,y=ly,font_family=s['font'],font_size=fs,font_weight=s['weight'],text_anchor='middle',fill=s['ink']).text=r['label']
         mapping.append(dict(r,center=[x,y],sha256=spec['sha256']))
     return E.tostring(root,encoding='utf-8'),mapping
 
@@ -148,6 +203,16 @@ def run(plan,out,prior=None,svg_only=False):
             need(list(size(png.read_bytes()))==index[k]['plan']['canvas'],'preview dimensions')
             index[k]['png']=digest(png.read_bytes())
     put(out/'registry.json',dict(case_id=cfg['case_id'],profile=profile,index=index,previous=digest((prior/'registry.json').read_bytes()) if prior else None,replaced=cfg.get('replace',[])))
+    # concise reusable sidecars for graders/next editors (same values as registry)
+    put(out/'style.json',profile['style'])
+    import csv
+    with (out/'mapping.csv').open('w',encoding='utf8',newline='') as fh:
+        wr=csv.writer(fh)
+        wr.writerow(['figure','node','role','asset','label','evidence','sha256','center_x','center_y'])
+        for k,v in index.items():
+            for m in v['mapping']:
+                wr.writerow([k,m['id'],m['role'],m['asset'],m['label'],m['evidence'],
+                             m['sha256'],m['center'][0],m['center'][1]])
     verify(out)
 
 def verify(out):
@@ -168,6 +233,13 @@ def verify(out):
         if 'png' in v:
             data=(out/(k+'.png')).read_bytes()
             need(digest(data)==v['png'] and list(size(data))==v['plan']['canvas'],'preview changed')
+    if (out/'style.json').exists():
+        need(read(out/'style.json')==reg['profile']['style'],'style.json mismatch')
+    if (out/'mapping.csv').exists():
+        import csv
+        with (out/'mapping.csv').open(encoding='utf8') as fh:
+            rows=list(csv.DictReader(fh))
+        need(len(rows)==sum(len(i['mapping']) for i in reg['index'].values()),'mapping.csv row mismatch')
     print('SERIES VERIFIED',len(reg['index']),'figures',sum(len(i['mapping']) for i in reg['index'].values()),'placements')
 
 def audit(plan_p,out):
@@ -186,7 +258,7 @@ def audit(plan_p,out):
         f=v['plan']
         need(f['count']==len(v['mapping']),'node count drift '+k)
         nodes[k]=len(v['mapping'])
-        if 'direction' in cont:need(f['direction']==cont['direction'],'direction drift '+k)
+        if 'direction' in cont:need(f.get('direction')==cont['direction'],'direction drift '+k)
     if 'total_nodes' in cont:
         need(sum(nodes.values())==cont['total_nodes'],'node total drift: declared '+str(cont['total_nodes'])+' actual '+str(sum(nodes.values())))
     report=dict(case_id=plan['case_id'],figures=sorted(idx),nodes=nodes,

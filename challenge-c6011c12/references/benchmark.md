@@ -54,3 +54,29 @@ plan 图稿一一对应、count==节点数、方向一致、总量一致）；c1
 ```sh
 python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
 ```
+
+## v6 扩展检查（2026-12-26，云主机 Python 3.12，resvg-py 0.5.0）
+
+同一份 `scripts/bench.py --out <dir>` 在旧基准 22/22 之外新增 14 项确定性检查
+（0 次模型调用），全部通过：
+
+| 编号 | 检查 | 验证内容 |
+|---|---|---|
+| v6a | restyle 统一 | 已有 SVG 的颜色/字体/字号/字重/线宽/端点按映射归一后全部落入白名单 |
+| v6b | restyle 文本保持 | 归一前后逐字文本多重集合不变，ID 与几何保持 |
+| v6c | restyle 未映射拦截 | 未映射且不在白名单的颜色被非零拒绝并报出旧值 |
+| v6d | stylecheck CSS 识别 | 仅在 `<style>`/内联 style 里的 off-style 颜色也可被检出、非零退出且落盘报告 |
+| v6e | stylecheck extract 规范化 | 透明 PNG 先合成白底，抽出的主色规范为 #RRGGBB |
+| v6f | compose SVG 验证 | 替换指定 ID 后原文本/其他 ID/viewBox 保持，`--verify` 通过 |
+| v6g | compose 文本守卫 | 未授权删文本被拒；`allow_text_remove` 授权后按记录放行 |
+| v6h | compose PNG 像素保护 | 底图授权框外像素零变化；未授权区域像素变化被拒 |
+| v6i | contract 正样本 | output_contract 字段/类型、case_id、文件路径全部通过 |
+| v6j | contract 负向 | case_id 篡改、缺字段、类型错误、路径不存在均被拒 |
+| v6k | free 拓扑与 sidecar | `layout:"free"` 分支图构建通过，style.json/mapping.csv 与 registry 一致 |
+| v6l | inventory | 输入目录只读盘点，SVG/PNG/JSON 元信息与实际一致 |
+| v6m | compose 防擦除与复杂资产 | 透明 RGBA 底图 + `erase_bbox` + 含 defs/渐变 SVG 资产：像素保护区外零变化，`asset_mode=rasterized_from_svg`，patch 与栅格副本落盘 |
+| v6n | compose prior 守卫 | 沿用 prior 同风格通过并记录 prior 摘要；风格漂移被拒 |
+
+汇总：旧基准 22/22（基线在同一套 22 项上 4/22）+ v6 14/14 = 本 Skill 36/36。
+v6 检查的基线列为"不适用"（基线脚本没有这些阶段），不计入 4/22 分母。
+本基准仍为合成接口测试，不含平台隐藏案例与生图模型质量；边界见 SUBMISSION.md。

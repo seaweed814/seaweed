@@ -9,6 +9,16 @@ resources:
     kind: evidence
   - path: brief.py
     kind: resource
+  - path: compose.py
+    kind: resource
+  - path: contract.py
+    kind: resource
+  - path: inventory.py
+    kind: resource
+  - path: restyle.py
+    kind: resource
+  - path: stylecheck.py
+    kind: resource
   - path: references/benchmark.md
     kind: documentation
   - path: scripts/bench.py
@@ -19,6 +29,11 @@ runtime:
   python: "3.10+"
   entrypoint: series.py
   brief: brief.py
+  stylecheck: stylecheck.py
+  restyle: restyle.py
+  compose: compose.py
+  contract: contract.py
+  inventory: inventory.py
   benchmark: scripts/bench.py
   offline: true
   model_calls_in_scripts: 0

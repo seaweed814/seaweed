@@ -4,7 +4,7 @@
 
 # 好作品
 
-入口 SKILL.md 指导运行时 Agent 按案例读材料、调用平台模型、确认母版、组版、复查并交付。brief.py 为每种待生成素材合并相同请求，避免按图数反复抽样；series.py 编译和验证适用的单链版式，复杂结构按入口的原位编辑流程处理。两脚本为自编 Python 3.10+ 文本，不持有账户信息。渲染优先使用环境已有工具，空环境示例依赖可从 PyPI 安装 python -m pip install resvg-py==0.5.0。字体须实际可用。按合同交付，不依赖作者电脑。
+入口 SKILL.md 指导运行时 Agent 按案例读材料、调用平台模型、确认母版、组版、复查并交付。brief.py 为每种待生成素材合并相同请求，避免按图数反复抽样；series.py 编译和验证适用的单链或自由拓扑版式；v6 新增 inventory/restyle/compose/contract/stylecheck 增强脚本处理已有 SVG/PNG 的风格归一、原位替换、合同门禁（详见文末 v6 扩展节）。两脚本为自编 Python 3.10+ 文本，不持有账户信息。渲染优先使用环境已有工具，空环境示例依赖可从 PyPI 安装 python -m pip install resvg-py==0.5.0。字体须实际可用。按合同交付，不依赖作者电脑。
 
 下面只示意配置语法，需要换成实际输入。plan.json 同目录放置获准的对象文件。每个 role 是稳定语义，每个 asset 是稳定母版，每个节点是一次放置。不同状态不用同一 ID。字段 source 与 evidence 填实际来源位置；画布和长度均为 SVG 用户单位，默认等于输出像素。方向 LR、RL、TB、BT 分别表示向右、左、下、上，nodes 按科学顺序填写，不能按屏幕左到右强排。
 
@@ -81,3 +81,24 @@ build --audit` 逐项核对 registry 与 plan 图稿一一对应、每图 count=
 负向实测：方向漂移（声明 LR 而 fig2 为 TB）、节点总量漂移（声明 5 实际 6）
 均被精确拒绝；正样本 11/11、prior 样本 11/11 全绿。SKILL.md 交付契约速查
 第 5 条接入。
+
+# 好作品（v6 扩展，2026-12-26）
+
+在保持 v5 单链编译与 prior 延续能力的基础上，v6 把入口按输入形态拆成四条可复用路线，并全部用标准库脚本离线实现（0 次模型调用；生图仍由运行时 Agent 按 SKILL.md 第 2 节真实调用）：
+
+1. `inventory.py`：只读盘点输入目录，落盘每个文件的大小/sha256、SVG viewBox/文本/ID/颜色 token、图片尺寸/模式、JSON 字段和 output_contract 字段名，供开工前核对真实材料，不修改输入。
+2. `stylecheck.py` v6：解析 XML 属性、内联 `style="..."` 与 `<style>` CSS，颜色统一规范为 `#RRGGBB`（#abc、rgb()/rgba()、命名色），检查 fill/stroke/stroke-width/font-family/font-size/font-weight/linecap/linejoin；白名单失败时先写 `stylecheck.json` 再非零退出；`extract` 对透明 PNG 先合成白底，输出规范化 token。
+3. `restyle.py`：对已有 SVG 系列按显式映射批量统一颜色/字体/字号/字重/线宽/端点，保留几何、ID、文本和其他属性；未映射且不在白名单的颜色/字体报错；逐图重渲染 PNG，写 `restyle_report.json`，`--style` 时联动 stylecheck 硬校验。
+4. `compose.py`：不要求单链，从已有 SVG 或 PNG 底图出发做局部替换/新增；支持 `replace_id`/`replace_attr`、`keep_ids`、`after_ref`/`before_ref`、任意坐标/bbox、可编辑标签、`erase_bbox` 覆盖旧区域和 `prior` 版本一致性守卫；强制保持原文本多重集合、原 ID（除替换项）和画布不变；PNG 底图开启像素保护；复杂 SVG 资产可栅格化嵌入并如实记录 `asset_mode`；输出 `compose_registry.json`/`mapping.csv`/`style.json`/SVG/PNG，`--verify` 可独立复核。
+5. `contract.py`：校验 `case_id` 原样保留、`output_contract` 的所有声明字段与类型（兼容 JSON-Schema properties/required、fields 列表/字典、required_fields 等）、递归检查路径对应文件存在、拒绝 NaN/Infinity；支持 `--report` 与明确标记为未完成草稿的 `--scaffold`。
+6. `series.py` 增强：保留原单链与 `--prior` 守卫，新增 `layout:"free"` 自由拓扑（任意分支/汇合，拒绝自环、重复边、同中心）；build 额外写出可复用 `style.json` 与 `mapping.csv` sidecar，verify 校验 sidecar 与 registry 一致；audit 对无 direction 的自由图不再崩溃而是按声明漂移检查。
+
+以上脚本仅使用 Python 3.10+ 标准库与运行时已有 Pillow/resvg_py；不写凭证、不访问网络、不自动改图。合成测试位于 `scripts/bench.py`，与平台正式案例无关。
+
+# 好效果（v6，2026-12-26）
+
+在本地 Python 3.12、Pillow、resvg_py 0.5.0 下重跑 `python3 scripts/bench.py --out <dir>`：旧基准 22/22（基线与本 Skill 同一套检查时基线 4/22）、v6 新增 14/14，全部通过；完整机器报告已更新为 `assets/bench_report.json`。
+
+v6 新增检查覆盖并实测通过：restyle 统一后字体/颜色/线宽全部落到白名单且逐字文本不变；未映射颜色被拒；含 `<style>` CSS 的 SVG 能被 stylecheck 识别并拒绝 off-style；`extract` 规范化透明 PNG 主色；compose 编辑 SVG 后 `--verify` 通过、未授权删文本被拒；PNG 底图像素保护通过，透明 RGBA 底图与 `erase_bbox` 叠加复杂 SVG 资产（自动栅格化并记录）通过；complex SVG 资产回退为栅格后像素保护区外零变化；contract 正样本通过且篡改 case_id/缺字段/非法类型/路径不存在等负向被拒；`layout:free` 分支拓扑与 `style.json`/`mapping.csv` sidecar 校验通过；inventory 能正确报告 SVG/PNG/JSON 元信息；compose 复用 prior 时同风格通过、风格漂移被拒。
+
+仍存在的边界（未声称解决）：本基准是合成接口/合同/边界测试，不含平台隐藏案例和生图模型质量，不能替代正式分数；PNG 底图无法像 SVG 那样删除内部矢量对象，只能用 `erase_bbox` 覆盖并保留来源记录；复杂 SVG 资产若被栅格化嵌入，输出中该对象不是纯矢量；近似字体、复杂科学结构细节与模型遵循程度仍需打开最终图逐项复核。未在本地运行平台生图模型，也未取得正式案例的评分结果。
