@@ -1,0 +1,187 @@
+{
+  "protocol": "3 public UCI snapshots from examples/, 0 model calls, autoplan -> batch/flow -> verify -> diagnose/correlate",
+  "datasets": {
+    "uci_iris": {
+      "rows": 150,
+      "groups": [
+        "Iris-setosa",
+        "Iris-versicolor",
+        "Iris-virginica"
+      ],
+      "endpoints": 4,
+      "verified": 4,
+      "eligible_per_endpoint": [
+        150
+      ],
+      "petal_length_means": {
+        "Iris-setosa": 1.462,
+        "Iris-versicolor": 4.26,
+        "Iris-virginica": 5.552
+      },
+      "petal_length_diagnostics": {
+        "normality": {
+          "Iris-setosa": "not_rejected",
+          "Iris-versicolor": "not_rejected",
+          "Iris-virginica": "not_rejected"
+        },
+        "levene_p": 3.1287566394085397e-08,
+        "variance": "heterogeneous"
+      }
+    },
+    "uci_wine": {
+      "rows": 178,
+      "groups": [
+        "class1",
+        "class2",
+        "class3"
+      ],
+      "endpoints": 13,
+      "verified": 13,
+      "eligible_per_endpoint": [
+        178
+      ],
+      "alcohol_normality": {
+        "class1": "not_rejected",
+        "class2": "not_rejected",
+        "class3": "not_rejected"
+      },
+      "corr_columns": 13,
+      "corr_pairs": 78,
+      "corr_n_range": [
+        178,
+        178
+      ],
+      "top_pearson": {
+        "x": "total_phenols",
+        "y": "flavanoids",
+        "pearson_r": 0.8646,
+        "spearman_rho": 0.8794,
+        "ci95": [
+          0.822,
+          0.8975
+        ]
+      }
+    },
+    "uci_concrete": {
+      "rows": 1030,
+      "groups": [
+        "age_gt_55",
+        "age_le_28"
+      ],
+      "eligible": 1030,
+      "strength_means": {
+        "age_gt_55": 48.5657,
+        "age_le_28": 31.0353
+      },
+      "normality": {
+        "age_le_28": "reject_normality",
+        "age_gt_55": "reject_normality"
+      },
+      "levene_p": 0.06659131476987872
+    }
+  },
+  "checks": {
+    "iris_batch_4_verified": true,
+    "iris_diagnostics_ran": true,
+    "wine_batch_13_verified": true,
+    "wine_diagnostics_ran": true,
+    "wine_correlation_78_verified": true,
+    "concrete_flow_1030_verified": true,
+    "concrete_diagnostics_ran": true
+  },
+  "summary": {
+    "passed": 7,
+    "total": 7
+  },
+  "commands": {
+    "iris_autoplan": {
+      "rc": 0,
+      "secs": 0.15,
+      "out": "AUTOPLAN rows=150 columns=6 endpoints=4 mode=batch",
+      "err": ""
+    },
+    "iris_batch": {
+      "rc": 0,
+      "secs": 2.348,
+      "out": "BATCH endpoints=4 verified=4 failed=0",
+      "err": ""
+    },
+    "iris_verify": {
+      "rc": 0,
+      "secs": 0.759,
+      "out": "VERIFIED endpoints=4 verified=4 failed=0",
+      "err": ""
+    },
+    "iris_diagnose": {
+      "rc": 0,
+      "secs": 1.827,
+      "out": "DIAGNOSED groups=3 norm_rejected=0 variance=heterogeneous",
+      "err": ""
+    },
+    "wine_autoplan": {
+      "rc": 0,
+      "secs": 0.156,
+      "out": "AUTOPLAN rows=178 columns=15 endpoints=13 mode=batch",
+      "err": ""
+    },
+    "wine_batch": {
+      "rc": 0,
+      "secs": 7.68,
+      "out": "BATCH endpoints=13 verified=13 failed=0",
+      "err": ""
+    },
+    "wine_verify": {
+      "rc": 0,
+      "secs": 2.199,
+      "out": "VERIFIED endpoints=13 verified=13 failed=0",
+      "err": ""
+    },
+    "wine_diagnose": {
+      "rc": 0,
+      "secs": 1.89,
+      "out": "DIAGNOSED groups=3 norm_rejected=0 variance=not_rejected",
+      "err": ""
+    },
+    "wine_correlate": {
+      "rc": 0,
+      "secs": 2.222,
+      "out": "CORRELATED columns=13 pairs=78 rows=178",
+      "err": ""
+    },
+    "wine_corr_verify": {
+      "rc": 0,
+      "secs": 0.986,
+      "out": "VERIFIED pairs=78 columns=13 rows=178",
+      "err": ""
+    },
+    "concrete_autoplan": {
+      "rc": 0,
+      "secs": 0.17,
+      "out": "AUTOPLAN rows=1030 columns=11 endpoints=1 mode=single",
+      "err": ""
+    },
+    "concrete_flow": {
+      "rc": 0,
+      "secs": 1.915,
+      "out": "VERIFIED 1030 records 1030 eligible 2 groups",
+      "err": ""
+    },
+    "concrete_verify": {
+      "rc": 0,
+      "secs": 0.199,
+      "out": "VERIFIED 1030 records 1030 eligible 2 groups",
+      "err": ""
+    },
+    "concrete_diagnose": {
+      "rc": 0,
+      "secs": 1.759,
+      "out": "DIAGNOSED groups=2 norm_rejected=2 variance=not_rejected",
+      "err": ""
+    }
+  },
+  "notes": [
+    "UCI snapshots are public research data, not the platform's fixed cases.",
+    "Concrete age bins have no row in (28,55], so only age_le_28 and age_gt_55 are present.",
+    "Diagnostics report evidence for test choice; they are not proof of normality or independence."
+  ]
+}

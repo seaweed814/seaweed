@@ -33,3 +33,36 @@ python -B verify.py demo
 - 加固：解析数值前统一把 Unicode 负号 −（U+2212）、全角负号 －、短横 – 归一为 ASCII “-”，再进正则与 Decimal。本地将示例中某 reading 改为 “−1.5”，audit 记录 y=-1.5 并按计划界限落入 outside 复核，不再误报格式错误。
 
 以上为本地合成接口测试，正式案例与基础 Agent 增益由平台统一评测。
+
+## 好效果（v5 增补，2026-12-26）
+
+v4 的单终点主路径（`flow.py` + `verify.py`）保持原口径与输出兼容；v5 在其上补齐题面
+列出的其他高频方向，并用同一套可复跑证据验证：
+
+- **多终点批量（`batch.py`）**：同一分组下多个连续列分别走 flow+verify（`run1/<name>/`），
+  一个端点缺列/失败只记录在 `batch.json` 的 `stage/error`，不阻断其他端点；`report.md`
+  汇总各端点统计、contrasts 与图路径；`batch.py --verify` 逐端点复核并核对统计一致。
+- **字段画像与草稿（`autoplan.py`）**：读入未见 CSV/SQLite 后给出逐列画像、候选 `id/group/y`、
+  缺失/删失候选词与 `plan.draft.json`/`field_dictionary.md`；所有猜测、`REPLACE_ME_UNIT`
+  和开区间都列进 `needs_confirm`，必须先对照 `task.md`/数据字典确认，不能直接交付占位值。
+- **相关分析（`correlate.py`）**：pairwise-complete 的 Pearson r（Fisher z 95% CI、Holm
+  校正 p）与 Spearman rho、成对样本量、CSV、热图与报告；`--verify` 重读源数据重算比对。
+- **前提诊断（`diagnose.py`）**：每组偏度、超额峰度、Shapiro-Wilk、Q-Q 图，跨组 Levene
+  （中位数中心）与方差比；不显著不写成“证明正态”，SciPy 缺失/小样本如实记 unavailable。
+- **SQLite 只读 SQL（`flow.py` 的 `sql`）**：单条 `SELECT`/`WITH`，可做多表 JOIN 与筛选，
+  拒绝分号/注释/写语句（`mode=ro` + `query_only=ON`），查询与表结构写入 `source.json`。
+- **文档与可复跑资源**：新增 `references/recipes.md`、`usage.md`、`data_dictionary.md`、
+  `failure_handling.md`（空表、列缺失、类型不符、全失、除零/零方差、编码、SQL 写语句、
+  WAL、字体缺字、>40 组等）；`examples/` 附三份公开 UCI 宽表与 `scripts/realdata_check.py`。
+
+本地机械检查（0 次模型调用，详见 `references/benchmark.md` 与 `assets/`）：
+
+- `scripts/bench.py`：原 10 项 × 3 样本仍为基线 4/20 vs 本 Skill **20/20**；
+  新增 6 项（只读 SQL 查询、写 SQL 拒绝、autoplan 草稿、批量失败隔离、诊断、相关独立核验）
+  全部通过 **6/6**。
+- `scripts/realdata_check.py`：**7/7** 通过（宽表原样、未注入故障）——UCI Iris 4/4 端点各 150 行（petal_length
+  Levene p≈3.1e-8，方差不齐）；Wine 13/13 端点各 178 行、13 列 78 对相关全部 n=178 且
+  Holm p 齐全（`total_phenols`–`flavanoids` r=0.865，95% CI 0.822–0.898，rho=0.879）；
+  Concrete 1030/1030 纳入，age_le_28 均值 31.04、age_gt_55 均值 48.57（两组正态均被拒绝）。
+- 真实 UCI 快照只作公开复现，不是平台固定案例；诊断只作为检验选择证据，不构成正态性、
+  独立性或因果证明；正式增益仍以平台对照为准。

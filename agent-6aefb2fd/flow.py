@@ -24,17 +24,29 @@ def load(p):
 
 def read(p,c):
     meta={'source_sha256':sha(p)}
-    if c.get('table'):
+    if c.get('table') or c.get('sql'):
         require(not Path(str(p)+'-wal').exists(),'export a consistent, closed SQLite snapshot first')
         with closing(sqlite3.connect(p.as_uri()+'?mode=ro',uri=True)) as db:
+            db.execute('PRAGMA query_only=ON')
             tables=dict(db.execute("select name,sql from sqlite_master where type='table'"))
-            name=c['table']
-            require(name in tables,'table absent; available '+repr(list(tables)))
-            q='SELECT * FROM "'+name.replace('"','""')+'"'
-            cur=db.execute(q)
-            cols=[d[0] for d in cur.description]
-            data=cur.fetchall()
-            meta.update(sql=q,ddl=tables[name],sqlite=sqlite3.sqlite_version)
+            views=dict(db.execute("select name,sql from sqlite_master where type='view'"))
+            if c.get('sql'):
+                q=c['sql']
+                require(isinstance(q,str) and re.match(r'(?is)^\s*(select|with)\b',q)
+                        and ';' not in q and '--' not in q and '/*' not in q,
+                        'sql must be one read-only SELECT/WITH statement without comments or semicolons')
+                cur=db.execute(q)
+                cols=[d[0] for d in cur.description or []]
+                data=cur.fetchall()
+                meta.update(sql=q,ddl=tables,views=views,sqlite=sqlite3.sqlite_version)
+            else:
+                name=c['table']
+                require(name in tables or name in views,'table/view absent; available '+repr(list(tables)+list(views)))
+                q='SELECT * FROM "'+name.replace('"','""')+'"'
+                cur=db.execute(q)
+                cols=[d[0] for d in cur.description]
+                data=cur.fetchall()
+                meta.update(sql=q,ddl=(tables|views)[name],sqlite=sqlite3.sqlite_version)
     else:
         data=p.read_bytes()
         enc=c.get('encoding','utf-8-sig')
@@ -69,6 +81,7 @@ def clean(raw,c):
     factor=Decimal(str(c['factor']))
     lo,hi=c['bounds']
     require(factor.is_finite() and factor>0 and c['basis'].strip() and c['unit'].strip(),'unit/basis')
+    require('REPLACE_ME' not in c['unit'],'replace placeholder unit from autoplan draft')
     require((lo is None or hi is None or lo<hi) and type(c['independent']) is bool,'bounds/design')
     missing=set(c['missing']); censored=set(c['censored'])
     require(not missing & censored and '' in missing,'ambiguous markers')

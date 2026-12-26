@@ -4,7 +4,7 @@
   {
    "name": "example.csv (16 rows: dup key, missing, censored, malformed, outside bound, extreme 48)",
    "baseline": {
-    "secs": 0.0114,
+    "secs": 0.0026,
     "n_rows_out": 13,
     "checks": {
      "c1_field_dict_applied": false,
@@ -20,7 +20,7 @@
     }
    },
    "skill": {
-    "secs": 1.6395,
+    "secs": 1.2234,
     "flow_rc": 0,
     "verify_out": "VERIFIED 16 records 9 eligible 2 groups",
     "checks": {
@@ -40,7 +40,7 @@
   {
    "name": "synthetic240.csv (240 rows: 6 missing, 4 censored, 2 malformed, 3 key conflicts, 1 extreme, 1 below bound)",
    "baseline": {
-    "secs": 0.0135,
+    "secs": 0.0008,
     "n_rows_out": 229,
     "checks": {
      "c1_field_dict_applied": false,
@@ -56,7 +56,7 @@
     }
    },
    "skill": {
-    "secs": 1.9594,
+    "secs": 1.4086,
     "flow_rc": 0,
     "verify_out": "VERIFIED 240 records 223 eligible 3 groups",
     "checks": {
@@ -82,7 +82,7 @@
     "note": "baseline reads CSV only; skill adds the database branch"
    },
    "skill": {
-    "secs": 1.6751,
+    "secs": 1.2031,
     "flow_rc": 0,
     "verify_out": "VERIFIED 16 records 9 eligible 2 groups",
     "checks": {
@@ -116,5 +116,17 @@
   "baseline_pass": 4,
   "skill_pass": 20,
   "samples_compared": 2
+ },
+ "v5_capability_checks": {
+  "v5_sql_readonly_query": true,
+  "v5_sql_rejects_write": true,
+  "v5_autoplan_draft": true,
+  "v5_batch_isolates_failure": true,
+  "v5_diagnostics": true,
+  "v5_correlation_verified": true
+ },
+ "v5_summary": {
+  "passed": 6,
+  "total": 6
  }
 }

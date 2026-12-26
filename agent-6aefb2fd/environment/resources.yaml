@@ -7,23 +7,61 @@ resources:
     kind: documentation
   - path: assets/bench_report.json
     kind: evidence
+  - path: assets/realdata_report.json
+    kind: evidence
+  - path: autoplan.py
+    kind: resource
+  - path: batch.py
+    kind: resource
   - path: contract.py
     kind: resource
+  - path: correlate.py
+    kind: resource
+  - path: diagnose.py
+    kind: resource
   - path: example.csv
+    kind: example
+  - path: examples/README.md
+    kind: documentation
+  - path: examples/uci_concrete_wide.csv
+    kind: example
+  - path: examples/uci_iris_wide.csv
+    kind: example
+  - path: examples/uci_wine_wide.csv
     kind: example
   - path: flow.py
     kind: resource
   - path: plan.json
     kind: resource
+  - path: references/benchmark.md
+    kind: documentation
+  - path: references/data_dictionary.md
+    kind: documentation
+  - path: references/failure_handling.md
+    kind: documentation
+  - path: references/recipes.md
+    kind: documentation
+  - path: references/usage.md
+    kind: documentation
   - path: scripts/bench.py
+    kind: code
+  - path: scripts/realdata_check.py
     kind: code
   - path: verify.py
     kind: resource
 runtime:
   python: "3.10+"
   entrypoint: flow.py
+  optional_entrypoints:
+    - autoplan.py
+    - batch.py
+    - correlate.py
+    - diagnose.py
   verify: verify.py
   contract: contract.py
   benchmark: scripts/bench.py
+  realdata_check: scripts/realdata_check.py
+  packages: matplotlib, numpy
+  optional_packages: scipy
   offline: true
   model_calls_in_scripts: 0

@@ -49,8 +49,39 @@ c10 契约检查功能（缺顶层键报错、补全后通过）。
 - 组内 n≥4 才启用 1.5 IQR 围栏、离群只标不删等口径以 SKILL.md 为准。
 - 复跑两次的产物中 `events.jsonl` 含时间戳，确定性比对只覆盖 JSON 产物。
 
+## v5 扩展能力检查（6 项，2026-12-26，Python 3.12.11）
+
+`scripts/bench.py` 在原有 10 项检查之外追加 6 项机械检查，样本全部在脚本内生成或来自
+随包 `example.csv`，同样 0 次模型调用：
+
+| 检查 | 样本与动作 | 结果 |
+|---|---|---|
+| `v5_sql_readonly_query` | `s5.db`：`obs` 与 `meta` 两表 JOIN + `WHERE batch='b1'`，只读 `sql` 查询 → flow+verify | 通过（60 行） |
+| `v5_sql_rejects_write` | 同一计划把 `sql` 改成 `DELETE FROM obs` | 通过（非零退出，报只读 SELECT/WITH 约束） |
+| `v5_autoplan_draft` | `autoplan.py example.csv` 不给列名提示 | 通过（猜出 `arm`/`sample`/`reading`，单位占位并列出 ≥3 条 needs_confirm） |
+| `v5_batch_isolates_failure` | `wide90.csv` 3 端点：y1（4 处注入错误）与 y2 正常、`broken` 列不存在 | 通过（y1 87 行、y2 90 行 verified，broken 隔离在 flow 阶段；`batch.py --verify` 通过） |
+| `v5_diagnostics` | 对 synthetic240 的 run1 运行 `diagnose.py` | 通过（3 组 Shapiro、Levene p、Q-Q PNG/SVG；A 组拒绝正态） |
+| `v5_correlation_verified` | `wide90.csv` 的 y1/y2 相关（含 1 个 999 离群点） | 通过（n=87，Spearman>0.8，Pearson CI/Holm 完整；重算比对通过） |
+
+合计：核心 10 项 ×3 样本 = 20/20；v5 扩展 6/6。原始 JSON 见 `assets/bench_report.json`。
+
+## 真实 UCI 数据检查（7 项，2026-12-26）
+
+`scripts/realdata_check.py --out <dir>` 使用 `examples/` 的三份公开 UCI 宽表复跑（0 次模型调用，
+约 25 秒），结果见 `assets/realdata_report.json`：
+
+| 数据 | 流程 | 结果 |
+|---|---|---|
+| UCI Iris（150 行，3 组） | autoplan → 4 终点 batch → `batch --verify` → petal_length 诊断 | 4/4 端点 verified，均 150 行；petal_length 方差 Levene p≈3.1e-8（heterogeneous），三组正态未拒绝 |
+| UCI Wine（178 行，3 组，13 数值列） | autoplan → 13 终点 batch → verify → alcohol 诊断 → 13 列相关（78 对）→ `correlate --verify` | 13/13 端点 verified，均 178 行；78 对相关全部 n=178、Holm p 齐全；`total_phenols`–`flavanoids` r=0.865（CI 0.822–0.898，rho=0.879） |
+| UCI Concrete（1030 行，2 个实际年龄组） | autoplan → flow Strength → verify → 诊断 | 1030/1030 纳入；age_le_28 均值 31.04、age_gt_55 均值 48.57；两组正态均被拒绝，Levene p=0.067 |
+
+边界：真实 UCI 快照仅用于公开复现，不是平台固定案例；Concrete 的 (28,55] 年龄区间无样本，
+只出现 2 组；诊断结果只作为检验选择证据，不构成正态性或独立性证明。
+
 ## 复跑
 
 ```sh
-python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
+python3 scripts/bench.py --out _bench                # 产物: _bench/bench_report.json
+python3 scripts/realdata_check.py --out _realdata    # 产物: _realdata/realdata_report.json
 ```
