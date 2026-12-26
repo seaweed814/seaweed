@@ -1,0 +1,62 @@
+{
+ "case_id": "example-minimal-v5",
+ "mode": "create",
+ "base": "template.pptx",
+ "docs": {
+  "paper": "minimal_paper.txt"
+ },
+ "audience": "reviewers",
+ "limit": 2,
+ "exact": 1,
+ "seconds": 60,
+ "min_pt": 16,
+ "slides": [
+  {
+   "layout": [
+    0,
+    1
+   ],
+   "seconds": 30,
+   "claim": "Delay on the bench was 8 ms.",
+   "sources": [
+    {
+     "doc": "paper",
+     "page": 1,
+     "locator": "Table A",
+     "kind": "measured",
+     "quote": "The measured delay was 8 ms on the bench."
+    }
+   ],
+   "fields": [
+    {
+     "slot": "ph:0",
+     "text": "Delay on the bench was 8 ms.",
+     "refs": [
+      0
+     ],
+     "locks": [
+      "8 ms"
+     ],
+     "result": true,
+     "pt": 28
+    },
+    {
+     "slot": "ph:1",
+     "text": "The measured delay was 8 ms on the bench.",
+     "refs": [
+      0
+     ],
+     "locks": [
+      "8 ms"
+     ],
+     "result": true,
+     "pt": 22
+    }
+   ],
+   "explain": "Point to the bench measurement and its units.",
+   "boundary": "Only the bench condition was tested.",
+   "transition": "Next, review the trigger protocol.",
+   "role": "result"
+  }
+ ]
+}

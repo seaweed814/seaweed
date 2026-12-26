@@ -31,8 +31,15 @@ def targets(file):
                 if not runs:continue
                 try: b=geometry(z) if area=='slide' else None
                 except ValueError:b=None
+                paras=[]
+                if z.has_text_frame:
+                    for pi,pn in enumerate(z._element.xpath('./p:txBody/a:p')):
+                        ts=pn.xpath('./a:r/a:t')
+                        protected=bool(pn.xpath('./a:fld | ./a:br | .//a:hlinkClick'))
+                        paras.append(dict(para=pi,text=''.join(t.text or '' for t in ts),
+                            runs=[t.text or '' for t in ts],editable=bool(ts) and not protected))
                 out.append(dict(page=i,area=area,shape=z.shape_id,name=z.name,
-                    part=str(slide.part.partname).lstrip('/'),box=b,runs=[r.text or '' for r in runs]))
+                    part=str(slide.part.partname).lstrip('/'),box=b,runs=[r.text or '' for r in runs],paras=paras))
     return dict(sha256=hashfile(file),slide_count=len(d.slides),size=[d.slide_width,d.slide_height],targets=out)
 def parts(p):
     try:
@@ -54,6 +61,17 @@ def find(root,op):
     n=runs[i]
     need(not n.getparent().xpath('.//a:hlinkClick',namespaces=NS),'hyperlink edit unsupported')
     return n
+def find_para(root,op):
+    """Whole-paragraph rewrite inside an editable non-table text frame (first run keeps formatting)."""
+    nodes=root.xpath('./p:cSld/p:spTree/*[*/p:cNvPr[@id=$id]]',namespaces=NS,id=str(op['shape']))
+    need(len(nodes)==1,'ambiguous shape')
+    ps=nodes[0].xpath('./p:txBody/a:p',namespaces=NS)
+    i=op['para']
+    need(type(i)==int and 0<=i<len(ps),'bad paragraph')
+    need(not ps[i].xpath('./a:fld | ./a:br | .//a:hlinkClick',namespaces=NS),'protected paragraph')
+    ts=ps[i].xpath('./a:r/a:t',namespaces=NS)
+    need(len(ts)>=1,'paragraph has no runs')
+    return ps[i],ts
 def validate(plan,src):
     c=load(plan);inv=targets(src)
     need(c['base_sha256']==inv['sha256'],'stale version')
@@ -72,14 +90,28 @@ def validate(plan,src):
         need(row['page']==i and all(row[k].strip() for k in ('role','claim','boundary')) and row['sources'],'page evidence required')
         for ref in row['sources']:evidence(ref)
     index={key(t):t for t in inv['targets']}
-    used=set()
+    used=set();para_shapes=set();run_shapes=set()
     for e in c['changes']:
-        addr=key(e)+(e['run'],)
+        is_para='para' in e
+        need(is_para or 'run' in e,'change needs run or para index')
+        need(not (is_para and 'run' in e),'use either run or para, not both')
+        addr=key(e)+(('para',e['para']) if is_para else (e['run'],))
         need(addr not in used and key(e) in index,'missing or duplicate target '+str(addr))
+        need(e['why'].strip() and e['before']!=e['after'] and e['after'].strip(),'invalid change')
+        need(not re.search(r'[\x00-\x1f]',e['after']),'invalid change')
         used.add(addr)
         obj=index[key(e)];a=e['before'];b=e['after']
-        need(type(e['run'])==int and 0<=e['run']<len(obj['runs']) and obj['runs'][e['run']]==a,'old text changed')
-        need(e['why'].strip() and a!=b and b.strip() and not re.search(r'[\x00-\x1f]',b),'invalid change')
+        if is_para:
+            need(type(e['para'])==int and 0<=e['para']<len(obj.get('paras',[])),'bad paragraph')
+            pr=obj['paras'][e['para']]
+            need(pr['editable'],'protected paragraph (multi-run field/hyperlink/table unsupported)')
+            need(pr['text']==a,'old paragraph changed')
+            need(not (e['area']=='slide' and obj['shape'] in run_shapes),'mixing run and para edits on one shape')
+            para_shapes.add((e['page'],e['area'],obj['shape']))
+        else:
+            need(type(e['run'])==int and 0<=e['run']<len(obj['runs']) and obj['runs'][e['run']]==a,'old text changed')
+            need(not (e['area']=='slide' and obj['shape'] in para_shapes),'mixing run and para edits on one shape')
+            run_shapes.add((e['page'],e['area'],obj['shape']))
         refs=c['pages'][e['page']-1]['sources']
         need(e['refs'] and all(type(j)==int and 0<=j<len(refs) for j in e['refs']),'bad citation')
         selected=[refs[j] for j in e['refs']]
@@ -99,9 +131,15 @@ def make(src,c,index,dest):
             if info.filename in grouped:
                 root=ET.fromstring(data,ET.XMLParser(resolve_entities=False,no_network=True))
                 for op in grouped[info.filename]:
-                    n=find(root,op)
-                    need((n.text or '')==op['before'],'XML text differs')
-                    n.text=op['after']
+                    if 'para' in op:
+                        _,ts=find_para(root,op)
+                        need(''.join(t.text or '' for t in ts)==op['before'],'XML paragraph differs')
+                        ts[0].text=op['after']
+                        for t in ts[1:]:t.text=''
+                    else:
+                        n=find(root,op)
+                        need((n.text or '')==op['before'],'XML text differs')
+                        n.text=op['after']
                 data=ET.tostring(root,encoding='UTF-8',xml_declaration=True,standalone=True)
             out.writestr(info,data)
 def compare(src,out,c,inv,index):
@@ -115,8 +153,15 @@ def compare(src,out,c,inv,index):
             original=ET.fromstring(a.read(part));updated=ET.fromstring(b.read(part))
             for e in c['changes']:
                 if index[key(e)]['part']==part:
-                    n=find(updated,e);need(n.text==e['after'],'new text mismatch')
-                    n.text=e['before']
+                    if 'para' in e:
+                        _,ts=find_para(updated,e)
+                        need(''.join(t.text or '' for t in ts)==e['after'],'new paragraph mismatch')
+                        oldruns=index[key(e)]['paras'][e['para']]['runs']
+                        need(len(ts)==len(oldruns),'paragraph run structure changed')
+                        for t,v in zip(ts,oldruns):t.text=v
+                    else:
+                        n=find(updated,e);need(n.text==e['after'],'new text mismatch')
+                        n.text=e['before']
             need(ET.tostring(original,method='c14n')==ET.tostring(updated,method='c14n'),'unapproved XML change '+part)
     current=targets(out)
     need(current['size']==inv['size'] and current['slide_count']==inv['slide_count'],'canvas or page count changed')
@@ -125,7 +170,11 @@ def compare(src,out,c,inv,index):
     for row in c['pages']:
         i=row['page']
         ops=[dict(e,box=index[key(e)]['box']) for e in c['changes'] if e['page']==i]
-        for e in ops:need(check[key(e)]['runs'][e['run']]==e['after'],'run readback failed')
+        for e in ops:
+            if 'para' in e:
+                need(check[key(e)]['paras'][e['para']]['text']==e['after'],'paragraph readback failed')
+            else:
+                need(check[key(e)]['runs'][e['run']]==e['after'],'run readback failed')
         visible=[''.join(t['runs']) for t in current['targets'] if t['area']=='slide' and t['page']==i]
         need(any(flat(row['claim']) in flat(v) for v in visible),'visible claim missing page '+str(i))
         changes.append(dict(row,changes=ops,changed=bool(ops)))

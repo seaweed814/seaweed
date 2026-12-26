@@ -1,97 +1,73 @@
 ---
 name: academic-slide-revisions
-description: "Generate or revise editable academic PowerPoint presentations from supplied sources, real layouts and starting decks. Apply targeted multi-round edits with per-slide evidence, version rollback and visual comparison. 学术PPT生成、换受众、按页修改、图表引用与版本回退。"
+description: "Generate or revise editable academic PowerPoint presentations from supplied papers, real templates and starting decks. Use for evidence-backed generation, per-slide revision, whole-paragraph or run edits, audience/language rewrites, figures, native charts, page reordering, rollback and export checks. 学术PPT生成、按页修改、图表引用、版本回退与交付核验。"
 ---
 
-# 学术演示的有据改稿与交付
+# 学术演示：按证据生成、精确改稿与可复核交付
 
-目标是交回能讲、能编辑、能逐页解释改动的实稿。先读 /input/case.json、实际 task.md、可见的 environment/resources.yaml、全部论文、附表、模板与原稿。按真实材料判断内容，不从文件名补造结论。工作区 /app/work，交付区 /app/output，K=/skills/weekly-skill。所有命令从工作区运行，脚本参数详见 SUBMISSION.md。
+先读 `/input/case.json`、`task.md`、`environment/resources.yaml`、全部论文/附录、模板和起始稿，不从文件名猜结论。工作区 `/app/work`，交付区 `/app/output`，`K=/skills/weekly-skill`；所有命令在工作目录运行，每轮用新目录，不覆盖原件或已验收版本。
 
-## 0 先路由：这次到底是哪一类任务
+## 0 锁定输入与主路径
 
-不要预设案例一定同时有模板和起始稿。先读 /input/case.json 与实际 task.md，按真实键名锁定：case_id、output_contract 全字段、受众、语言、总时长、精确页数或上限、模板路径、起始稿路径、导出格式、必保留对象。先把锁定值回显出来再动稿；任务文件与案例描述冲突时以实际文件为准。
+先回显：`case_id`、`output_contract` 全字段/类型、受众/语言、总时长、精确页数或上限、模板/起始稿路径、导出格式、必保留对象。`task.md` 与 `case.json` 冲突时以实际文件和更具体约束为准。
 
-改稿用 `revise.py`，新建用 `deck.py`；下表只写子命令，按顺序跑，产物目录每次换新。
-
-| 实际输入 | 主路径 | 最少必跑子命令 |
+| 输入 | 主路径 | 核心命令 |
 |---|---|---|
-| 有起始稿 + 要求局部修改 | 最小编辑 | scan → 写 request.json → apply → verify |
-| 有起始稿 + 要求删页/调序 | 结构编辑 | struct（必要时再 apply 文字改动） |
-| 无起始稿，或要求从论文新建 | 生成 | inspect → index → 写 plan.json → build → verify |
-| 模板带多母版/无正文占位符 | 生成 + 版式回退 | 额外 inspect template.pptx layouts.json，options 加 `layouts` |
-| 论文带补充材料等多来源 | 生成 + 多文档 | 各 PDF 分别 index 后 mergeindex |
+| 起始稿 + 局部改字 | 最小改稿 | `revise.py scan` → 写 `request.json` → `apply` → `verify` |
+| 起始稿 + 删页/调序 | 结构编辑 | `revise.py struct ops.json base.pptx out1`，再做文字改稿 |
+| 从论文新建 | 生成 | `inspect` → `index` → 写 `plan.json` → `build` → `verify` |
+| 模板多母版/复杂版式 | 生成 + 版式选择 | 额外 `inspect template.pptx layouts.json`，`scaffold` 选项加 `layouts` |
+| 模板带样例页/起始稿追加页 | 追加生成 | plan 用 `"mode":"append"`，`slides` 只列新增页，`limit/exact` 为总页数 |
+| 论文 + 补充材料 | 多文档 | 分别 `index` 后 `mergeindex`，`sources[].doc` 对应 |
 
-只跑主路径需要的命令。`map / autofix / scaffold / export / chart / picture` 都是**按需**工具：只有当任务确实要求对应能力（失效出处修复、原生图表改数、换图、页级证据导出）时才调用，参数见 `references/tools.md`。不要为了展示功能在不需要的案例上多跑一轮。
+主路径跑完即可交付；`map/autofix/scaffold/figmap/chart/picture/export` 只在任务确实需要时用，不为展示功能多跑。
 
-## 0.1 交付顺序与预算
+## 1 证据与内容规则
 
-预算 64 次模型请求、900 秒、单词响应 16384 tokens。按这个顺序做，不要把时间花在可选增强上：
+- `python3 -B "$K/deck.py" index paper.pdf pages.json` 建物理页索引（PDF 页从 1 起）；多文档 `mergeindex main=p1.json suppl=p2.json pagesM.json`。扫描/双栏/公式错乱先 OCR 或渲染核对，无法核实标缺失。
+- 每个来源写 `doc/page/locator/kind/quote`；`quote` 与 `locator` 必须出现在所引页（全角按 NFKC 归一）。`kind` 取 `measured/method/simulation/theory/schematic/prior/context/limitation/interpretation/metadata`；`result:true` 必须引用 `measured/simulation/theory`。
+- 每个可见数字都进该字段 `locks`，且锁值能在被引 `quote` 或 `locator` 找到；完整量加单位、图/表号、方法名、编号都进 `locks`；不能丢失的限定词进 `retain`；改数/删数写 `correction_reason`。备注里的数字必须来自引用原文、locator 或所引页号。
+- 每页一条主张：`claim` 必须是某字段的可见文本；标题写结论句或问题，正文给条件/比较。备注写看哪里、为什么重要、边界/追问、过渡，不复读页面。页序按问题→缺口→方法→比较→局限→结论；时限不足先压背景和次级参数，不删限制。
+- 相关不写因果，不显著不写等效；核对实验组、基准、分母、单位、误差含义。缺图/缺表/只有位图时用有出处的正文或表格数值，或引用真实原图并标缺；不生成替代曲线、不编造数据。
+- 保留真实母版、主题色、字体、页脚和占位符；不要整页截图代替可编辑元素。长标题先改写/意群换行，不无限缩字；记录实际最小字号与字体。
 
-1. 先按合同把**能打开的初稿**（PPTX + 逐页证据 + result.json 骨架）落到 /app/output，再做增强。
-2. 增强只做能提升交付质量的项：修文字溢出、补图表引用、改标题为结论句、补备注过渡。
-3. 最后留出时间做真实渲染与修复；渲染器缺失时在 result.json 如实写未完成项，不伪造预览。
+## 2 生成路径（deck.py）
 
-**失败即结构化**：任何命令失败都在工作目录写 failure.json（kind / hint / error）与 FAILED.txt，退出码 3，且不会留下半成品输出目录。kind 直接对应本题的异常清单：page_limit_exceeded 页数超限、template_slot_missing 模板槽位/占位符不足、font_missing 字体缺失或字号过小、source_missing 论文缺图或来源缺失、figure_data_unavailable 图为位图无法取数、pdf_encrypted PDF 加密、stale_base 起始稿过期、export_failed 导出失败、corrupt_file 文件损坏、input_missing 路径不存在、permission_denied 权限不足、rule_mismatch 计划与模板/证据对不上。先按 hint 改计划或换路径，不要原样重试同一条命令。
+1. 有模板先 `python3 -B "$K/deck.py" inspect template.pptx layouts.json`，查看母版/版式/占位符 `ph:N`、`id:N` 与几何。`create` 要求模板 0 页；已有样例页或向已有稿追加新页用 `append`。无模板时用环境已有空白 PPTX。
+2. 需从论文裁真实图：`python3 -B "$K/deck.py" figmap paper.pdf figmap.json previews/` 得 `label/caption/rect`（PDF 点、左上原点）、`method`、`confidence`；必须打开 `previews/` 确认无裁切，低置信度或 `text_region_candidate` 只是候选。
+3. 写 `plan.json`（骨架 `assets/plan.template.json`）。顶层：`case_id`、`mode`（`create|edit|append`）、`base`、`docs`、`audience`、`limit`、`seconds`、`min_pt`、`slides`；需精确页数加 `exact`（`append` 按总页数）。每页：`layout:[master,layout]`、`role`（cover/background/method/result/limitation/conclusion 等）、`seconds`、`claim`、`sources`、`fields`、`explain/boundary/transition`，可带 `picture` 或 `chart`。
+   - `fields` 的 `slot` 用 `ph:N` 或 `id:N`，每槽一段；标题通常 `ph:0`、正文 `ph:1`；`refs` 指向本页 `sources` 下标；原生表格用 `slot` + `cell:[行,列]`（一基）。`edit` 模式另需每字段 `before` 与每页 `before_notes`。
+   - `picture`：`{"slot":"ph:1","ref":0,"rect":[x0,y0,x1,y1],"caption":"与可见图注字段一致且含来源 locator"}`；槽位须为图片占位符。
+   - `chart`（仅新建可编辑原生图表）：`{"slot":"ph:1","kind":"column|bar|line|pie|doughnut","data":"chart1.csv","title":"...","source":"Figure 1","caption":"与可见图注字段一致","refs":[0],"x_title":"...","y_title":"..."}`；`data` 须为实质 CSV（首列类别、其余列数值）或 JSON（`categories` + `series`），禁止 inline 造数或目测位图；改已有图表值用 `revise.py chart`，细节见 references/tools.md。
+4. 快速草稿：`python3 -B "$K/deck.py" scaffold pages.json options.json plan.json`（用真实页索引抽候选句、自动选版式并拆标题/正文）；之后逐页修正 `kind/result/locks/locator/版式/slots/seconds`，草稿不是完成稿。
+5. `python3 -B "$K/deck.py" build plan.json out1` 校验并写 `talk.pptx`、`evidence.json`；再 `python3 -B "$K/deck.py" verify plan.json out1` 重放；失败看 `failure.json`，不原样重试。
+6. 每版真实渲染：`python3 -B "$K/preview.py" plan.json out1 render1`（LibreOffice→PDF/逐页 PNG、`render.json` 记字体与文本层）；打开 PNG 查遮挡/溢出/裁切/图例/上下标。无渲染器时第四参数传真实导出 PDF，否则如实记录未渲染。
 
-## 1 先确定哪一版、改什么、不能动什么
+## 3 改稿路径（revise.py）
 
-- 写下原 case_id、output_contract 全字段与类型、指定软件版本、模板、必用原稿、受众、语言、时长、精确总页数或上限、封面及附录计数、导出格式、必保留对象和各轮修改要求。按实际合同先保存有依据的部分状态到 /app/output/result.json。未知依约填空并标明缺材料、待判断或执行失败。不能凭计划宣告成功。
-- 以只读原稿为 v0。局部改稿只需 revise.py scan 记录实际文本段和指纹，据此即可写 request.json 出初稿。要换模板、迁对象或从论文取证时，才按需 inspect 盘点母版、版式、占位符、画布和形状，或 index 建页索引；渲染原件核对母版层、页脚、隐藏页、备注、图片裁切、图表和数字，放在初稿落盘之后。改稿必须处理实际起始文件，不得以重建的相似版本顶替。
-- 建立页级验收表：原页 ID→当前页号、叙事角色、听众应记住的一句可见主张、原文定位、图注、条件、不能推出什么、计划秒数、应保留的元素、授权动作、原因和验收标准。未改页也要列；时间紧时先出可打开初稿，再补全未改页那部分，不要为了填表推迟落盘。需求冲突时以当前案例明确约束为准，标明冲突，禁止顺带重做其他页。只按给定轮次执行，不为展示功能虚构迭代。
+1. `python3 -B "$K/revise.py" scan initial.pptx scan.json` 记录每个可编辑 run/段落及指纹；不使用相似重建稿顶替起始稿。
+2. 写 `request.json`（骨架 `assets/request.template.json`）：`case_id/round/base_sha256`（取 scan 指纹）、`docs/audience/limit/seconds`、`pages`（**所有页**，含 `page/role/claim/seconds/boundary/sources`）、`changes`。
+   - 改单 run：`{"page":1,"area":"slide","shape":3,"run":0,"before":"旧 run","after":"新 run","why":"...","refs":[0],"locks":["8 ms"],"result":true}`；`run` 是该形状内跨段的 `a:p/a:r` 顺序号（与 `scan.json` 的 `runs` 下标一致）。
+   - **整段改写（跨多 run）**：查 `scan.json` 的 `paras`；`editable:true` 时用 `"para":段落序号` 代替 `run`，`before/after` 写整段全文；脚本写入首 run（保留格式）、清空同段其余 run，不改变段结构；同一形状不能混用 `run/para`。含域、换行、超链接的受保护段落只能 `run` 编辑。
+   - 仅改备注：`area:"notes"`，可用 `run` 或 `para`，同样要 `refs/locks/retain`，不影响页面像素。
+   - `retain` 列不能丢的短语（before/after 都要在）；`refs` 指向该页 `sources`；改数写 `correction_reason`；`why` 写理由；`result:true` 只用于实测/模拟/理论定量结论。
+3. `python3 -B "$K/revise.py" apply request.json initial.pptx r1` 只改获准 XML，校验其他包成员不变，写 `diff.json/request.json/parent.pptx`；再 `verify request.json r1`。下一轮以 `r1/talk.pptx` 重新 scan；回退用 `restore r1 restored.pptx` 并核对指纹。
+4. 改稿渲染：`python3 -B "$K/preview.py" request.json r1 render1`；有旧渲染时用 `revise.py pixels r1 render0 render1 pixel_diff.json` 查未授权页/仅改备注页无可见变化。有变化先查渲染器/字体/日期，再查母版、溢出、隐式重排；框内也逐页看图。
+5. 删页/调序先写 `ops.json`（`case_id/round/audience/base_sha256/before_pages/ops/expect`）：`{"op":"delete","page":N}` 或 `{"op":"move","from":a,"to":b}`（当前顺序一基），`expect` 为执行后原页码顺序；运行 `python3 -B "$K/revise.py" struct ops.json base.pptx r1`。`expect` 不符即拒绝；之后改文字需对 `r1/talk.pptx` 重新 scan。
+6. 改已有原生图表值用 `revise.py chart`，换单张图用 `revise.py picture`（参数见 `references/tools.md`）；不要用文本框伪造可编辑图表。
 
-## 2 从主张倒查原始证据
+## 4 交付与合同
 
-需要从论文取证时，用 python -B "$K/deck.py" index paper.pdf pages.json 建物理页索引，并看原页渲染、图注、表头、补充材料、负结果和限制；纯改稿且已给定新文字时可跳过。PDF 物理页从 1 开始，另记印刷页。扫描件、双栏、公式提取错乱时按区域 OCR，逐字符回看符号、负号、上下标与小数点。可用换页符分隔的 UTF-8 校对文本作索引，保留原 PDF 散列、页码、区域与校对记录。加密且无授权版本则标缺失，不能猜。
+- 生成交付：`deck.py export` 写 `delivery/slides.json`、`delivery/notes.md` 并校验证据/合同；改稿交付保留 `diff.json` 及每页 `claim/sources/changes`。
+- 用 `python3 -B "$K/contract.py" /input/case.json result.json --output-dir /app/output --report contract_report.json` 校验 `case_id`、`output_contract` 字段/类型、NaN/Infinity 与结果引用的文件；`--scaffold` 只生成待填骨架。
+- `result.json` 保留原 `case_id` 与合同全部字段，填真实状态、页级主张、来源定位、秒数、生成/修改文件、导出格式、未完成项与限制；文件路径相对 `/app/output`（或写 `/app/output/...`），最终 PPTX、讲稿、预览/证据复制到输出目录后复跑 `contract.py` 并逐个重开确认；不得把计划或未执行检查写成完成。
+- 失败结构化：写 `failure.json`（`status/command/kind/hint/error`）与 `FAILED.txt`，退出码 3，不留半成品；按 `kind/hint` 改计划或路径，不原样重试。
+- 预算 64 次模型请求、900 秒、单响应 16384 tokens：先落盘可打开初稿和 `result.json`，再做增强并留时间渲染/合同检查。
 
-每个来源保存短引、页内可搜定位、物理页、证据类别、图表号/子图、实验组、基准、分母、单位和误差含义。主张只能强到该证据支持的程度。作者引用前人、模拟、理论、示意、实测分开；不把相关写成因果，不把不显著写作等效。摘要和正文矛盾时分别定位并标未决。将**完整的量加单位**、方法名、编号放入 locks，将不能因压缩丢失的限定词放入 retain。逐个对照量纲、方向、统计口径和不确定性；程序不会自己判断语义。换单位或重算时另附原值、公式和复算，不能冒充直接引文。
+## 5 边界与按需工具
 
-## 3 用听众问题规划页序
+不处理 OCR 引擎开发、论文写作/综述、统计建模或图表美化；不修改母版/版式/主题，不把整页截图当幻灯片，不从位图猜数。模板缺槽位用 `inspect` 选兼容版式或原生文本框并记录原因；组合、公式、图层、SmartArt 等特殊对象用环境原生工具，保留原件、映射与验证记录。`figmap` 只给候选框，裁图前目视确认；`chart` 只接受可核验的 CSV/JSON 数据；备注数字、图注、单位和不确定性仍要逐条人工核对。
 
-先用一句话说明研究贡献，再决定问题、缺口、方法、关键比较、证据局限和结论如何串接。实验论文突出对照与误差，理论论文交代假设及适用域，综述按争议和来源分组。给导师讲异常与下步决定，给评审讲贡献、证据和风险，给同行讲可复核条件与替代解释。按用户角色调整，不能凭受众改变事实。
+按需命令：`revise.py map targets.json pages.json map.json`（找候选来源）、`revise.py autofix scan.json map.json draft.json fixed.json`（修复失效 sources）、`revise.py chart/picture`（改已有图表值/换单图）、`deck.py scaffold pages.json options.json plan.json`（论文索引起草，之后必须逐页修正）、`deck.py figmap paper.pdf figmap.json previews/`（图注候选框，必须目视确认）、`deck.py export plan.json out1 delivery result.json [contract.json]`（证据/讲稿导出）。
 
-- 每页一条主张和一项直接证据，标题直接说结论或问题，正文用短句补比较条件。压缩先移走重复背景与次级技术参数，扩写优先加对照组、边界与原图解读。翻译先锁术语与符号对照，保持量纲、上下标及否定。总页数受限时合并支撑细节，不能删掉限制使结论变强。按每页秒数试讲，注明预算与实际计时的区别。
-- 讲者备注分为看哪里、为什么重要、可能追问与过渡；不逐字复读正文。改主张后检查前后页过渡、目录、页码、备注、图注和交叉引用。若需改动超出授权范围，列明连带影响，不静默修改。
-- 有真实数据且授权重绘才制作原生图表，保留数据工作簿、系列顺序、分组、刻度、单位、误差线与图号，回读单元格和图表缓存对照原表。只有位图时引用实际原图，禁止目测造数或生成替代曲线。多面板保留子图字母、刻度、图例和对照组；放大检查裁切。大表只摘关键行列并保留单位、分母和脚注，必要时按合同拆分。缺图则使用有明确出处的文字或表格并标缺，不放假占位图。
-
-## 4 选择最小必要编辑范围
-
-**已有稿的局部编辑优先用 revise.py。** 依据扫描结果建立独立 request.json，保留全稿页级证据，只列实际变化的 runs。页、区域、形状 ID、段序号、旧文本及上一版 SHA-256 必须一起匹配。先按说明 apply 到新目录，再 verify。脚本只替换获准的文字节点，检查未授权包成员内容，逐页列明原因及新旧值。完整内容横跨多个 run 时一次列出所有需要改的段，逐一保护原格式。对未变正文、保留页和旧备注另做事实核查。每轮使用刚验收的父文件，禁止盲目替换全稿同词。恢复用 restore 到新文件，与上一版指纹核对，重新验证后才能成为下一轮输入。原始副本留在工作区。
-
-**生成及模板适配用 deck.py 或合适的原生工具。** 用实际空页模板选择母版、版式和占位符 idx，按说明写 plan.json。带样例页的模板应在副本按位置填充。更换模板先列旧页和对象到目标版式的映射，将原有内容和备注迁入目标副本，保留变更原因、图表链接和新旧 ID。指定必须基于旧稿时不可忽略其对象。默认继承主题色、字体和页脚，长标题优先改写和意群换行，不靠无限缩字。核对中英字体、边距、最小字号与投影效果。禁止整页截图代替可编辑元素。
-
-局部工具不直接修改组合对象、布局、公式或图层；整页删改调序、原生图表改数、单图换源属于**按需**能力（见文末索引），任务没要求就不要用。超出脚本范围时用环境可用的原生工具或在工作区写适配脚本，保留原件与修改副本，维护旧页→新页和对象关系，核查超链接、页脚、版式、图片与备注。
-
-## 5 以成品验收
-
-1. 用 preview.py 或指定 Office 实际打开并导出 PDF，逐页渲染 PNG。每轮使用同一软件、字体及分辨率，保存版本和实际使用字体。无指定软件时用可用的 PPTX 渲染器生成真实预览并声明限制，禁止按计划另画预览。导出失败先查依赖、字体、写权限或输入损坏，保留可编辑稿和错误。没有放映测试不得声称已放映。
-2. 局部改稿对新旧预览执行 pixels。未授权页和仅改备注页期待无可见差异。若发生变化，先核对渲染器、日期字段和字体，再查母版、文本溢出和隐式重排。只在修改框内有变化也要逐页打开，检查文字截断、遮挡、单位误写、图例缺失及上下标。用同大小全页看留白与层次，放大关键证据。脚本比较整形状外框，不能判断框内正确性。
-3. 从导出件反读主张、结果数、单位、图号、限制条件和署名，与原文证据逐条核对。实际试改副本的标题、表格或图表并确认其他对象不受影响。检查演示顺序、时长、精确页数、备注与过渡。记录返工页和原因，绝不虚构节省比例。
-4. 只将验收版本及合同所需真实预览、讲稿、证据映射、逐页差异、运行日志和复跑说明放入 /app/output。明确哪个版本是最终稿，重命名后同步更新引用，逐个重开。result.json 保留原 case_id 与合同全部字段、名称、层级和类型，诚实区分通过、部分完成、待核实。预算 64 次请求、900 秒，先保存可用版本，预留时间重渲染和最终验证。
-
-## 六类边界速查（对齐评分「可靠体验」）
-
-| 情形 | 识别 | 处置与记录 |
-|---|---|---|
-| 论文缺图 | 正文引用了图号，但 PDF 里没有该图或图被裁掉 | 不留编号占位块；改用同结论的表或正文数值作证据，在备注与 result 写明该图未提供 |
-| 图片为位图无法取数 | 图是位图或扫描件，没有数据表 | 用原图（提取或按页渲染裁切），不目测造数、不生成替代曲线；要数值就改引论文表格 |
-| 模板槽位不足 | scaffold 找不到匹配占位符，或正文槽位少于页数 | 先 inspect 出 layouts.json，走 scaffold 的 id:N 回退或拆到其它版式，依据写进 _scaffold.layout_basis，不改母版 |
-| 字体缺失 | preview 渲染出现替换字体或豆腐块 | 换环境已有字体、按最短可行版式重排，记录实际使用字体，不声称用回了原字体 |
-| 页数超限 | preflight 或 revise 报 slide count / page budget | 先压重复背景与次级参数，保住必交证据页，不放宽 limit 蒙混 |
-| 导出失败 | 渲染器非零退出、缺页或 text_not_found | 看 render.json 与 PNG 定位；记录状态与首行错误，重试同一软件，禁止伪造预览或声称已放映 |
-
-## 按需工具索引（详细参数见 references/tools.md）
-
-| 工具 | 什么时候才用 | 命令签名 |
-|---|---|---|
-| `revise.py map` | 需要为每页可见主张找候选证据 | `map targets.json pages.json map.json` |
-| `revise.py autofix` | 起始稿的 sources 失效或凭空捏造 | `autofix scan.json map.json draft.json fixed.json` |
-| `deck.py scaffold` | 从论文索引起草候选主张（生成路径的起点） | `scaffold pages.json options.json scaffold.json` |
-| `deck.py export` | 交付前需要页级证据审计与讲稿汇总 | `export plan.json build delivery [result.json] [contract.json]` |
-| `revise.py struct` | 整页删除或调序 | `struct ops.json <上一版.pptx> <新目录>` |
-| `revise.py chart` | 改原生图表里某个系列的数值 | `chart plan.json <上一版.pptx> <新目录>` |
-| `revise.py picture` | 换掉某页一张图（授权新图） | `picture plan.json <上一版.pptx> <新目录>` |
-| `revise.py pixels` | 局部改稿后核对未授权页无可见差异 | `pixels <版本目录> <旧渲染目录> <新渲染目录> <输出.json>` |
-
-附：全角数字/标点（１２％・８１．３％）在证据比对前按 NFKC 归一为半角；中文图/表引用（图2、表1）与 Fig./Table 同等识别。
-
-**可复用骨架**：`assets/request.template.json`（改稿请求：页级证据 + 逐 run 变更，含仅改备注的写法）与 `assets/plan.template.json`（生成计划：母版/版式、槽位、locks、图注绑定）。尖括号项换成实际值即可，字段与入口一一对应；bench 会填实后真跑一遍验证骨架可用。
+详细参数与边界情形见 `references/tools.md`；JSON 骨架见 `assets/request.template.json`、`assets/plan.template.json`；合成最小调用示例见 `examples/README.md`。

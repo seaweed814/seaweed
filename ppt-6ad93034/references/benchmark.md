@@ -108,3 +108,28 @@ c12 autofix 整稿纠错（损坏出处+超时 → 修复后 apply 通过，不�
 ```sh
 python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
 ```
+
+## v5 新增：整段改写、原生图表创建、图注候选、append、合同校验
+
+样本与脚本公开在 `scripts/bench_v5.py`（合成夹具，0 次模型调用；渲染/合同使用本机依赖）。8 项断言全部通过（`assets/bench_report.json` 的 `v5_checks`）：
+
+| 断言 | 内容 | 结果 |
+|---|---|---|
+| a1_para_rewrite_apply_verify_restore | 正文一段含 3 个 run：用 `para` 整段改写后 apply/verify 通过，首 run 格式保留、其余 run 清空、notes 不变；restore 与原稿 SHA 一致 | 通过 |
+| a2_negative_before_and_mixed_rejected | 错误 before、同 shape 混用 run+para 均拒绝且不落目录 | 通过 |
+| b1_native_chart_build_verify_export | CSV 三类别两系列创建原生柱图；build/verify 通过，回读 categories/series/values 一致，evidence 记录 chart，export 成功 | 通过 |
+| b2_chart_negative_rejected | 缺数据文件、图注字段缺失均拒绝且不落目录 | 通过 |
+| c1_figmap_raster_above | 合成 PDF（图上注下）：检出 Figure 1，rect 覆盖图片，method=raster_image_above、confidence=high，生成预览，pages=1 | 通过 |
+| d1_scaffold_title_and_body | 模板 inspect 后 scaffold：封面不重复填副标题；内容页拆 ph:0 短 claim + ph:1 完整句；build 通过 | 通过 |
+| e1_append_preserves_template | 模板已有 1 页样例：append 新页后已有页/备注不变，总页数 2，evidence base_pages=1、新页 slide=2 | 通过 |
+| f1_contract_checks | 合法 result.json 通过；缺字段、类型错、交付文件不存在、NaN 四种均非 0 | 通过 |
+
+同时 v4 系列回归仍全绿（2026-12-26 复跑）：`skill_pass 24/24`、基线 4/20、负向 5/5、v46 2/2、v48 3/3、v49 4/4、v410 5/5、v412 8/8、v414 5/5。
+
+## 复跑
+
+```sh
+python3 -B scripts/bench.py --out /tmp/ppt6_bench
+python3 -B scripts/bench_v5.py --out /tmp/ppt6_bench_v5
+```
+产物：`bench_report.json`、`bench_v5_report.json`。包内 `assets/bench_report.json` 为上述结果摘录。

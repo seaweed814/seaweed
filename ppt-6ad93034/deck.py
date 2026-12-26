@@ -128,18 +128,126 @@ def citation(s):
 def notes(s):
     return '\n'.join([s[k] for k in ('explain','boundary','transition')]+[citation(s)])
 def numbers(t):
-    return re.findall(r'[+−-]?\d+(?:[.,]\d+)*(?:[eE][+−-]?\d+)?[%‰]?',unicodedata.normalize('NFKC',t))
+    return re.findall(r'(?<![A-Za-z0-9])[+−-]?\d+(?:[.,]\d+)*(?:[eE][+−-]?\d+)?[%‰]?',unicodedata.normalize('NFKC',t))
 def literal(a,t):
     return re.search(r'(?<![0-9.,+−-])'+re.escape(flat(a))+r'(?![A-Za-z0-9%‰²³])',flat(t)) is not None
+CHART_TYPES=None
+def chart_data(c,base):
+    """Load an editable native chart's source data from CSV or JSON and return a hash-locked copy."""
+    ch=c.get('data')
+    need(isinstance(ch,str) and ch.strip(),'chart data file required (CSV or JSON)')
+    fp=base/ch
+    need(fp.is_file(),'chart data file not found: '+str(ch))
+    raw=fp.read_bytes()
+    cats=[];ser=[]
+    if fp.suffix.lower()=='.json':
+        obj=load(fp);cats=obj.get('categories');ser=obj.get('series')
+    else:
+        import csv,io
+        rows=list(csv.reader(io.StringIO(raw.decode('utf-8-sig'))))
+        need(len(rows)>=2 and len(rows[0])>=2,'chart CSV needs header, category column and at least one value column')
+        cats=[r[0].strip() for r in rows[1:] if r and r[0].strip()]
+        for j,h in enumerate(rows[0][1:],1):
+            vals=[]
+            for r in rows[1:]:
+                if not r or not r[0].strip():continue
+                need(j<len(r) and r[j].strip(),'chart CSV row short or blank: '+str(j))
+                try:v=float(r[j].strip())
+                except ValueError:need(False,'chart CSV non-numeric value')
+                vals.append(v)
+            ser.append(dict(name=(h or 'Series %d'%j).strip(),values=vals))
+    need(isinstance(cats,list) and cats and all(isinstance(x,str) and x.strip() for x in cats),'chart categories must be non-empty strings')
+    cats=[x.strip() for x in cats]
+    need(isinstance(ser,list) and ser,'chart needs at least one series')
+    out=[]
+    for j,row in enumerate(ser,1):
+        need(isinstance(row,dict) and str(row.get('name','')).strip(),'chart series needs name')
+        vals=row.get('values');need(isinstance(vals,list) and len(vals)==len(cats),'chart series length mismatch')
+        nums=[]
+        for v in vals:
+            need(isinstance(v,(int,float)) and not isinstance(v,bool),'chart value not numeric')
+            v=float(v);need(v==v and abs(v)!=float('inf'),'chart value non-finite')
+            nums.append(v)
+        out.append(dict(name=str(row['name']).strip(),values=nums))
+    return dict(categories=cats,series=out,sha256=hashfile(fp),file=ch)
+
+def _chart_types():
+    from pptx.enum.chart import XL_CHART_TYPE
+    return {'column':XL_CHART_TYPE.COLUMN_CLUSTERED,'bar':XL_CHART_TYPE.BAR_CLUSTERED,
+            'line':XL_CHART_TYPE.LINE_MARKERS,'pie':XL_CHART_TYPE.PIE,'doughnut':XL_CHART_TYPE.DOUGHNUT}
+
+def chart_validate(s,base,slide_no):
+    ch=s.get('chart')
+    if ch is None:return None
+    tag='slide %d chart '%slide_no
+    need(isinstance(ch,dict),tag+'must be an object')
+    need(ch.get('slot'),tag+'slot required')
+    need(str(ch.get('kind','')).lower() in ('column','bar','line','pie','doughnut'),tag+'kind must be column|bar|line|pie|doughnut')
+    need(str(ch.get('title','')).strip(),tag+'title required')
+    need(str(ch.get('caption','')).strip(),tag+'caption required')
+    refs=ch.get('refs');sources=s.get('sources',[])
+    need(isinstance(refs,list) and refs and all(type(i)==int and 0<=i<len(sources) for i in refs),tag+'bad refs')
+    sel=[sources[i] for i in refs]
+    src=str(ch.get('source','')).strip();need(src,tag+'source locator required')
+    need(any(src in v['quote'] or src==v['locator'] for v in sel),tag+'source locator not in cited sources')
+    cap=ch['caption']
+    need(any(e['text']==cap for e in s['fields']),tag+'caption must be a visible field text')
+    need(any(e['text']==cap and set(refs)<=set(e['refs']) for e in s['fields']),tag+'caption field must cite all chart refs')
+    need(not any(e['slot']==ch['slot'] for e in s['fields']),tag+'slot collides with a text field')
+    data=chart_data(ch,base)
+    return data
+
+def chart_add(slide,ch,data):
+    from pptx.chart.data import CategoryChartData
+    cd=CategoryChartData();cd.categories=data['categories']
+    for row in data['series']:cd.add_series(row['name'],tuple(row['values']))
+    from pptx.enum.chart import XL_LEGEND_POSITION
+    z=slot(slide,ch['slot']);x,y,w,h=geometry(z)
+    gf=slide.shapes.add_chart(_chart_types()[str(ch['kind']).lower()],x,y,w,h,cd)
+    chart=gf.chart
+    chart.has_title=True;chart.chart_title.text_frame.text=str(ch['title'])
+    if ch.get('x_title') and hasattr(chart,'category_axis'):
+        chart.category_axis.has_title=True;chart.category_axis.axis_title.text_frame.text=str(ch['x_title'])
+    if ch.get('y_title') and hasattr(chart,'value_axis'):
+        chart.value_axis.has_title=True;chart.value_axis.axis_title.text_frame.text=str(ch['y_title'])
+    if ch.get('number_format') and hasattr(chart,'value_axis'):
+        chart.value_axis.tick_labels.number_format=str(ch['number_format']);chart.value_axis.tick_labels.number_format_is_linked=False
+    if len(data['series'])>1:
+        chart.has_legend=True;chart.legend.position=XL_LEGEND_POSITION.BOTTOM;chart.legend.include_in_layout=False
+    return gf
+
+def chart_readback(slide,ch,data,tag='chart'):
+    charts=[z for z in slide.shapes if getattr(z,'has_chart',False)]
+    need(len(charts)==1,tag+' slide must contain exactly one native chart')
+    gf=charts[0];chart=gf.chart
+    need(getattr(chart,'has_title',False) and chart.chart_title.text_frame.text==str(ch['title']),tag+' title changed')
+    need(len(chart.series)==len(data['series']),tag+' series count changed')
+    need(len(chart.plots)>=1 and hasattr(chart.plots[0],'categories'),tag+' not a category chart')
+    cats=[str(c.label) for c in chart.plots[0].categories]
+    need(cats==data['categories'],tag+' categories changed')
+    for k,row in enumerate(data['series']):
+        se=chart.series[k]
+        need(str(se.name)==row['name'],tag+' series name changed')
+        got=[float(v) for v in list(se.values)]
+        need(all(abs(a-b)<=1e-9*(1+abs(b)) for a,b in zip(got,row['values'])),tag+' values changed')
+    b=geometry(gf);need(min(b[2:])>0,tag+' chart has no geometry')
+    return gf,b
+
 def preflight(c,base):
     pages=c['slides']
     need(c['case_id'] and c['audience'].strip() and pages,'case/audience')
-    need(len(pages)<=c['limit'] and len(pages)==c.get('exact',len(pages)),'slide count')
+    base_len=0
+    if c.get('mode')=='append':
+        from pptx import Presentation
+        base_len=len(Presentation(base/c['base']).slides)
+    total=base_len+len(pages)
+    need(total<=c['limit'] and total==c.get('exact',total),'slide count')
     need(all(isinstance(x['seconds'],int) and x['seconds']>0 for x in pages) and sum(x['seconds'] for x in pages)<=c['seconds'],'time budget')
     docs={k:texts(base/v) for k,v in c['docs'].items()}
     for n,s in enumerate(pages,1):
         tag='slide '+str(n)+' '
         need(s['claim'].strip() and s['sources'] and s['fields'],tag+'incomplete')
+        need(not ('role' in s and not str(s.get('role','')).strip()),tag+'empty role')
         need(any(s['claim']==e['text'] for e in s['fields']),tag+'claim must be visible')
         need(all(s[k].strip() and flat(s[k]) not in {flat(e['text']) for e in s['fields']} for k in ('explain','boundary','transition')),tag+'missing or copied notes')
         for v in s['sources']:
@@ -157,9 +265,12 @@ def preflight(c,base):
                 need(a.strip() and literal(a,e['text']) and any(literal(a,v['quote']) or flat(a)==flat(v['locator']) for v in refs),tag+'unsupported literal '+a)
             for num in numbers(e['text']):
                 need(any(num in numbers(t) for t in e.get('locks',[])),tag+'unlocked number '+num)
+        if 'chart' in s:
+            need(c['mode'] in ('create','append'),'chart creation only supported in create/append mode; edit existing chart values with revise.py chart')
+            chart_validate(s,base,n)
         for k in ('explain','boundary','transition'):
             for num in numbers(s[k]):
-                need(any(num in numbers(v['quote']) for v in s['sources']),tag+'unsupported note number '+num)
+                need(any(num in numbers(v['quote']) or num in numbers(v['locator']) or num==str(v['page']) for v in s['sources']),tag+'unsupported note number '+num)
 def crop(base,c,s):
     import pymupdf
     pic=s['picture'];i=pic['ref']
@@ -189,8 +300,12 @@ def build(p,out):
     c=load(p);base=p.parent;preflight(c,base)
     source=base/c['base'];deck=Presentation(source)
     edit_mode=c['mode']=='edit'
-    need(c['mode'] in ('edit','create'),'mode')
-    need(len(deck.slides)==(len(c['slides']) if edit_mode else 0),'base must be a matched starting deck or empty template')
+    append_mode=c['mode']=='append'
+    need(c['mode'] in ('edit','create','append'),'mode')
+    if edit_mode:need(len(deck.slides)==len(c['slides']),'base must be a matched starting deck or empty template')
+    elif append_mode:need(len(deck.slides)>=1,'append mode needs a non-empty starting deck')
+    else:need(len(deck.slides)==0,'create mode needs an empty-slide template (use append for a template with sample slides)')
+    base_slides=len(deck.slides) if append_mode else 0
     for n,s in enumerate(c['slides']):
         master,layout=s['layout']
         need(0<=master<len(deck.slide_masters) and 0<=layout<len(deck.slide_masters[master].slide_layouts),'layout index out of range')
@@ -203,6 +318,7 @@ def build(p,out):
             if 'pt' in e:need(e['pt']>=c['min_pt'],'small font')
             edit(frame(z,e),e,edit_mode)
         if 'picture' in s:graphic(slide,s['picture']['slot'],crop(base,c,s))
+        if 'chart' in s:chart_add(slide,s['chart'],chart_data(s['chart'],base))
         tf=slide.notes_slide.notes_text_frame
         need(tf is not None,'notes placeholder unavailable')
         if edit_mode:need(tf.text==s['before_notes'],'notes mismatch')
@@ -222,9 +338,18 @@ def verify(p,out,replay=True):
     need(all(after.get(k)==v for k,v in before.items()),'original master/layout/theme changed')
     need(all(k.startswith('ppt/theme/') for k in after.keys()-before.keys()),'unexpected master/layout')
     need((d.slide_width,d.slide_height)==(orig.slide_width,orig.slide_height),'canvas changed')
-    need(len(d.slides)==len(c['slides']),'page count')
+    append_mode=c['mode']=='append'
+    base_slides=len(orig.slides) if append_mode else 0
+    need(len(d.slides)==base_slides+len(c['slides']),'page count')
+    if append_mode:
+        for j in range(base_slides):
+            need(d.slides[j].part.blob==orig.slides[j].part.blob,'existing slide changed '+str(j+1))
+            if orig.slides[j].has_notes_slide:
+                need(d.slides[j].has_notes_slide and d.slides[j].notes_slide.notes_text_frame.text==orig.slides[j].notes_slide.notes_text_frame.text,'existing notes changed '+str(j+1))
     mapping=[]
-    for i,(slide,s) in enumerate(zip(d.slides,c['slides']),1):
+    new_slides=[d.slides[j] for j in range(base_slides,len(d.slides))]
+    for offset,(slide,s) in enumerate(zip(new_slides,c['slides']),1):
+        i=base_slides+offset
         m,l=s['layout'];need(slide.slide_layout.part==d.slide_masters[m].slide_layouts[l].part,'layout changed')
         need(slide.has_notes_slide and slide.notes_slide.notes_text_frame.text==notes(s),'notes changed')
         changed=set();boxes={};record=[]
@@ -234,10 +359,18 @@ def verify(p,out,replay=True):
             key=(z.shape_id,tuple(e.get('cell',[])));need(key not in changed,'duplicate field')
             changed.add(key);boxes[z.shape_id]=geometry(z)
             record.append(dict(e,shape_id=z.shape_id,actual=tf.text))
+        chart_rec=None
         if 'picture' in s:
             pic=slot(slide,s['picture']['slot'])
             need(pic.image.blob==crop(base,c,s),'wrong figure')
             boxes[pic.shape_id]=geometry(pic)
+        if 'chart' in s:
+            ch=s['chart'];cdata=chart_data(ch,base)
+            gf,gb=chart_readback(slide,ch,cdata,'slide %d chart'%i)
+            boxes[gf.shape_id]=gb
+            chart_rec=dict(title=ch['title'],kind=ch['kind'],data_file=cdata['file'],data_sha256=cdata['sha256'],
+                categories=cdata['categories'],series=cdata['series'],source=ch['source'],refs=ch['refs'],
+                caption=ch['caption'],shape_id=gf.shape_id,box_emu=gb)
         if c['mode']=='edit':
             for a in orig.slides[i-1].shapes:
                 z=slot(slide,'id:'+str(a.shape_id))
@@ -247,16 +380,19 @@ def verify(p,out,replay=True):
             need(0<=x<=d.slide_width-w and 0<=y<=d.slide_height-h,'out of slide '+str(i))
             for j,(u,v,a,b) in boxes.items():
                 if k<j:need(min(x+w,u+a)<=max(x,u) or min(y+h,v+b)<=max(y,v),'overlapping managed slots '+str(i))
-        mapping.append(dict(slide=i,claim=s['claim'],sources=s['sources'],fields=record,notes=notes(s),
-                            seconds=s['seconds'],layout=s['layout'],boxes_emu=boxes,picture=s.get('picture')))
+        mapping.append(dict(slide=i,role=s.get('role',''),claim=s['claim'],sources=s['sources'],fields=record,notes=notes(s),
+                            seconds=s['seconds'],layout=s['layout'],boxes_emu=boxes,picture=s.get('picture'),
+                            chart=chart_rec))
     result=dict(case_id=c['case_id'],audience=c['audience'],source_hashes={k:hashfile(base/v) for k,v in c['docs'].items()},
         base_sha256=hashfile(src),plan_sha256=hashfile(p),deck_sha256=hashfile(file),version=pptx.__version__,
-        added_themes=sorted(after.keys()-before.keys()),slides=mapping,status='structure_checked_render_and_review_pending')
+        added_themes=sorted(after.keys()-before.keys()),base_pages=base_slides,slides=mapping,status='structure_checked_render_and_review_pending')
     if replay:need(json.loads(json.dumps(result))==load(out/'evidence.json'),'artifact or provenance changed')
     else:save(out/'evidence.json',result)
     print('DECK VERIFIED',len(mapping),'pages',sum(x['seconds'] for x in mapping),'seconds')
 FIGREF=re.compile(r'(?:Fig(?:ure)?\.?|Table|Eq\.?|图|表|公式)\s*\d+[a-zA-Z]?')
 def sentences(t):
+    # PDF text extraction wraps lines with single newlines; join them before sentence splitting, keep blank-line breaks
+    t=re.sub(r'(?<!\n)\n(?!\n)',' ',t)
     out=[]
     for part in re.split(r'(?<=[。！？；;])|\n+',t):
         for seg in re.split(r'(?<=[.!?])(?<![Ff]ig\.|etc\.)(?<!Eq\.|vs\.|cf\.|No\.|no\.|al\.)(?=\s+(?:[A-Z0-9(（"“])|$)',part):
@@ -267,11 +403,17 @@ def pick_layout(insp,first):
     need(insp.get('layouts'),'template has no layouts')
     lst=insp['layouts']
     has=lambda e,i:any(s.get('ph')==i for s in e.get('slots',[]))
+    nm=lambda e:str(e.get('name','')).lower()
+    cover=('title slide','标题幻灯片','封面','cover')
+    title=('title','标题')
+    content=('content','内容','正文')
     if first:
-        t=[e for e in lst if 'title' in str(e.get('name','')).lower() and has(e,0)]
+        t=[e for e in lst if any(k in nm(e) for k in cover) and has(e,0)]
         if t:return t[0]
-    b=[e for e in lst if 'content' in str(e.get('name','')).lower() and has(e,1)]
-    if not b:b=[e for e in lst if 'title' in str(e.get('name','')).lower() and has(e,1)]
+        t=[e for e in lst if any(k in nm(e) for k in title) and has(e,0)]
+        if t:return t[0]
+    b=[e for e in lst if any(k in nm(e) for k in content) and has(e,1)]
+    if not b:b=[e for e in lst if any(k in nm(e) for k in title) and has(e,1)]
     if b:return b[0]
     good=[e for e in lst if has(e,0)]
     need(good or lst,'no usable layout')
@@ -305,23 +447,45 @@ def scaffold(p,q,r):
     base=c['seconds']//len(chosen);rem=c['seconds']-base*len(chosen)
     insp=load(Path(q).parent/c['layouts']) if c.get('layouts') else None
     slides=[];layout_basis=[]
+    def locks_for(t):return sorted(set(numbers(t)+FIGREF.findall(t)))
+    def shorten(t,n=76):
+        t=' '.join(t.split())
+        if len(t)<=n:return t
+        cut=t[:n]
+        for sep in (';','；',':','：',' — ',' - ',', '):
+            if sep in cut:
+                part=cut.rsplit(sep,1)[0].strip()
+                if len(part)>=16:return part
+        if ' ' in cut:
+            part=cut.rsplit(' ',1)[0].strip()
+            if len(part)>=16:return part
+        return cut.strip()
     for i,x in enumerate(chosen):
         if insp:
             e=pick_layout(insp,i==0);sn=field_slot(e)
             need(sn,'layout '+str(e.get('name'))+' has no editable slot')
-            layout=[e['master'],e['layout']];layout_basis.append(str(e.get('name'))+' '+sn)
+            phs={z.get('ph') for z in e.get('slots',[]) if z.get('ph') is not None}
+            coverish=i==0 and any(k in str(e.get('name','')).lower() for k in ('title slide','标题幻灯片','cover','封面'))
+            body='ph:1' if 1 in phs and sn!='ph:1' and not coverish else None
+            layout=[e['master'],e['layout']]
+            layout_basis.append(str(e.get('name'))+' '+sn+(' + '+body if body else ''))
         else:
-            layout=[0,1];sn='ph:0';layout_basis.append('default [0,1]; confirm against template')
+            layout=[0,1];sn='ph:0';body='ph:1';layout_basis.append('default [0,1]; confirm against template')
         nums=numbers(x['sentence']);refs=FIGREF.findall(x['sentence'])
         loc=refs[0] if refs else ' '.join(x['sentence'].split()[:6])
-        slides.append(dict(layout=layout,seconds=base+(1 if i<rem else 0),claim=x['sentence'],
+        claim=shorten(x['sentence'])
+        if body and claim==x['sentence']:body=None
+        fields=[dict(slot=sn,text=claim,refs=[0],locks=locks_for(claim),result=bool(numbers(claim)),pt=c.get('min_pt',18))]
+        if body:
+            fields.append(dict(slot=body,text=x['sentence'],refs=[0],locks=locks_for(x['sentence']),result=bool(nums),pt=c.get('min_pt',18)))
+        role=('cover' if i==0 and insp and any(k in str(pick_layout(insp,True).get('name','')).lower() for k in ('title slide','标题幻灯片','cover','封面')) else ('introduction' if i==0 else 'evidence'))
+        slides.append(dict(layout=layout,role=role,seconds=base+(1 if i<rem else 0),claim=claim,
             sources=[dict(doc=x['doc'],page=x['page'],locator=loc,quote=x['sentence'],
                 kind='measured' if nums else 'context')],
-            fields=[dict(slot=sn,text=x['sentence'],refs=[0],
-                locks=sorted(set(nums+refs)),result=bool(nums),pt=c.get('min_pt',18))],
-            explain='Locate %s and walk through the evidence.'%(loc,),
-            boundary='State the limiting condition this evidence does NOT establish.',
-            transition='State the next question this page raises.'))
+            fields=fields,
+            explain='Point to %s and read the supporting sentence aloud; do not read every word.'%(loc,),
+            boundary='State what this evidence does not establish; add a source-backed limitation.',
+            transition='State the question that leads into the next slide.'))
     plan=dict(case_id=c['case_id'],audience=c['audience'],mode=c.get('mode','create'),base=c['base'],
         docs=docs_map,limit=c['limit'],seconds=c['seconds'],min_pt=c.get('min_pt',18),slides=slides,
         _scaffold=dict(pages=len(pages),docs=sorted(docs_map),candidates=len(cands),kept=len(chosen),
@@ -364,10 +528,12 @@ def export(p,out,delivery,rj=None,contract=None):
     slides=[];notes=[]
     for i,sl in enumerate(meta['slides'],1):
         s=plan['slides'][i-1]
-        slides.append(dict(page=i,claim=sl['claim'],seconds=sl['seconds'],
+        page=sl['slide']
+        slides.append(dict(page=page,role=sl.get('role',''),claim=sl['claim'],seconds=sl['seconds'],
             sources=[dict(doc=v['doc'],page=v['page'],locator=v['locator'],kind=v['kind'],quote=v['quote']) for v in sl['sources']],
-            visible=[f['actual'] for f in sl['fields']],boundary=s['boundary'],picture=sl.get('picture')))
-        notes.append(f"## {i} · {sl['claim']} ({sl['seconds']} s)\n\n{sl['notes']}")
+            visible=[f['actual'] for f in sl['fields']],boundary=s['boundary'],picture=sl.get('picture'),
+            chart=sl.get('chart')))
+        notes.append(f"## {page} · {sl['claim']} ({sl['seconds']} s)\n\n{sl['notes']}")
     save(delivery/'slides.json',dict(case_id=meta['case_id'],audience=meta['audience'],
         deck_sha256=meta['deck_sha256'],plan_sha256=meta['plan_sha256'],slides=slides,status='exported_for_delivery'))
     (delivery/'notes.md').write_text('\n\n'.join(notes),encoding='utf8')
@@ -375,22 +541,100 @@ def export(p,out,delivery,rj=None,contract=None):
         r=load(Path(rj));need(r.get('case_id')==meta['case_id'],'result.json case_id mismatch')
         if contract:
             c=load(Path(contract))
+            if isinstance(c,dict) and c.get('output_contract') is not None:c=c['output_contract']
             need(fits(r,c),'result.json does not fit contract schema')
         print('EXPORT OK',len(slides),'slides; result.json contract checked')
     else:
         print('EXPORT OK',len(slides),'slides (result.json not checked)')
+CAPRE=re.compile(r'^\s*((?:Fig(?:ure)?\.?|图)\s*\d+[A-Za-z]?(?:\s*\([A-Za-z0-9]+\))?)',re.I)
+def figmap(pdf,out,preview=None):
+    """Locate figure captions and candidate crop rectangles in a PDF (PDF points, top-left origin).
+    Candidates are proposals: inspect the saved preview and the rendered page before using a rect."""
+    pdf=Path(pdf);out=Path(out)
+    need(pdf.suffix.lower()=='.pdf','figmap needs a PDF: '+str(pdf))
+    import pymupdf
+    with pymupdf.open(pdf) as doc:
+        need(not doc.needs_pass,'encrypted PDF: readable authorized source needed')
+        total_pages=len(doc)
+        rows=[]
+        for pi,page in enumerate(doc,1):
+            d=page.get_text('dict');blocks=d.get('blocks',[])
+            tblocks=[b for b in blocks if b.get('type')==0]
+            iblocks=[b for b in blocks if b.get('type')==1]
+            pw,ph=page.rect.width,page.rect.height
+            n=0
+            for b in tblocks:
+                lines=[]
+                for ln in b.get('lines',[]):
+                    t=' '.join(sp.get('text','') for sp in ln.get('spans',[])).strip()
+                    if t:lines.append(t)
+                if not lines:continue
+                m=CAPRE.match(lines[0])
+                if not m:continue
+                caption=' '.join(lines).strip();label=re.sub(r'\s+',' ',m.group(1)).strip()
+                cr=pymupdf.Rect(b['bbox']);irs=[pymupdf.Rect(x['bbox']) for x in iblocks]
+                above=[r for r in irs if r.y1<=cr.y0+4 and cr.y0-r.y1<280 and r.x1>cr.x0-80 and r.x0<cr.x1+80]
+                below=[r for r in irs if r.y0>=cr.y1-4 and r.y0-cr.y1<140 and r.x1>cr.x0-80 and r.x0<cr.x1+80]
+                method='raster_image_above';conf='high';chosen=[]
+                if above:
+                    near=min(r.y1 for r in above)
+                    chosen=[r for r in above if near-r.y1<=60]
+                elif below:
+                    near=min(r.y0 for r in below)
+                    chosen=[r for r in below if r.y0-near<=60]
+                    method='raster_image_below'
+                if chosen:
+                    rect=pymupdf.Rect(chosen[0])
+                    for r in chosen[1:]:rect|=r
+                    rect=pymupdf.Rect(rect.x0-2,rect.y0-2,rect.x1+2,rect.y1+2)&page.rect
+                else:
+                    # vector figures: union drawings sitting above the caption below the nearest text block
+                    prev=[pymupdf.Rect(x['bbox']) for x in tblocks if x is not b and x['bbox'][3]<=cr.y0+1]
+                    top=max([r.y1 for r in prev if r.y1<cr.y0-20] or [max(36,cr.y0-320)])
+                    region=pymupdf.Rect(36,max(36,top),pw-36,cr.y0-4)
+                    if region.y1-region.y0<60:region.y0=max(36,region.y1-220)
+                    draws=[]
+                    try:
+                        for dr in page.get_drawings():
+                            r=pymupdf.Rect(dr.get('rect',region))
+                            if r.intersects(region) and r.width>2 and r.height>2:draws.append(r)
+                    except Exception:draws=[]
+                    if draws:
+                        u=pymupdf.Rect(draws[0])
+                        for r in draws[1:]:u|=r
+                        u=pymupdf.Rect(u.x0-4,u.y0-4,u.x1+4,u.y1+4)&region&page.rect
+                        if u.width>60 and u.height>40:
+                            rect=u;method='vector_drawings_above';conf='medium'
+                        else:rect=region;method='text_region_candidate';conf='low'
+                    else:rect=region;method='text_region_candidate';conf='low'
+                n+=1
+                row=dict(label=label,page=pi,caption=caption,rect=[round(float(v),2) for v in (rect.x0,rect.y0,rect.x1,rect.y1)],
+                    method=method,confidence=conf,preview=None,
+                    note='candidate only: inspect full page and preview; rect uses PDF pt top-left origin')
+                if preview:
+                    pd=Path(preview);pd.mkdir(parents=True,exist_ok=True)
+                    fn='fig-p%d-%d.png'%(pi,n)
+                    page.get_pixmap(clip=rect,dpi=110,alpha=False).save(pd/fn)
+                    row['preview']=fn
+                rows.append(row)
+    save(out,dict(pdf=pdf.name,pdf_sha256=hashfile(pdf),pages=total_pages,
+        figure_count=len(rows),figures=rows,status='candidates_require_visual_confirmation'))
+    print('FIGMAP',len(rows),'candidates')
+    return rows
+
 def _cli():
     args=sys.argv[1:];P=Path
-    if not args:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export')
+    if not args:raise ValueError('inspect | index | mergeindex | figmap | scaffold | build | verify | export')
     cmd=args[0]
     if cmd=='inspect':save(P(args[2]),inspect(P(args[1])))
     elif cmd=='index':save(P(args[-1]),[dict(page=i,text=t) for i,t in enumerate(texts(P(args[1])),1)])
     elif cmd=='mergeindex':mergeindex(args[1:-1],P(args[-1]))
+    elif cmd=='figmap':figmap(P(args[1]),P(args[2]),P(args[3]) if len(args)>3 else None)
     elif cmd=='scaffold':scaffold(P(args[1]),P(args[2]),P(args[3]))
     elif cmd=='build':build(P(args[1]),P(args[2]))
     elif cmd=='verify':verify(P(args[1]),P(args[2]))
     elif cmd=='export':export(P(args[1]),P(args[2]),P(args[3]),*[P(x) for x in args[4:6]])
-    else:raise ValueError('inspect | index | mergeindex | scaffold | build | verify | export')
+    else:raise ValueError('inspect | index | mergeindex | figmap | scaffold | build | verify | export')
 
 if __name__=='__main__':
     sys.exit(guard(sys.argv[1] if len(sys.argv)>1 else 'deck',_cli))

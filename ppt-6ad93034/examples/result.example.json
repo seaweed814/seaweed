@@ -1,0 +1,9 @@
+{
+ "_warning": "示意输出：由合成示例产生，不是平台正式案例结果或分数",
+ "case_id": "example-minimal-v5",
+ "deck": "out1/talk.pptx",
+ "slides": "delivery/slides.json",
+ "speaker_notes": "delivery/notes.md",
+ "render_report": "render1/render.json",
+ "summary": "1 page synthetic example: Delay on the bench was 8 ms."
+}

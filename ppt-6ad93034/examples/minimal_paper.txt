@@ -1,0 +1,4 @@
+Table A. The measured delay was 8 ms on the bench.
+The bench was warmed for 10 min before the run.
+Protocol. Clocks shared a trigger.
+The trial ended at 5 min.

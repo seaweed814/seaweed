@@ -79,8 +79,8 @@
  ],
  "_说明": [
   "本文件是骨架，不是可直接运行的示例：尖括号项必须换成实际值。",
-  "shape 用 scan 给出的形状 ID（或 sp:<id>），run 是该形状内段序号，从 0 起。",
-  "area 取 slide 或 notes；只改备注时 changed_parts 应只含 notesSlide 部件。",
+  "shape 用 scan 给出的整数形状 ID；run 是该形状内所有 a:p/a:r 的顺序号（0 起，跨段计）；para 是段序号（0 起），跨多个 run 的整段改写用 para 代替 run，before/after 写整段全文，且同一形状不能混用 run/para。",
+  "area 取 slide 或 notes；只改备注时 changed_parts 应只含 notesSlide 部件，备注也可用 para 改写。",
   "未改的页也要在 pages 里列出（保留页级证据），changes 里不出现即可。",
   "base_sha256 必须来自本轮实际父稿；多轮改稿每轮换父稿并重算。"
  ]

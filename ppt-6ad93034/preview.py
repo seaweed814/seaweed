@@ -43,7 +43,7 @@ def run(plan,out,dest,external=None):
             pix=page.get_pixmap(matrix=pymupdf.Matrix(1.6,1.6),alpha=False)
             img=dest/f'slide-{i}.png';pix.save(img)
             report['pages'].append(dict(slide=i,preview=img.name,sha256=hashfile(img),text_not_found=miss,
-                fonts=sorted({f[3] for f in page.get_fonts()}),size_pt=list(page.rect)))
+                fonts=sorted({f[3] for f in page.get_fonts()}),size_pt=[round(page.rect.width,1),round(page.rect.height,1)]))
     save(dest/'render.json',report)
     need(not any(x['text_not_found'] for x in report['pages']),'missing or outlined text: inspect render.json and PNGs')
     print('Export text checked. Open every preview to check visibility and layout.')

@@ -7,15 +7,33 @@ resources:
     kind: documentation
   - path: assets/bench_report.json
     kind: evidence
+  - path: assets/plan.template.json
+    kind: resource
+  - path: assets/request.template.json
+    kind: resource
+  - path: examples/README.md
+    kind: documentation
+  - path: examples/minimal_paper.txt
+    kind: resource
+  - path: examples/minimal_plan.json
+    kind: resource
+  - path: examples/result.example.json
+    kind: example
   - path: deck.py
     kind: resource
   - path: preview.py
     kind: resource
+  - path: contract.py
+    kind: resource
   - path: references/benchmark.md
+    kind: documentation
+  - path: references/tools.md
     kind: documentation
   - path: revise.py
     kind: resource
   - path: scripts/bench.py
+    kind: code
+  - path: scripts/bench_v5.py
     kind: code
 runtime:
   python: "3.10+"
@@ -23,5 +41,6 @@ runtime:
   entrypoint: revise.py
   renderer: LibreOffice
   benchmark: scripts/bench.py
+  benchmark_v5: scripts/bench_v5.py
   offline: true
   model_calls_in_scripts: 0

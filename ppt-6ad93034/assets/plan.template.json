@@ -51,14 +51,17 @@
    ],
    "explain": "<讲者备注：看哪里、为什么重要>",
    "boundary": "<边界>",
-   "transition": "<下一页要回答什么>"
+   "transition": "<下一页要回答什么>",
+   "role": "result"
   }
  ],
  "_说明": [
   "layout 是零基 [母版序号, 版式序号]；slot 用 ph:<占位符 idx> 或 id:<shape ID>，先 inspect 实查。",
+  "每页 role 写叙事角色（cover/background/method/result/limitation/conclusion 等）；导出 evidence/slides.json 会保留。",
   "每个标题/正文槽位单段；不写 pt 表示继承模板，但仍要检查有效字号。",
-  "mode=edit 时页数须与 base 一致，每个 field 另填 before，每页另填 before_notes。",
-  "定量结论的字段设 result:true；数字、含单位的完整量、方法名、编号进 locks。",
-  "原生表格用 cell 的一基行列；图片用 picture（slot/ref/rect/caption），图注另作可编辑字段绑定同一来源。"
+  "mode=edit 时页数须与 base 一致，每个 field 另填 before，每页另填 before_notes。mode=append 用于模板已有样例页：slides 只列新增页，limit/exact 按总页数。",
+  "定量结论的字段设 result:true；数字、含单位的完整量、方法名、编号进 locks；claim 必须等于某个 field.text。",
+  "原生表格用 cell 的一基行列；图片用 picture（slot/ref/rect/caption），图注另作可编辑字段绑定同一来源。",
+  "新建原生图表用 chart（slot/kind/data/title/source/caption/refs）；data 指向实质 CSV 或 JSON 文件，禁止 inline 造数；配图可用 figmap 先找候选框并目视确认。"
  ]
 }

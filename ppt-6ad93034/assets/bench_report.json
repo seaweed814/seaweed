@@ -17,7 +17,7 @@
     "c12_autofix_evidence"
    ],
    "baseline": {
-    "secs": 0.012,
+    "secs": 0.011,
     "checks": {
      "c1_plan_validated": false,
      "c2_target_precision": false,
@@ -34,7 +34,7 @@
     }
    },
    "skill": {
-    "secs": 9.7082,
+    "secs": 11.1282,
     "rc": 0,
     "checks": {
      "c1_plan_validated": true,
@@ -84,7 +84,7 @@
     }
    },
    "skill": {
-    "secs": 9.6201,
+    "secs": 11.4346,
     "rc": 0,
     "checks": {
      "c1_plan_validated": true,
@@ -254,5 +254,26 @@
   "skill_pass": 24,
   "baseline_applicable": 20,
   "skill_applicable": 24
+ },
+ "v46_checks": {
+  "s1_struct_verified": true,
+  "s2_bad_expect_rejected": true
+ },
+ "v5_checks": {
+  "a1_para_rewrite_apply_verify_restore": true,
+  "a2_negative_before_and_mixed_rejected": true,
+  "b1_native_chart_build_verify_export": true,
+  "b2_chart_negative_rejected": true,
+  "c1_figmap_raster_above": true,
+  "d1_scaffold_title_and_body": true,
+  "e1_append_preserves_template": true,
+  "f1_contract_checks": true,
+  "pass": 8,
+  "total": 8
+ },
+ "v5_meta": {
+  "generated": "2026-12-26",
+  "environment": "Python 3.12.11, python-pptx 1.0.2, lxml 6.2.1, PyMuPDF 2.1, Pillow 10.4.0, LibreOffice 7.3.7.2",
+  "model_calls": 0
  }
 }
