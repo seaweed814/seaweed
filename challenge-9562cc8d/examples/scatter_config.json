@@ -1,0 +1,30 @@
+{
+ "source": "Synthetic demo_xy.csv, 30 rows (not a platform case)",
+ "title": "Response versus concentration (synthetic demo)",
+ "kind": "scatter",
+ "id": "record",
+ "group": null,
+ "groups": [
+  "All observations"
+ ],
+ "x": "concentration_uM",
+ "xlabel": "Concentration",
+ "xunit": "uM",
+ "xscale": "linear",
+ "y": "response_pct",
+ "ylabel": "Response",
+ "yunit": "%",
+ "yscale": "linear",
+ "ymin": 0,
+ "trend": "ols",
+ "missing": [
+  "",
+  "NA",
+  "?"
+ ],
+ "dedup": "review",
+ "width_mm": 110,
+ "height_mm": 85,
+ "dpi": 450,
+ "font": "DejaVu Sans"
+}

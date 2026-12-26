@@ -1,0 +1,327 @@
+"""Shared helpers for the optional multi-panel, heatmap and scatter entrypoints.
+
+The original single-panel draw.py/verify.py pair is intentionally left unchanged.
+"""
+import csv
+import hashlib
+import json
+import math
+import platform
+import shutil
+import sqlite3
+import warnings
+from datetime import datetime, timezone
+from pathlib import Path
+
+import matplotlib as mpl
+mpl.use("Agg")
+from matplotlib import font_manager, pyplot as plt
+import numpy as np
+
+DEFAULT_MISSING = ["", "NA", "N/A", "NaN", "nan", "null", "NULL", "?",
+                   "--", "#N/A", "#ERR", "missing"]
+# Okabe-Ito-derived palette, paired with distinct marker shapes so that shape,
+# not colour alone, identifies every series in greyscale and CVD viewing.
+STYLES = [("#0072B2", "o"), ("#D55E00", "^"), ("#009E73", "s"),
+          ("#CC79A7", "D"), ("#E69F00", "v"), ("#56B4E9", "P"),
+          ("#8C564B", "X"), ("#333333", "*")]
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def save_json(path, obj):
+    Path(path).write_text(json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False),
+                          encoding="utf8")
+
+
+def load_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def missing_codes(cfg):
+    vals = cfg.get("missing", DEFAULT_MISSING)
+    return {""} | {str(v).strip() for v in vals}
+
+
+def parse_cell(raw, codes, lo=None, hi=None, log=False):
+    """Return (status, value_or_None) without silently coercing bad values."""
+    if raw is None:
+        return "missing", None
+    if isinstance(raw, float) and math.isnan(raw):
+        return "missing", None
+    s = str(raw).strip()
+    if s in codes:
+        return "missing", None
+    try:
+        x = float(s)
+    except (TypeError, ValueError):
+        return "parse", None
+    if not math.isfinite(x):
+        return "nonfinite", None
+    if log and x <= 0:
+        return "nonpositive_log", None
+    if lo is not None and x < lo:
+        return "below_min", None
+    if hi is not None and x > hi:
+        return "above_max", None
+    return "ok", x
+
+
+def _sql_check(sql):
+    s = " ".join(sql.strip().split())
+    require(s, "empty sql")
+    low = s.lower()
+    require(low.startswith("select ") or low.startswith("with "),
+            "only a single read-only SELECT/WITH query is allowed")
+    require(";" not in s and "--" not in s and "/*" not in s,
+            "sql must be one statement without comments/semicolons")
+    return s
+
+
+def read_table(path, cfg):
+    """Read CSV/TSV or read-only SQLite; return (rows, meta)."""
+    path = Path(path)
+    require(path.is_file(), f"missing input: {path}")
+    if "table" in cfg or "sql" in cfg:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        with sqlite3.connect(uri, uri=True) as db:
+            db.execute("pragma query_only=on")
+            if "sql" in cfg:
+                query = _sql_check(cfg["sql"])
+                cur = db.execute(query)
+                schema = None
+            else:
+                table = str(cfg["table"])
+                found = db.execute(
+                    "select name from sqlite_master where type in ('table','view')"
+                ).fetchall()
+                require((table,) in found, f"missing table/view: {table}")
+                qt = '"' + table.replace('"', '""') + '"'
+                schema = db.execute("PRAGMA table_info(" + qt + ")").fetchall()
+                query = "SELECT * FROM " + qt
+                cur = db.execute(query)
+            header = [d[0] for d in cur.description]
+            data = [list(r) for r in cur.fetchall()]
+            meta = dict(sql_kind="sqlite", sql=query, schema=schema,
+                        sqlite=sqlite3.sqlite_version, header=header)
+    else:
+        with path.open(encoding=cfg.get("encoding", "utf-8-sig"), newline="") as stream:
+            reader = csv.reader(stream, delimiter=cfg.get("delimiter", ","), strict=True)
+            raw = list(reader)
+        require(raw, "empty table")
+        header_opt = cfg.get("header")
+        if header_opt:
+            hdr = [str(x) for x in header_opt]
+            data = raw[1:] if [c.strip() for c in raw[0]] == hdr else raw
+            header = hdr
+        else:
+            header = raw[0]
+            data = raw[1:]
+        meta = dict(sql_kind="csv", header=header)
+    require(header and all(str(h).strip() for h in header), "empty/blank header")
+    header = [str(h).strip() for h in header]
+    require(len(header) == len(set(header)), "duplicate header names: " + str(header))
+    require(data, "table has header but no rows")
+    require(all(len(r) == len(header) for r in data), "ragged table")
+    rows = [dict(zip(header, r)) for r in data]
+    return rows, meta
+
+
+def quantile(vals, probs):
+    """Linear-interpolation quantiles (same convention as numpy.quantile)."""
+    s = sorted(float(v) for v in vals)
+    n = len(s)
+    require(n > 0, "quantile of empty sample")
+    out = []
+    for p in probs:
+        h = (n - 1) * p
+        lo = int(math.floor(h))
+        hi = int(math.ceil(h))
+        out.append(s[lo] + (s[hi] - s[lo]) * (h - lo))
+    return out
+
+
+def resolve_font(font, texts=()):
+    """Pick an explicit or sensible default font; missing glyphs fail at draw."""
+    text = "".join(str(t) for t in texts)
+    non_ascii = any(ord(ch) > 127 for ch in text)
+    if not font:
+        candidates = (["Noto Sans CJK SC", "WenQuanYi Zen Hei", "SimHei",
+                       "Arial Unicode MS"] if non_ascii else []) + ["DejaVu Sans"]
+        for cand in candidates:
+            try:
+                font_manager.findfont(font_manager.FontProperties(family=[cand]),
+                                      fallback_to_default=False)
+                font = cand
+                break
+            except Exception:
+                continue
+    require(font, "no usable font found")
+    path = font_manager.findfont(font_manager.FontProperties(family=[font]),
+                                 fallback_to_default=False)
+    return font, Path(path)
+
+
+def setup_style(font, base=8.0):
+    warnings.filterwarnings("error", message="Glyph .* missing.*")
+    mpl.rcParams.update({
+        "font.family": [font], "font.size": base,
+        "axes.labelsize": base + 0.8, "axes.titlesize": base + 0.8,
+        "xtick.labelsize": base, "ytick.labelsize": base,
+        "legend.fontsize": base, "pdf.fonttype": 42, "svg.fonttype": "path",
+        "svg.hashsalt": "source-linked-v3", "axes.unicode_minus": False,
+        "axes.spines.top": False, "axes.spines.right": False,
+        "axes.linewidth": 0.7, "axes.edgecolor": "#627381",
+        "text.color": "#172D3F", "axes.labelcolor": "#172D3F",
+        "xtick.color": "#354959", "ytick.color": "#354959",
+        "text.parse_math": False, "path.simplify": False,
+        "savefig.transparent": False,
+    })
+
+
+def save_figure(fig, out, dpi):
+    fig.savefig(out / "figure.svg", metadata={"Date": None})
+    try:
+        fig.savefig(out / "figure.pdf",
+                    metadata={"CreationDate": None, "ModDate": None})
+    except (TypeError, ValueError):
+        fig.savefig(out / "figure.pdf")
+    fig.savefig(out / "figure.png", dpi=dpi)
+    from PIL import Image
+    with Image.open(out / "figure.png") as im:
+        im.convert("L").save(out / "gray.png", dpi=(dpi, dpi))
+
+
+def _lin(c):
+    c = c / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _srgb(c):
+    c = max(0.0, min(1.0, c))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def _rgb(hexcol):
+    h = hexcol.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _luminance(hexcol):
+    r, g, b = (_lin(v) for v in _rgb(hexcol))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _sim_cvd(hexcol, kind):
+    # Machado et al. (2009) severity-1.0 matrices in linear RGB (approximation).
+    mats = {
+        "protan": [[0.152286, 1.052583, -0.204868],
+                   [0.114503, 0.786281, 0.099216],
+                   [-0.003882, -0.048116, 1.051998]],
+        "deutan": [[0.367322, 0.860646, -0.227968],
+                   [0.280085, 0.672501, 0.047413],
+                   [-0.011820, 0.042940, 0.968881]],
+    }
+    rgb = [_lin(v) for v in _rgb(hexcol)]
+    mat = mats[kind]
+    out = [sum(mat[i][j] * rgb[j] for j in range(3)) for i in range(3)]
+    return tuple(round(_srgb(v) * 255) for v in out)
+
+
+def accessibility_report(styles, mode, direct_labels=True, signed_annotations=False,
+                         fixed_zero_center=False, extra_notes=()):
+    """Record redundant encodings and pairwise colour separations honestly."""
+    entries = []
+    for label, color, marker in styles:
+        entries.append({
+            "label": str(label), "color": color, "marker": marker,
+            "grayscale_luminance": round(_luminance(color), 4),
+            "protan_rgb": list(_sim_cvd(color, "protan")),
+            "deutan_rgb": list(_sim_cvd(color, "deutan")),
+        })
+    def min_rgb_dist(key):
+        best = None
+        for i in range(len(entries)):
+            for j in range(i):
+                a, b = entries[i][key], entries[j][key]
+                if isinstance(a, (list, tuple)):
+                    d = math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b))) / 255.0
+                else:
+                    d = abs(a - b)
+                best = d if best is None else min(best, d)
+        return round(best, 4) if best is not None else None
+    markers = [m for _, _, m in styles]
+    report = {
+        "mode": mode,
+        "series": entries,
+        "min_pairwise_grayscale_luminance": min_rgb_dist("grayscale_luminance"),
+        "min_pairwise_protan_rgb_distance": min_rgb_dist("protan_rgb"),
+        "min_pairwise_deutan_rgb_distance": min_rgb_dist("deutan_rgb"),
+        "checks": {
+            "markers_distinct": len(set(markers)) == len(markers),
+            "grayscale_redundancy": "marker shape" + (" + direct labels" if direct_labels else ""),
+            "direct_labels": bool(direct_labels),
+            "signed_numeric_annotations": bool(signed_annotations),
+            "fixed_zero_centered_scale": bool(fixed_zero_center),
+            "color_is_not_sole_encoding": bool(len(set(markers)) == len(markers)),
+        },
+        "notes": [
+            "CVD values are Machado-approximation diagnostics, not a perceptual certification.",
+            "Shape and text labels are present so colour is redundant, not sole encoding.",
+        ] + list(extra_notes),
+    }
+    require(report["checks"]["markers_distinct"], "palette markers must be distinct")
+    return report
+
+
+def text_collision_check(fig, texts):
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    labels = [t for t in texts if t.get_visible() and t.get_text()]
+    boxes = [t.get_window_extent(renderer) for t in labels]
+    for i, box in enumerate(boxes):
+        require(fig.bbox.contains(*box.min) and fig.bbox.contains(*box.max),
+                "text outside canvas: " + labels[i].get_text())
+        for j in range(i):
+            require(not box.overlaps(boxes[j]),
+                    "text collision: " + labels[i].get_text() + " / " + labels[j].get_text())
+    return len(labels)
+
+
+def finalize(out, source_path, cfg, script_names, extra=None):
+    out = Path(out)
+    here = Path(__file__).resolve().parent
+    for name in ["vizlib.py"] + list(script_names):
+        src = here / name
+        dst = out / name
+        if src.exists() and src.resolve() != dst.resolve():
+            shutil.copyfile(src, dst)
+    if extra:
+        save_json(out / "summary.json", extra)
+    files = {f.name: sha(f) for f in sorted(out.iterdir())
+             if f.is_file() and f.name != "run.json"}
+    save_json(out / "run.json", {
+        "source": Path(source_path).name, "source_sha256": sha(source_path),
+        "generated_utc": datetime.now(timezone.utc).isoformat(),
+        "python": platform.python_version(), "matplotlib": mpl.__version__,
+        "numpy": np.__version__, "seed": None,
+        "config_sha256": sha(out / "figure.json") if (out / "figure.json").exists() else None,
+        "files": files,
+    })
+
+
+def fmt_p(p):
+    if p is None:
+        return "p = n/a"
+    return "p < 0.001" if p < 0.001 else f"p = {p:.4f}"
+
+
+def fmt_num(x, nd=3):
+    return f"{x:.{nd}f}" if x is not None else "n/a"

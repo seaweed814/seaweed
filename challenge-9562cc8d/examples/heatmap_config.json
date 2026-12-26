@@ -1,0 +1,31 @@
+{
+ "source": "Synthetic demo_wide.csv, 24 rows (not a platform case)",
+ "title": "Pairwise correlations among four morphometric variables (synthetic demo)",
+ "kind": "heatmap",
+ "measures": [
+  "length_mm",
+  "width_mm",
+  "height_mm",
+  "mass_g"
+ ],
+ "labels": {
+  "length_mm": "Length (mm)",
+  "width_mm": "Width (mm)",
+  "height_mm": "Height (mm)",
+  "mass_g": "Mass (g)"
+ },
+ "layout": "lower",
+ "method": "pearson",
+ "secondary": "spearman",
+ "annotate": true,
+ "missing": [
+  "",
+  "NA",
+  "?"
+ ],
+ "dedup": "review",
+ "width_mm": 160,
+ "height_mm": 150,
+ "dpi": 450,
+ "font": "DejaVu Sans"
+}

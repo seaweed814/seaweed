@@ -5,24 +5,72 @@ resources:
     kind: documentation
   - path: SUBMISSION.md
     kind: documentation
+  - path: references/benchmark.md
+    kind: documentation
   - path: assets/bench_report.json
     kind: evidence
+  - path: assets/bench_v3_report.json
+    kind: evidence
+  - path: assets/real_check_report.json
+    kind: evidence
   - path: draw.py
-    kind: resource
+    kind: code
+  - path: verify.py
+    kind: code
+  - path: vizlib.py
+    kind: code
+  - path: profile_data.py
+    kind: code
+  - path: panels.py
+    kind: code
+  - path: verify_panels.py
+    kind: code
+  - path: heatmap.py
+    kind: code
+  - path: verify_heatmap.py
+    kind: code
+  - path: scatter.py
+    kind: code
+  - path: verify_scatter.py
+    kind: code
+  - path: scripts/bench.py
+    kind: code
+  - path: scripts/bench_v3.py
+    kind: code
+  - path: scripts/real_check.py
+    kind: code
   - path: example.csv
     kind: example
   - path: figure.json
     kind: resource
-  - path: references/benchmark.md
-    kind: documentation
-  - path: scripts/bench.py
-    kind: code
-  - path: verify.py
-    kind: resource
+  - path: examples/demo_wide.csv
+    kind: example
+  - path: examples/demo_xy.csv
+    kind: example
+  - path: examples/panels_config.json
+    kind: example
+  - path: examples/heatmap_config.json
+    kind: example
+  - path: examples/scatter_config.json
+    kind: example
 runtime:
   python: "3.10+"
   entrypoint: draw.py
+  workflows:
+    - profile_data.py
+    - draw.py
+    - panels.py
+    - heatmap.py
+    - scatter.py
   verify: verify.py
-  benchmark: scripts/bench.py
+  verifiers:
+    - verify.py
+    - verify_panels.py
+    - verify_heatmap.py
+    - verify_scatter.py
+  benchmarks:
+    - scripts/bench.py
+    - scripts/bench_v3.py
+    - scripts/real_check.py
   offline: true
   model_calls_in_scripts: 0

@@ -1,0 +1,48 @@
+{
+ "source": "Synthetic demo_wide.csv, 24 rows (not a platform case)",
+ "title": "Morphometry by treatment group (synthetic demo)",
+ "kind": "panels",
+ "id": "sample_id",
+ "group": "group",
+ "groups": [
+  "Control",
+  "Low",
+  "High"
+ ],
+ "measures": [
+  {
+   "name": "length_mm",
+   "label": "Length",
+   "unit": "mm",
+   "min": 0
+  },
+  {
+   "name": "width_mm",
+   "label": "Width",
+   "unit": "mm",
+   "min": 0
+  },
+  {
+   "name": "height_mm",
+   "label": "Height",
+   "unit": "mm",
+   "min": 0
+  },
+  {
+   "name": "mass_g",
+   "label": "Mass",
+   "unit": "g",
+   "min": 0
+  }
+ ],
+ "missing": [
+  "",
+  "NA",
+  "?"
+ ],
+ "dedup": "review",
+ "show_box": true,
+ "width_mm": 183,
+ "dpi": 450,
+ "font": "DejaVu Sans"
+}

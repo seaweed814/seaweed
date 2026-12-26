@@ -1,56 +1,78 @@
 # 对照基准：source-linked-figures（0 次模型调用）
 
-## 协议
+本文件记录三组可复跑检查：旧版单面板对照 `scripts/bench.py`、v3 多面板/热图/散点对照 `scripts/bench_v3.py`，以及公开 UCI 快照复跑 `scripts/real_check.py`。所有样本均为自备合成样本或公开 UCI 快照，**不是平台正式案例**；数据、注入缺陷、基线实现与检查代码全部在包内公开，任何环境可复跑，不需要模型、网络或平台账号。
 
-两条条件跑同一套机械检查，全部实现、样本与注入缺陷公开在 `scripts/bench.py`，
-任何环境可复跑，不需要模型。
+## 一、v3 对照（2026-12-26）
 
-- **条件 A（基线）**：无 Skill 的一次性画图——跳过无法转 float 的行，直接
-  scatter 输出一张 PNG。不读工单、不清洗记账、不产映射、不写图注、不做核验。
-- **条件 B（本 Skill）**：`draw.py <csv> figure.json run1` → `verify.py <csv> run1`
-  全流程，按工单清洗、逐行记账、源行映射、发表级导出与独立核验。
+### 协议
 
-## 样本（全部为自备合成样本，与平台正式案例无关）
+- **基线**：无 Skill 的一次性画图——跳过无法转 float 的行，只用 Matplotlib 画一张 100 dpi PNG；不清洗记账、不产映射、不写图注、不做独立核验（`bench_v3.py` 内三份 `baseline_*` 函数）。
+- **本 Skill**：`profile_data.py` 可选选型；`panels.py`/`heatmap.py`/`scatter.py` 按配置清洗与渲染；再运行同名 `verify_*` 独立核验。每个样本重复渲染两次比对产物字节一致性（不比较含时间戳的 `run.json`）。
 
-| 样本 | 内容 |
+### 样本（`scripts/bench_v3.py` 内生成，与平台正式案例无关）
+
+| 样本 | 内容与注入缺陷 |
 |---|---|
-| `example.csv`（21 行，随包） | 2 排除 + 1 重复；3 组各 6 点（compare） |
-| `compare150.csv`（150 行，bench 内生成） | 注入 2 缺失、1 同值重复、1 键冲突、1 格式错、1 离群、1 越界（compare） |
-| `scatter80.csv`（80 行，bench 内生成） | 注入 1 缺失 x、1 缺失 y、1 越界 x（scatter 分支） |
-| `s4.db`（bench 内生成） | `example.csv` 镜像进只读 SQLite，验证同数据分支一致 |
+| `wide_iris.csv`（92 行，3 组，4 测量） | 3 组×30 基线行 + 整行重复 1 行（`equal_first` 排除）+ 未映射组 1 行；注入 `m1` 缺失 `NA`、`m2` 缺失空串与 `?`、`m3` 非法 `#ERR`、`m3` IQR 极端值 30（保留并标记）、`m4=0` 对数非正、`m2=-2` 低于物理下限 |
+| `wine_corr.csv`（71 行，8 变量） | 7 个连续变量（其中 `v4` 含一个极端值造成 \|r−rho\|>0.15）+ 常量列 `const`；注入 4 个缺失、1 个非法 `#ERR`、1 条整行重复（`review` 保留并标记） |
+| `concrete_xy.csv`（121 行，x/y） | 对数 x + 线性 y（真实幂律关系加噪）；注入 x 缺失、x=-5（对数非正）、x=1000（超物理上限）、y 缺失、y 极端值、1 条整行重复（`review` 保留） |
 
-## 检查项
+### 检查项（共 39 项）
 
-c1 工单落实（表头、单位、图注）；c2 清洗记账（每行 keep/exclude+flags）；
-c3 行级溯源（映射 ∪ 排除 = 全部源行）；c4 图上标记与源值逐点一致；
-c5 汇总位置（中位数/Q1/Q3 独立重算）；c6 发表级导出（PDF+SVG+PNG+灰度校样，
-PNG ≥300 dpi）；c7 图注数字与映射同源；c8 独立核验；c9 复跑逐字节一致；
-c10 CSV 与 SQLite 同数据成图一致。scatter 不画汇总时 c5 记为不适用；
-数据库样本 c1/c2 记为不适用（输入不是 CSV）。
+- `wide_iris.csv`（10 项）：`p1` 工单/单位进图注；`p2` 行级清洗记账（缺失/非法/低于下限/对数非正/未映射组/重复/IQR 旗标）；`p3` 每行去向与面板成员追踪；`p4` SVG 逐点几何核验；`p5` 独立线性分位数复核；`p6` 面板字母、标签、单位与每组 n；`p7` PDF/SVG/PNG/灰度与字体（≥300 dpi、`/FontFile2`、无 `/Type3`）；`p8` 灰度模式 L 与 accessibility 报告；`p9` 图注说明 IQR 非 CI、记录数、排除数、重复处理；`p10` 两次运行 SVG/PNG/mapping/rows/caption 逐字节一致。
+- `wine_corr.csv`（10 项）：`h1` 变量顺序与 28 对；`h2` 清洗记账与 `n_excluded`；`h3` 逐对成对完整 n；`h4` 独立重算 Pearson r、Fisher z 95% CI、双侧 p、Holm 校正、Spearman rho；`h5` 固定 −1..+1 色阶与色标；`h6` 36 个下三角单元（含对角线）fill/文字/gid/n/a/常量列；`h7` 非线性/异常对触发 `|r−rho|>0.15` 黑点标记；`h8` 图注方法、n 范围、重复处理、描述性声明；`h9` 导出、字体、灰度与 accessibility；`h10` 复跑一致。
+- `concrete_xy.csv`（9 项）：`s1` 轴标/单位/log10 声明；`s2` 清洗与对数非正/超限/缺失/重复标记；`s3` 117/121 绘制数与核验；`s4` 独立重算绘图尺度 OLS 斜率、截距、slope CI、R² 与图注统计量；`s5` SVG 趋势线/CI 带几何；`s6` 图注说明 95% 均值响应 CI 非预测区间、斜率单位 per log10、重复保留、p<0.001；`s7` 导出与字体；`s8` accessibility；`s9` 复跑一致。
+- 额外 10 项：`db_branch_panels`（SQLite 与 CSV 成图逐字节一致且验证通过）；`show_box_verified`（`show_box: true` 箱线四角/须/帽/中位线与图注通过核验）；`profile_wide_top`/`profile_corr_top`/`profile_xy_top`（三套推荐首名分别为 panels/heatmap/scatter，且不推荐饼图）；`profile_placeholder_guard`（草稿 `REPLACE_ME_UNIT` 被渲染脚本拒绝）；`tamper_panels_caught`、`tamper_heatmap_caught`、`tamper_scatter_caught`、`tamper_box_caught`（改动一个 SVG 点/热图格顶点/箱线角点并同步更新 `run.json` 哈希后，几何核验仍失败）。
 
-## 结果（2026-12-21，云主机，Python 3.12.11）
+### 结果（云主机，Python 3.12.11 / Matplotlib 3.11.0 / NumPy 1.26.4 / Pillow 10.4.0）
 
-| 样本 | 基线 | 本 Skill | 本 Skill 用时 |
-|---|---|---|---|
-| example.csv（compare） | 1/9 | **9/9** | 5.83 s |
-| compare150.csv | 1/9 | **9/9** | 5.12 s |
-| scatter80.csv（scatter 分支） | 1/8 | **8/8** | 3.93 s |
-| s4.db（SQLite 分支） | — | **9/9**（含 c10 逐字节一致） | 5.05 s |
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| wide_iris.csv（92 行，4 面板，注入缺失/非法/越界/重复/对数非正/极端值） | 1/10（仅复跑确定） | **10/10** |
+| wine_corr.csv（71 行，8 变量含常量与非线性） | 1/10 | **10/10** |
+| concrete_xy.csv（121 行，log10 x + OLS） | 1/9 | **9/9** |
+| 额外 10 项（SQLite、box、profile、tamper） | 0/10 | **10/10** |
+| **合计** | **3/39** | **39/39** |
 
-适用项合计：基线 3/26 → 本 Skill **35/35**。基线只有"复跑确定"一项通过；
-工单落实、清洗记账、行级溯源、逐点核验、汇总位置、发表级导出、图注同源与
-独立核验均为本 Skill 独有。
+原始值：`assets/bench_v3_report.json`。基线只有三个样本各自的“复跑一致”通过（基线 PNG 本身可复现）；工单信息、逐行清洗、独立重算、发表级导出、图注同源、无障碍与篡改检测均为本 Skill 独有。复跑：
+
+```sh
+python3 -B scripts/bench_v3.py --out _bench_v3
+```
+
+## 二、旧版单面板对照（2026-12-21，保留）
+
+- **协议**：`scripts/bench.py` 对同一套 10 项机械检查跑两条条件；基线为“跳过非数值行、一次性 scatter 出 100 dpi PNG”，本 Skill 为 `draw.py` + `verify.py`。
+- **样本**：`example.csv`（21 行，3 组，18 保留）；`compare150.csv`（150 行，注入缺失/同值重复/键冲突/格式错/离群/越界）；`scatter80.csv`（80 行，注入缺失 x/y 与越界 x）；`s4.db`（`example.csv` 镜像只读 SQLite）。
+- **结果**：
+
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| example.csv（compare） | 1/9 | **9/9** |
+| compare150.csv（compare） | 1/9 | **9/9** |
+| scatter80.csv（scatter） | 1/8 | **8/8** |
+| s4.db（SQLite 同数据分支） | —（基线仅读 CSV） | **8/8 适用项全过**（c10 表明与 CSV 分支逐字节一致） |
+| **合计** | **3/34** | **34/34** |
+
+原始值：`assets/bench_report.json`。复跑：`python3 -B scripts/bench.py --out _bench`。
+
+## 三、公开 UCI 快照复跑（2026-12-26）
+
+`scripts/real_check.py --raw-dir <目录含 bezdekIris.data, wine.data, concrete.csv> --out <新目录>` 将原始文件规范化为带表头 CSV（并镜像 Iris SQLite），运行五条管线及独立核验；**不包含任何平台案例或预写答案**。
+
+| 管线 | 输入 | 结果 |
+|---|---|---|
+| Iris panels CSV | 150 行×5 列，3 个物种 | 4 面板；149 行保留、1 条整行重复按 `equal_first` 排除；核验通过 |
+| Iris panels SQLite | 同数据入 `iris` 表 | 4 面板；149 行；SVG 与 CSV 分支逐字节一致；核验通过 |
+| Wine panels | 178 行×14 列，3 个类别 | 13 面板×3 组；178 行全部保留；核验通过 |
+| Wine heatmap | 178 行×13 变量（`equal_first`，无重复） | 91 个下三角单元、78 对；1 个标记对（`color_intensity`–`magnesium`：r=0.19995，Spearman rho=0.35703，\|r−rho\|>0.15；Holm p=0.18629）；核验通过 |
+| Concrete scatter | 1030 行，x=龄期（log10），y=强度（线性），OLS | 1030 点；25 条整行重复按 `review` 保留并记录；斜率 17.827 MPa/log10(day)，95% CI 16.180–19.475，R²=0.30491，r=0.55218，p=2.90e-83；核验通过 |
+
+关键交叉核对（与独立实现一致）：Wine `total_phenols`–`flavanoids` r=0.8645635001、p=1.75583895259e-54、Holm p=1.36955438302e-52；`color_intensity`–`hue` r=-0.5218131932、p=8.07500842998e-14、Holm p=5.41025564809e-12。原始哈希与全部字段见 `assets/real_check_report.json`；原始文件 SHA-256：`bezdekIris.data` `0fed2a99…7f97dc`、`wine.data` `6be6b120…6aea659`、`concrete.csv` `6f8164f0…e8e29c6`。复跑需要用户自行从 UCI 下载同名原始文件；包内不携带原始数据或平台案例。
 
 ## 边界
 
-- 合成样本与平台 3 个正式案例无关；不声称任何正式分数，正式增益由平台统一对照。
-- 基线是对"无 Skill 一次性画图"的机械模拟，不代表平台基础 Agent 的真实输出。
-- 分位数用线性插值重算并与 mapping.json 对比；核验不证明科学口径正确，仍需
-  人工确认刻度与图注语义。
+- 所有合成样本与公开 UCI 快照均不冒充平台 3 个正式案例；不声称任何平台得分，正式增益由平台统一对照。
+- 基线是对“无 Skill 一次性画图”的机械模拟，不代表平台基础 Agent 的真实输出。
+- 分位数用 `statistics.quantiles(method="inclusive")` 独立重算；热图 p/Holm、OLS 与趋势网格均独立重算。核验不证明科学口径正确，仍需人工确认刻度、图注与模型假设。
 - 复跑两次产物中 `run.json` 含时间戳，确定性比对只覆盖图件与数据产物。
-
-## 复跑
-
-```sh
-python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
-```

@@ -1,0 +1,164 @@
+{
+ "protocol": "naive one-shot plot vs panels/heatmap/scatter pipelines; 0 model calls; synthetic fixtures",
+ "samples": [
+  {
+   "name": "wide_iris.csv: 92 rows, 3 groups, 4 panels, injected faults",
+   "baseline": {
+    "secs": 0.543,
+    "checks": {
+     "p1_workorder_units": false,
+     "p2_cleaning_accounted": false,
+     "p3_per_row_trace": false,
+     "p4_marks_match_source": false,
+     "p5_summary_quantiles": false,
+     "p6_panel_labels_units": false,
+     "p7_pub_exports": false,
+     "p8_grayscale_access": false,
+     "p9_caption_meaning": false,
+     "p10_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "secs": null,
+    "verify": "verified 4 panels, 90 source rows, 3 groups, positions, quantiles, exports, fonts, hashes",
+    "err": "",
+    "checks": {
+     "p1_workorder_units": true,
+     "p2_cleaning_accounted": true,
+     "p3_per_row_trace": true,
+     "p4_marks_match_source": true,
+     "p5_summary_quantiles": true,
+     "p6_panel_labels_units": true,
+     "p7_pub_exports": true,
+     "p8_grayscale_access": true,
+     "p9_caption_meaning": true,
+     "p10_rerun_deterministic": true
+    }
+   }
+  },
+  {
+   "name": "wine_corr.csv: 71 rows, 8 variables incl constant, nonlinear pair",
+   "baseline": {
+    "secs": 0.095,
+    "checks": {
+     "h1_workorder_labels": false,
+     "h2_cleaning_accounted": false,
+     "h3_pairwise_n": false,
+     "h4_r_ci_holm": false,
+     "h5_fixed_scale_colorbar": false,
+     "h6_annotations_cells": false,
+     "h7_flag_nonlinearity": false,
+     "h8_caption_methods": false,
+     "h9_exports_access": false,
+     "h10_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "verify": "verified 36 cells, 28 pairs, 4 flags, correlations/Holm, geometry, fonts, hashes",
+    "err": "",
+    "checks": {
+     "h1_workorder_labels": true,
+     "h2_cleaning_accounted": true,
+     "h3_pairwise_n": true,
+     "h4_r_ci_holm": true,
+     "h5_fixed_scale_colorbar": true,
+     "h6_annotations_cells": true,
+     "h7_flag_nonlinearity": true,
+     "h8_caption_methods": true,
+     "h9_exports_access": true,
+     "h10_rerun_deterministic": true
+    }
+   }
+  },
+  {
+   "name": "concrete_xy.csv: 121 rows, log10 x, OLS+CI, injected faults",
+   "baseline": {
+    "secs": 0.076,
+    "checks": {
+     "s1_workorder_axes": false,
+     "s2_cleaning_log_guard": false,
+     "s3_trace_verify": false,
+     "s4_ols_stats": false,
+     "s5_band_line_geometry": false,
+     "s6_caption_meaning": false,
+     "s7_exports_fonts": false,
+     "s8_accessibility": false,
+     "s9_rerun_deterministic": true
+    }
+   },
+   "skill": {
+    "verify": "verified 117 points, 1 groups, trend ok , geometry, OLS, exports, fonts, hashes",
+    "err": "",
+    "checks": {
+     "s1_workorder_axes": true,
+     "s2_cleaning_log_guard": true,
+     "s3_trace_verify": true,
+     "s4_ols_stats": true,
+     "s5_band_line_geometry": true,
+     "s6_caption_meaning": true,
+     "s7_exports_fonts": true,
+     "s8_accessibility": true,
+     "s9_rerun_deterministic": true
+    }
+   }
+  }
+ ],
+ "extra_checks": {
+  "db_branch_panels": true,
+  "show_box_verified": true,
+  "tamper_box_caught": true,
+  "profile_wide_top": true,
+  "profile_corr_top": true,
+  "profile_xy_top": true,
+  "profile_placeholder_guard": true,
+  "tamper_panels_caught": true,
+  "tamper_heatmap_caught": true,
+  "tamper_scatter_caught": true
+ },
+ "checks": [
+  "p1_workorder_units",
+  "p2_cleaning_accounted",
+  "p3_per_row_trace",
+  "p4_marks_match_source",
+  "p5_summary_quantiles",
+  "p6_panel_labels_units",
+  "p7_pub_exports",
+  "p8_grayscale_access",
+  "p9_caption_meaning",
+  "p10_rerun_deterministic",
+  "h1_workorder_labels",
+  "h2_cleaning_accounted",
+  "h3_pairwise_n",
+  "h4_r_ci_holm",
+  "h5_fixed_scale_colorbar",
+  "h6_annotations_cells",
+  "h7_flag_nonlinearity",
+  "h8_caption_methods",
+  "h9_exports_access",
+  "h10_rerun_deterministic",
+  "s1_workorder_axes",
+  "s2_cleaning_log_guard",
+  "s3_trace_verify",
+  "s4_ols_stats",
+  "s5_band_line_geometry",
+  "s6_caption_meaning",
+  "s7_exports_fonts",
+  "s8_accessibility",
+  "s9_rerun_deterministic",
+  "db_branch_panels",
+  "show_box_verified",
+  "tamper_box_caught",
+  "profile_wide_top",
+  "profile_corr_top",
+  "profile_xy_top",
+  "profile_placeholder_guard",
+  "tamper_panels_caught",
+  "tamper_heatmap_caught",
+  "tamper_scatter_caught"
+ ],
+ "totals": {
+  "baseline_pass": 3,
+  "skill_pass": 39,
+  "total_checks": 39
+ }
+}
