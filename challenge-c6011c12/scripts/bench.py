@@ -528,6 +528,386 @@ def bench_v6(out: Path):
         pass
     return ch
 
+
+def bench_v7(out: Path):
+    # v7: full-text tspan preservation, contract list schemas, strict placeholders,
+    # asset-count expectations, PNG palette/edge restyle, unified delivery manifest
+    # + result backfill, inventory hints and series asset audit.  All synthetic.
+    import copy
+    import xml.etree.ElementTree as E
+    ch = {k: False for k in [
+        "v7a_tspan_compose_text", "v7b_contract_list_names", "v7c_stylecheck_attrs",
+        "v7d_compose_expect_counts", "v7e_pngrestyle_antialias", "v7f_pngrestyle_guard",
+        "v7g_deliver_manifest_result", "v7h_deliver_unresolved", "v7i_deliver_restyle_only",
+        "v7j_series_asset_audit", "v7k_inventory_hints", "v7l_deliver_copied_build"]}
+    v7 = out / "v7"
+    v7.mkdir(parents=True, exist_ok=True)
+
+    def run(*args):
+        return subprocess.run([sys.executable, "-B"] + [str(a) for a in args],
+                              capture_output=True, text=True)
+
+    # ---------- a) tspan text preserved / guarded in compose ----------
+    td = v7 / "tspan"; td.mkdir()
+    (td / "base.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">'
+        '<rect width="300" height="180" fill="#FFFFFF"/>'
+        '<g id="old-node"><circle cx="60" cy="70" r="28" fill="#999999"/>'
+        '<text id="old-label" x="60" y="120" font-family="Arial" font-size="16" fill="#1F2937">Old <tspan font-weight="700">label</tspan></text></g>'
+        '<text id="subtitle" x="220" y="30" font-family="Arial" font-size="16" fill="#1F2937">Keep <tspan>me</tspan></text></svg>',
+        encoding="utf8")
+    (td / "lens.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#4E79A7"/></svg>',
+        encoding="utf8")
+    ts = {"case_id": "v7-tspan", "style": {"font": "Arial", "size": 16, "weight": 400,
+          "ink": "#1F2937", "paper": "#FFFFFF"}, "base": "base.svg", "output": "fig1",
+          "ops": [{"id": "lens", "asset": "lens", "role": "lens", "file": "lens.svg",
+                   "bbox": [180, 45, 80, 80], "label": "Lens", "replace_id": "old-node",
+                   "keep_ids": ["old-label"], "source": "fixture"}]}
+    (td / "spec.json").write_text(json.dumps(ts, indent=1), encoding="utf8")
+    pt = run(ROOT / "compose.py", td / "spec.json", td / "ok")
+    bad = copy.deepcopy(ts); bad["ops"][0]["keep_ids"] = []
+    (td / "spec_bad.json").write_text(json.dumps(bad, indent=1), encoding="utf8")
+    ptb = run(ROOT / "compose.py", td / "spec_bad.json", td / "bad")
+    pinv = run(ROOT / "inventory.py", td, td / "inv.json")
+    try:
+        root = E.fromstring((td / "ok" / "fig1.svg").read_bytes())
+        texts = [" ".join("".join(el.itertext()).split()) for el in root.iter()
+                 if el.tag.split("}")[-1] == "text"]
+        reg = json.loads((td / "ok" / "compose_registry.json").read_text(encoding="utf8"))
+        inv = json.loads((td / "inv.json").read_text(encoding="utf8"))
+        base_inv = [f for f in inv["files"] if f["path"] == "base.svg"][0]
+        ch["v7a_tspan_compose_text"] = (
+            pt.returncode == 0 and ptb.returncode != 0 and
+            texts == ["Old label", "Keep me", "Lens"] and
+            reg["figures"]["fig1"]["original_text_count"] == 2 and
+            "Old label" in reg["figures"]["fig1"]["original_texts"] and
+            "Old label" in base_inv.get("texts", []) and ptb.stderr.find("Old label") >= 0)
+    except Exception:
+        pass
+
+    # ---------- b) contract list-of-field-names + required dict ----------
+    cd = v7 / "contract"; cd.mkdir()
+    (cd / "fig.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf8")
+    (cd / "style.json").write_text("{}", encoding="utf8")
+    case_b = {"case_id": "v7-list", "output_contract": ["case_id", "figures", "style_config"]}
+    (cd / "case_list.json").write_text(json.dumps(case_b), encoding="utf8")
+    res_b = {"case_id": "v7-list", "figures": "fig.svg", "style_config": "style.json"}
+    (cd / "result_ok.json").write_text(json.dumps(res_b), encoding="utf8")
+    res_bad = dict(res_b); res_bad.pop("figures")
+    (cd / "result_missing.json").write_text(json.dumps(res_bad), encoding="utf8")
+    p_b = run(ROOT / "contract.py", cd / "case_list.json", cd / "result_ok.json",
+              "--output-dir", cd, "--strict", "--report", cd / "rep.json")
+    p_bad = run(ROOT / "contract.py", cd / "case_list.json", cd / "result_missing.json",
+                "--output-dir", cd)
+    p_sc = run(ROOT / "contract.py", cd / "case_list.json", "--scaffold", cd / "scaf.json")
+    # strict must reject null placeholder
+    (cd / "result_null.json").write_text(json.dumps({"case_id": "v7-list", "figures": None,
+                                                      "style_config": "style.json"}), encoding="utf8")
+    p_null = run(ROOT / "contract.py", cd / "case_list.json", cd / "result_null.json",
+                 "--output-dir", cd, "--strict")
+    # required as dict
+    case_d = {"case_id": "v7-list", "output_contract": {"type": "object",
+              "required": {"case_id": {"type": "string"}, "style_config": {"type": "string"}}}}
+    (cd / "case_dict.json").write_text(json.dumps(case_d), encoding="utf8")
+    p_dict = run(ROOT / "contract.py", cd / "case_dict.json", cd / "result_ok.json",
+                 "--output-dir", cd)
+    try:
+        rep = json.loads((cd / "rep.json").read_text(encoding="utf8"))
+        scaf = json.loads((cd / "scaf.json").read_text(encoding="utf8"))
+        ch["v7b_contract_list_names"] = (
+            p_b.returncode == 0 and rep["passed"] and p_bad.returncode != 0 and
+            p_sc.returncode == 0 and set(scaf) == {"case_id", "figures", "style_config"} and
+            p_null.returncode != 0 and p_dict.returncode == 0)
+    except Exception:
+        pass
+
+    # ---------- c) stylecheck enforces font-style / text-anchor ----------
+    sd = v7 / "scattrs"; sd.mkdir()
+    (sd / "fig.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">'
+        '<text x="5" y="20" font-family="Arial" font-size="14" font-style="italic" '
+        'text-anchor="start" fill="#1F2937">X</text></svg>', encoding="utf8")
+    (sd / "style_bad.json").write_text(json.dumps(
+        {"font-style": ["normal"], "text-anchor": ["middle"]}), encoding="utf8")
+    (sd / "style_ok.json").write_text(json.dumps(
+        {"font-style": ["italic"], "text-anchor": ["start"]}), encoding="utf8")
+    p_sb = run(ROOT / "stylecheck.py", sd, sd / "sb.json", sd / "style_bad.json")
+    p_so = run(ROOT / "stylecheck.py", sd, sd / "so.json", sd / "style_ok.json")
+    try:
+        js = json.loads((sd / "sb.json").read_text(encoding="utf8"))
+        attrs = {i[1] for i in js["issues"]}
+        tok = js["figures"][0]["tokens"]
+        ch["v7c_stylecheck_attrs"] = (
+            p_sb.returncode != 0 and p_so.returncode == 0 and
+            attrs == {"font-style", "text-anchor"} and
+            tok["font-style"] == ["italic"] and tok["text-anchor"] == ["start"])
+    except Exception:
+        pass
+
+    # ---------- d) compose expected asset counts ----------
+    ex = copy.deepcopy(ts)
+    ex["expect"] = {"counts": {"lens": 1}, "required": ["lens"]}
+    (td / "expect_ok.json").write_text(json.dumps(ex, indent=1), encoding="utf8")
+    ex_bad = copy.deepcopy(ts); ex_bad["expect"] = {"counts": {"lens": 2}}
+    (td / "expect_bad.json").write_text(json.dumps(ex_bad, indent=1), encoding="utf8")
+    p_eo = run(ROOT / "compose.py", td / "expect_ok.json", td / "eok")
+    p_eb = run(ROOT / "compose.py", td / "expect_bad.json", td / "ebad")
+    try:
+        ereg = json.loads((td / "eok" / "compose_registry.json").read_text(encoding="utf8"))
+        rec = ereg["figures"]["fig1"]
+        ch["v7d_compose_expect_counts"] = (
+            p_eo.returncode == 0 and p_eb.returncode != 0 and
+            "asset count mismatch for lens" in p_eb.stderr and
+            rec["asset_counts"] == {"lens": 1} and rec["expect"]["counts"]["lens"] == 1)
+    except Exception:
+        pass
+
+    # ---------- e/f) PNG palette + anti-alias restyle ----------
+    pr = v7 / "pngrestyle"; (pr / "in").mkdir(parents=True)
+    (pr / "src.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="130" viewBox="0 0 220 130">'
+        '<rect width="220" height="130" fill="#FFFFFF"/>'
+        '<circle cx="70" cy="65" r="38" fill="#D62728"/>'
+        '<text x="125" y="70" font-family="Arial" font-size="18" fill="#111111">Label</text></svg>',
+        encoding="utf8")
+    try:
+        series.render(pr / "src.svg", pr / "in" / "figA.png")
+        (pr / "map.json").write_text(json.dumps(
+            {"colors": {"#D62728": "#1F77B4"}, "paper": "#FFFFFF"}), encoding="utf8")
+        (pr / "style.json").write_text(json.dumps(
+            {"fill": ["#FFFFFF", "#1F77B4", "#111111"], "paper": "#FFFFFF"}), encoding="utf8")
+        p_pr = run(ROOT / "pngrestyle.py", pr / "in", pr / "out", pr / "map.json",
+                   "--style", pr / "style.json")
+        from PIL import Image
+        import numpy as np
+        a = np.array(Image.open(pr / "in" / "figA.png").convert("RGBA"))
+        b = np.array(Image.open(pr / "out" / "figA.png").convert("RGBA"))
+        rep = json.loads((pr / "out" / "pngrestyle_report.json").read_text(encoding="utf8"))
+        fr = rep["files"][0]
+        center = b[65, 70, :3].tolist()
+        reddish_in = int(((a[..., 0] > 150) & (a[..., 1] < 90) & (a[..., 2] < 90)).sum())
+        reddish_out = int(((b[..., 0] > 150) & (b[..., 1] < 90) & (b[..., 2] < 90)).sum())
+        ch["v7e_pngrestyle_antialias"] = (
+            p_pr.returncode == 0 and a.shape == b.shape and
+            max(abs(center[i] - [31, 119, 180][i]) for i in range(3)) <= 2 and
+            bool((a[..., 3] == b[..., 3]).all()) and reddish_in > 100 and reddish_out == 0 and
+            fr["exact_pixels"] > 3000 and 50 < fr["edge_pixels"] < 2000 and
+            fr["changed_pixels"] == fr["exact_pixels"] + fr["edge_pixels"] and
+            rep["targets_not_in_style"] == [] and
+            all(x["rgb"] != "#1F77B4" for x in fr.get("top_remaining_colours", [])))
+        (pr / "badmap.json").write_text(json.dumps({"colors": {"#123456": "#654321"}}), encoding="utf8")
+        p_bad = run(ROOT / "pngrestyle.py", pr / "in", pr / "badout", pr / "badmap.json")
+        ch["v7f_pngrestyle_guard"] = (
+            p_bad.returncode != 0 and "no pixels matched" in p_bad.stderr and
+            not (pr / "badout" / "figA.png").exists())
+    except Exception:
+        pass
+
+    # ---------- g/l) unified deliver: manifest, mapping, style, contact sheet, result ----------
+    dd = v7 / "deliver"; dd.mkdir()
+    (dd / "base.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">'
+        '<rect width="300" height="180" fill="#FFFFFF"/>'
+        '<g id="old-node"><circle cx="60" cy="70" r="28" fill="#999999"/>'
+        '<text id="keep-label" x="60" y="120" font-family="Arial" font-size="16" fill="#1F2937">Old <tspan>label</tspan></text></g>'
+        '<text id="subtitle" x="220" y="30" font-family="Arial" font-size="16" fill="#1F2937">Protected <tspan>subtitle</tspan></text></svg>',
+        encoding="utf8")
+    (dd / "lens.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        '<circle cx="32" cy="32" r="24" fill="#4E79A7"/></svg>', encoding="utf8")
+    style_d = {"font": "Arial", "size": 16, "weight": 400, "ink": "#1F2937", "paper": "#FFFFFF"}
+    fspec = {"case_id": "v7-deliver", "style": style_d, "figures": [
+        {"base": "base.svg", "output": "fig1", "expect": {"counts": {"lens": 1}},
+         "ops": [{"id": "lens", "asset": "lens", "role": "lens", "file": "lens.svg",
+                  "bbox": [180, 45, 80, 80], "label": "Lens", "replace_id": "old-node",
+                  "keep_ids": ["keep-label"], "source": "fixture"}]},
+        {"base": "base.svg", "output": "fig2", "expect": {"counts": {"lens": 1}},
+         "ops": [{"id": "lens2", "asset": "lens", "role": "lens", "file": "lens.svg",
+                  "bbox": [180, 45, 80, 80], "label": "Lens", "replace_id": "old-node",
+                  "keep_ids": ["keep-label"], "source": "fixture"}]}]}
+    (dd / "spec.json").write_text(json.dumps(fspec, indent=1), encoding="utf8")
+    build = dd / "build"
+    p_build = run(ROOT / "compose.py", dd / "spec.json", build)
+    case_d = {"case_id": "v7-deliver", "output_contract": {
+        "type": "object", "required": ["case_id", "figures", "style_config",
+                                        "asset_mapping", "manifest", "summary", "status"],
+        "properties": {
+            "case_id": {"type": "string"},
+            "figures": {"type": "array", "items": {"type": "object", "required": [
+                "id", "svg", "png", "labels", "assets_used", "objects", "width", "height"],
+                "properties": {"id": {"type": "string"}, "svg": {"type": "string"},
+                    "png": {"type": "string"}, "labels": {"type": "array", "items": {"type": "string"}},
+                    "assets_used": {"type": "array", "items": {"type": "string"}},
+                    "objects": {"type": "array", "items": {"type": "string"}},
+                    "width": {"type": "number"}, "height": {"type": "number"}}}},
+            "style_config": {"type": "string"}, "asset_mapping": {"type": "string"},
+            "manifest": {"type": "string"}, "summary": {"type": "string"},
+            "status": {"type": "string", "enum": ["complete", "partial"]}}}}
+    (dd / "case.json").write_text(json.dumps(case_d, indent=1), encoding="utf8")
+    p_del = run(ROOT / "deliver.py", dd / "case.json", build, "--status", "complete")
+    try:
+        res = json.loads((build / "result.json").read_text(encoding="utf8"))
+        man = json.loads((build / "series_manifest.json").read_text(encoding="utf8"))
+        am = json.loads((build / "asset_mapping.json").read_text(encoding="utf8"))
+        sc = json.loads((build / "style_config.json").read_text(encoding="utf8"))
+        repd = json.loads((build / "deliver_report.json").read_text(encoding="utf8"))
+        ch["v7g_deliver_manifest_result"] = (
+            p_build.returncode == 0 and p_del.returncode == 0 and repd["contract"]["passed"] and
+            len(man["figures"]) == 2 and len(res["figures"]) == 2 and
+            res["figures"][0]["labels"] == ["Old label", "Protected subtitle", "Lens"] and
+            res["figures"][0]["assets_used"] == ["lens"] and
+            res["figures"][0]["objects"] == ["lens"] and
+            res["figures"][0]["width"] == 300 and res["figures"][0]["height"] == 180 and
+            res["manifest"] == "series_manifest.json" and
+            am["assets"]["lens"]["placements"] == 2 and
+            am["counts_by_figure"]["fig1"]["lens"] == 1 and
+            am["counts_by_figure"]["fig2"]["lens"] == 1 and
+            sc["style_consistent"] and sc["style"]["font"] == "Arial" and
+            sc["observed_tokens"]["fill"] and
+            (build / "series_contact_sheet.png").exists() and
+            man["checks"]["asset_issues"] == [])
+    except Exception:
+        pass
+
+    # h) unknown required field must stay unresolved and fail
+    case_u = copy.deepcopy(case_d)
+    case_u["output_contract"]["required"].append("novel_theory")
+    case_u["output_contract"]["properties"]["novel_theory"] = {"type": "string"}
+    (dd / "case_unresolved.json").write_text(json.dumps(case_u, indent=1), encoding="utf8")
+    p_du = run(ROOT / "deliver.py", dd / "case_unresolved.json", build,
+               "--status", "complete")
+    try:
+        repu = json.loads((build / "deliver_report.json").read_text(encoding="utf8"))
+        resu = json.loads((build / "result.json").read_text(encoding="utf8"))
+        ch["v7h_deliver_unresolved"] = (
+            p_du.returncode != 0 and "$.novel_theory" in repu["unresolved_required"] and
+            "novel_theory" not in resu)  # not fabricated; prior non-empty fields preserved
+    except Exception:
+        pass
+
+    # i) restyle-only delivery, contract as top-level list of names
+    rd = v7 / "restyle_deliver"; (rd / "in").mkdir(parents=True)
+    for name, word in (("figA", "Alpha"), ("figB", "Beta")):
+        (rd / "in" / (name + ".svg")).write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120">'
+            '<rect width="240" height="120" fill="#FFFFFF"/>'
+            '<circle cx="60" cy="60" r="26" fill="#FF0000"/>'
+            f'<text x="120" y="65" font-family="Times New Roman" font-size="14" fill="#FF0000">{word} <tspan>label</tspan></text></svg>',
+            encoding="utf8")
+    rmap = {"colors": {"#FF0000": "#1F2937"}, "font_family": "Arial", "font_size": {"14px": "16"}}
+    (rd / "map.json").write_text(json.dumps(rmap), encoding="utf8")
+    (rd / "style.json").write_text(json.dumps(
+        {"fill": ["#FFFFFF", "#1F2937"], "stroke": ["#1F2937"], "font-family": ["Arial"],
+         "font-size": ["16"]}), encoding="utf8")
+    p_rst = run(ROOT / "restyle.py", rd / "in", rd / "out", rd / "map.json",
+                "--style", rd / "style.json")
+    case_i = {"case_id": "v7-restyle",
+              "output_contract": ["case_id", "figures", "style_config", "asset_mapping", "status"]}
+    (rd / "case.json").write_text(json.dumps(case_i), encoding="utf8")
+    p_rd = run(ROOT / "deliver.py", rd / "case.json", rd / "out", "--status", "complete")
+    try:
+        resi = json.loads((rd / "out" / "result.json").read_text(encoding="utf8"))
+        mani = json.loads((rd / "out" / "series_manifest.json").read_text(encoding="utf8"))
+        ami = json.loads((rd / "out" / "asset_mapping.json").read_text(encoding="utf8"))
+        repi = json.loads((rd / "out" / "deliver_report.json").read_text(encoding="utf8"))
+        ch["v7i_deliver_restyle_only"] = (
+            p_rst.returncode == 0 and p_rd.returncode == 0 and repi["contract"]["passed"] and
+            resi["figures"] == ["figA.svg", "figB.svg"] and
+            resi["style_config"] == "style_config.json" and
+            resi["asset_mapping"] == "asset_mapping.json" and
+            resi["status"] == "complete" and len(mani["figures"]) == 2 and
+            [f["texts"] for f in mani["figures"]] == [["Alpha label"], ["Beta label"]] and
+            ami["total_placements"] == 0 and mani["checks"]["with_png_preview"] == 2)
+    except Exception:
+        pass
+
+    # j) series asset count audit (pass + fail)
+    sfx = v7 / "series_assets"; sfx.mkdir()
+    (sfx / "m_head.svg").write_text(MASTER_HEAD, encoding="utf8")
+    (sfx / "m_body.svg").write_text(MASTER_BODY, encoding="utf8")
+    plan_s = {"case_id": "v7-series",
+        "profile": {"style": {"size": 16, "icon": [64, 64], "line": 3, "gap": 6,
+                    "font": "DejaVu Sans", "weight": 600, "paper": "#FFFFFF",
+                    "ink": "#1A1A1A", "arrow": "#B22222"},
+                    "roles": {
+                      "head": {"asset": "a_head", "file": "m_head.svg", "source": "fixture", "meaning": "head"},
+                      "body": {"asset": "a_body", "file": "m_body.svg", "source": "fixture", "meaning": "body"}}},
+        "series": {"figures": 1, "total_nodes": 3, "asset_counts": {"a_head": 1, "a_body": 2}},
+        "figures": [{"id": "fs", "layout": "free", "count": 3, "canvas": [640, 360],
+            "nodes": [
+              {"id": "f1", "role": "head", "asset": "a_head", "xy": [110, 180], "evidence": "e1", "label": "Root"},
+              {"id": "f2", "role": "body", "asset": "a_body", "xy": [340, 100], "evidence": "e2", "label": "Branch A"},
+              {"id": "f3", "role": "body", "asset": "a_body", "xy": [340, 260], "evidence": "e3", "label": "Branch B"}],
+            "edges": [["f1", "f2"], ["f1", "f3"]]}]}
+    (sfx / "plan.json").write_text(json.dumps(plan_s, indent=1), encoding="utf8")
+    p_sbld = run(ROOT / "series.py", sfx / "plan.json", sfx / "build")
+    p_saud = run(ROOT / "series.py", sfx / "plan.json", sfx / "build", "--audit")
+    badp = copy.deepcopy(plan_s); badp["series"]["asset_counts"]["a_body"] = 1
+    (sfx / "bad.json").write_text(json.dumps(badp, indent=1), encoding="utf8")
+    p_sbad = run(ROOT / "series.py", sfx / "bad.json", sfx / "build", "--audit")
+    try:
+        sreg = json.loads((sfx / "build" / "registry.json").read_text(encoding="utf8"))
+        saud = json.loads((sfx / "build" / "audit.json").read_text(encoding="utf8"))
+        ch["v7j_series_asset_audit"] = (
+            p_sbld.returncode == 0 and p_saud.returncode == 0 and p_sbad.returncode != 0 and
+            "asset count drift: a_body" in p_sbad.stderr and
+            sreg["asset_counts"]["fs"] == {"a_body": 2, "a_head": 1} and
+            saud["asset_counts"] == {"a_body": 2, "a_head": 1})
+    except Exception:
+        pass
+
+    # k) inventory hints + nested text + contract list schema
+    idv = v7 / "inv"; idv.mkdir()
+    (idv / "case.json").write_text(json.dumps({
+        "case_id": "v7-inv",
+        "style_rules": {"palette": ["#1F2937", "#FFFFFF"], "font_family": "Arial"},
+        "objects_required": [{"id": "lens", "count": 2}],
+        "output_contract": ["case_id", "figures", "style_config"]}), encoding="utf8")
+    (idv / "task.md").write_text("统一风格：背景 #FFFFFF，字体 DejaVu Sans；对象 lens 共 2 个。", encoding="utf8")
+    (idv / "fig.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '<text x="1" y="5">Step <tspan font-weight="700">A</tspan></text></svg>', encoding="utf8")
+    p_inv = run(ROOT / "inventory.py", idv, idv / "inv.json")
+    try:
+        invj = json.loads((idv / "inv.json").read_text(encoding="utf8"))
+        fj = [f for f in invj["files"] if f["path"] == "case.json"][0]
+        sg = [f for f in invj["files"] if f["path"] == "fig.svg"][0]
+        hints = invj["hints"]
+        paths = [e["path"] for e in hints["json_fields"]]
+        ch["v7k_inventory_hints"] = (
+            p_inv.returncode == 0 and sg["texts"] == ["Step A"] and
+            fj.get("output_contract_fields") == ["case_id", "figures", "style_config"] and
+            "$.style_rules.palette" in paths and "$.objects_required" in paths and
+            {"#1F2937", "#FFFFFF"} <= set(hints["hex_colors"]) and
+            {"Arial", "DejaVu Sans"} <= set(hints["font_mentions"]))
+    except Exception:
+        pass
+
+    # l) delivery after copying only final artwork + passing build dir as --work
+    cp = dd / "copied_out"; cp.mkdir()
+    for name in ("fig1.svg", "fig1.png", "fig2.svg", "fig2.png"):
+        shutil.copy(build / name, cp / name)
+    shutil.copytree(build / "masters", cp / "masters")
+    # case without novel_theory; existing result.json copied to simulate platform rerun
+    p_cp = run(ROOT / "deliver.py", dd / "case.json", cp, "--work", build,
+               "--status", "complete")
+    try:
+        manc = json.loads((cp / "series_manifest.json").read_text(encoding="utf8"))
+        amc = json.loads((cp / "asset_mapping.json").read_text(encoding="utf8"))
+        repc = json.loads((cp / "deliver_report.json").read_text(encoding="utf8"))
+        ch["v7l_deliver_copied_build"] = (
+            p_cp.returncode == 0 and repc["contract"]["passed"] and
+            len(manc["figures"]) == 2 and amc["total_placements"] == 2 and
+            amc["assets"]["lens"]["placements"] == 2 and
+            manc["figures"][0]["provenance"]["registry_kind"] == "compose" and
+            manc["figures"][0]["texts"] == ["Old label", "Protected subtitle", "Lens"] and
+            repc["checks"]["asset_master_missing_in_output"] == [])
+    except Exception:
+        pass
+    return ch
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="_bench")
@@ -617,6 +997,10 @@ def main():
     report["v6_checks"] = v6
     report["v6_pass"] = sum(1 for v in v6.values() if v)
     report["v6_total"] = len(v6)
+    v7 = bench_v7(out)
+    report["v7_checks"] = v7
+    report["v7_pass"] = sum(1 for v in v7.values() if v)
+    report["v7_total"] = len(v7)
     (out / "bench_report.json").write_text(
         json.dumps(report, indent=1, ensure_ascii=False), encoding="utf8")
     print(json.dumps(totals, ensure_ascii=False))
@@ -624,9 +1008,12 @@ def main():
         bp = sum(1 for k in smp["applicable"] if smp["baseline"]["checks"].get(k))
         sp = sum(1 for k in smp["applicable"] if smp["skill"]["checks"].get(k))
         print(f"{smp['name'][:60]:60s}  base={bp}  skill={sp}  skill_secs={smp['skill']['secs']}")
-    print(json.dumps({"v6_pass": report["v6_pass"], "v6_total": report["v6_total"]}))
+    print(json.dumps({"v6_pass": report["v6_pass"], "v6_total": report["v6_total"],
+                      "v7_pass": report["v7_pass"], "v7_total": report["v7_total"]}))
     if report["v6_pass"] != report["v6_total"]:
         print("v6 failed:", [k for k, v in v6.items() if not v])
+    if report["v7_pass"] != report["v7_total"]:
+        print("v7 failed:", [k for k, v in v7.items() if not v])
 
 if __name__ == "__main__":
     main()

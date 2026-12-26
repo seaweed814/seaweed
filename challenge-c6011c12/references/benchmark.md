@@ -80,3 +80,27 @@ python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
 汇总：旧基准 22/22（基线在同一套 22 项上 4/22）+ v6 14/14 = 本 Skill 36/36。
 v6 检查的基线列为"不适用"（基线脚本没有这些阶段），不计入 4/22 分母。
 本基准仍为合成接口测试，不含平台隐藏案例与生图模型质量；边界见 SUBMISSION.md。
+
+## v7 扩展检查（2026-12-26，云主机 Python 3.12，Pillow、numpy、resvg-py 0.5.0）
+
+同一份 `scripts/bench.py --out <dir>` 在旧基准 22/22、v6 14/14 之外新增 12 项确定性检查（0 次模型调用），全部通过：
+
+| 编号 | 检查 | 验证内容 |
+|---|---|---|
+| v7a | tspan compose 文本 | 嵌套 `<tspan>` 文本被完整抽取/保护，替换不丢文本 |
+| v7b | contract 字段名列表 | `["case_id","figures",...]` 与 required 字典两种合同均能校验通过 |
+| v7c | stylecheck 新属性 | font-style/text-anchor/opacity 等属性偏离白名单被检出 |
+| v7d | compose expect 数量 | counts/min/max/required 正样本通过，缺量/超量被拒 |
+| v7e | pngrestyle 抗锯齿 | 红→蓝后红残影像素 0、中心精确变蓝、边缘像素计入、目标色在白名单 |
+| v7f | pngrestyle 守卫 | 不存在的源色映射非零退出且不留输出；无匹配不误伤文字边缘 |
+| v7g | deliver 全套交付 | manifest→mapping→style→contact sheet→result 回填且合同通过 |
+| v7h | deliver 未解析必填 | 未知必填不编造、保留已有字段、`--status complete` 非零退出 |
+| v7i | deliver 仅 restyle | 无反编译注册表时从 style/文本生成 manifest 与 result，字段名列表合同通过 |
+| v7j | series 素材审计 | 整册 `asset_counts`/`required`/`min` 与 registry 一致，漂移（a_body 2→1）被拒 |
+| v7k | inventory hints | 嵌套文本、带路径的 JSON 字段候选、HEX 色、字体提及（含无冒号写法） |
+| v7l | deliver 复制成稿 | 只复制最终 SVG/PNG+masters 并 `--work` 传入 build，仍正确匹配 compose 注册表 |
+
+汇总：旧基准 22/22 + v6 14/14 + v7 12/12 = 本 Skill 48/48。v7 的基线列不适用（基线无对应阶段）。
+另自备 3 图风格漂移 SVG 做端到端：inventory → restyle --style → stylecheck 0 off-style → 复制 masters → deliver（3 图 3 放置，style_source=输入 style.json）→ contract --strict 29 字段 0 warning。详见 SUBMISSION.md。
+本基准仍为合成接口测试，不含平台隐藏案例与生图模型质量；边界见 SUBMISSION.md。
+

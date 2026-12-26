@@ -23,13 +23,15 @@ import xml.etree.ElementTree as ET
 ATTRS = [
     ("fill", "color"), ("stroke", "color"), ("stroke-width", "num"),
     ("font-family", "font"), ("font-size", "num"), ("font-weight", "num"),
+    ("font-style", "word"), ("text-anchor", "word"),
     ("stroke-linecap", "word"), ("stroke-linejoin", "word"),
+    ("opacity", "num"), ("fill-opacity", "num"), ("stroke-opacity", "num"),
 ]
 COLOR_KEYS = {"fill", "stroke", "color", "stop-color", "flood-color"}
 FONT_KEYS = {"font-family"}
 NUM_KEYS = {"stroke-width", "font-size", "font-weight", "opacity",
             "fill-opacity", "stroke-opacity"}
-WORD_KEYS = {"stroke-linecap", "stroke-linejoin"}
+WORD_KEYS = {"stroke-linecap", "stroke-linejoin", "font-style", "text-anchor"}
 ALL_KEYS = COLOR_KEYS | FONT_KEYS | NUM_KEYS | WORD_KEYS
 
 NAMED = {

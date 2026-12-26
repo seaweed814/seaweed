@@ -13,6 +13,12 @@ resources:
     kind: resource
   - path: contract.py
     kind: resource
+  - path: svgtext.py
+    kind: resource
+  - path: pngrestyle.py
+    kind: resource
+  - path: deliver.py
+    kind: resource
   - path: inventory.py
     kind: resource
   - path: restyle.py
@@ -27,13 +33,17 @@ resources:
     kind: resource
 runtime:
   python: "3.10+"
-  entrypoint: series.py
+  entrypoint: SKILL.md
   brief: brief.py
   stylecheck: stylecheck.py
   restyle: restyle.py
   compose: compose.py
+  pngrestyle: pngrestyle.py
   contract: contract.py
   inventory: inventory.py
+  deliver: deliver.py
+  svgtext: svgtext.py
+  series: series.py
   benchmark: scripts/bench.py
   offline: true
   model_calls_in_scripts: 0

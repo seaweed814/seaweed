@@ -30,6 +30,7 @@ import xml.etree.ElementTree as ET
 
 import series
 import stylecheck as SC
+import svgtext
 
 def need(ok, msg):
     if not ok:
@@ -151,7 +152,7 @@ def _rewrite_decl_block(text, mapping, whitelist, unresolved, where, counts, cha
 def _rewrite_svg(path, mapping, whitelist, unresolved, file_changes):
     raw = path.read_text(encoding="utf-8")
     root = ET.fromstring(raw)
-    before_texts = [el.text for el in root.iter() if el.tag.split("}")[-1].lower() == "text"]
+    before_texts = svgtext.text_runs(root)
     counts = {}
     changes = []
 
@@ -180,7 +181,7 @@ def _rewrite_svg(path, mapping, whitelist, unresolved, file_changes):
             handle_element(child)
 
     handle_element(root)
-    after_texts = [el.text for el in root.iter() if el.tag.split("}")[-1].lower() == "text"]
+    after_texts = svgtext.text_runs(root)
     need(before_texts == after_texts, "text changed while restyling " + path.name)
     # Preserve default SVG namespace when parsing/writing.
     ET.register_namespace("", "http://www.w3.org/2000/svg")
@@ -215,7 +216,8 @@ def run(in_dir, out_dir, map_path=None, pairs=None, font=None, style_path=None,
         changes = []
         data = _rewrite_svg(svg, mapping, whitelist, unresolved, changes)
         (dst / svg.name).write_bytes(data)
-        rec = dict(file=svg.name, svg_sha256=series.digest(data), changes=changes)
+        rec = dict(file=svg.name, svg_sha256=series.digest(data), changes=changes,
+                   texts=svgtext.text_runs(ET.fromstring(data)))
         # re-render PNG preview if a renderer is available
         try:
             png = dst / (svg.stem + ".png")

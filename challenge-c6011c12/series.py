@@ -1,5 +1,6 @@
 """Compile straight stage chains from approved masters. Python >=3.10."""
 import base64, hashlib, json, math, re, shutil, struct, subprocess, sys
+from collections import Counter
 from pathlib import Path
 import xml.etree.ElementTree as E
 
@@ -202,7 +203,8 @@ def run(plan,out,prior=None,svg_only=False):
             index[k]['renderer']=render(svg,png)
             need(list(size(png.read_bytes()))==index[k]['plan']['canvas'],'preview dimensions')
             index[k]['png']=digest(png.read_bytes())
-    put(out/'registry.json',dict(case_id=cfg['case_id'],profile=profile,index=index,previous=digest((prior/'registry.json').read_bytes()) if prior else None,replaced=cfg.get('replace',[])))
+    asset_counts={k:dict(sorted(Counter(m['asset'] for m in v['mapping']).items())) for k,v in index.items()}
+    put(out/'registry.json',dict(case_id=cfg['case_id'],profile=profile,index=index,asset_counts=asset_counts,previous=digest((prior/'registry.json').read_bytes()) if prior else None,replaced=cfg.get('replace',[])))
     # concise reusable sidecars for graders/next editors (same values as registry)
     put(out/'style.json',profile['style'])
     import csv
@@ -224,6 +226,8 @@ def verify(out):
         need(digest(b)==v['sha256'],'master checksum')
         assets[v['asset']]=b
     need(plan['figures']==[v['plan'] for v in reg['index'].values()],'figure manifest')
+    counts_now={k:dict(sorted(Counter(m['asset'] for m in v['mapping']).items())) for k,v in reg['index'].items()}
+    need(reg.get('asset_counts')==counts_now,'asset counts drift')
     for k,v in reg['index'].items():
         b=(out/(k+'.svg')).read_bytes()
         rebuilt,mapping=compile_page(v['plan'],reg['profile'],assets)
@@ -261,8 +265,22 @@ def audit(plan_p,out):
         if 'direction' in cont:need(f.get('direction')==cont['direction'],'direction drift '+k)
     if 'total_nodes' in cont:
         need(sum(nodes.values())==cont['total_nodes'],'node total drift: declared '+str(cont['total_nodes'])+' actual '+str(sum(nodes.values())))
+    asset_totals=Counter()
+    for v in idx.values(): asset_totals.update(m['asset'] for m in v['mapping'])
+    if 'asset_counts' in cont:
+        exp=cont['asset_counts']
+        need(isinstance(exp,dict),'series asset_counts must be an object')
+        for a,n in exp.items():
+            need(asset_totals.get(a,0)==int(n),'asset count drift: '+str(a)+' declared '+str(n)+' actual '+str(asset_totals.get(a,0)))
+    if 'asset_required' in cont:
+        for a in cont['asset_required']:
+            need(asset_totals.get(a,0)>=1,'required asset missing: '+str(a))
+    if 'asset_min' in cont:
+        for a,n in cont['asset_min'].items():
+            need(asset_totals.get(a,0)>=int(n),'asset below min: '+str(a)+' min '+str(n)+' actual '+str(asset_totals.get(a,0)))
     report=dict(case_id=plan['case_id'],figures=sorted(idx),nodes=nodes,
-        direction={k:idx[k]['plan']['direction'] for k in idx},declared=cont,
+        direction={k:idx[k]['plan'].get('direction') for k in idx},
+        asset_counts=dict(sorted(asset_totals.items())),declared=cont,
         status='series_contract_audited')
     put(out/'audit.json',report)
     print('AUDIT OK',len(idx),'figures,',sum(nodes.values()),'nodes')

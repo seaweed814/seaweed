@@ -34,7 +34,7 @@
     }
    },
    "skill": {
-    "secs": 0.3214,
+    "secs": 0.3223,
     "rc": 0,
     "checks": {
      "c1_manifest_complete": true,
@@ -68,7 +68,7 @@
     "c11_series_audit"
    ],
    "baseline": {
-    "secs": 0.0002,
+    "secs": 0.0005,
     "checks": {
      "c1_manifest_complete": false,
      "c2_chain_layout": false,
@@ -85,7 +85,7 @@
     }
    },
    "skill": {
-    "secs": 0.3155,
+    "secs": 0.3229,
     "rc": 0,
     "checks": {
      "c1_manifest_complete": true,
@@ -141,5 +141,21 @@
   "v6n_compose_prior_guard": true
  },
  "v6_pass": 14,
- "v6_total": 14
+ "v6_total": 14,
+ "v7_checks": {
+  "v7a_tspan_compose_text": true,
+  "v7b_contract_list_names": true,
+  "v7c_stylecheck_attrs": true,
+  "v7d_compose_expect_counts": true,
+  "v7e_pngrestyle_antialias": true,
+  "v7f_pngrestyle_guard": true,
+  "v7g_deliver_manifest_result": true,
+  "v7h_deliver_unresolved": true,
+  "v7i_deliver_restyle_only": true,
+  "v7j_series_asset_audit": true,
+  "v7k_inventory_hints": true,
+  "v7l_deliver_copied_build": true
+ },
+ "v7_pass": 12,
+ "v7_total": 12
 }

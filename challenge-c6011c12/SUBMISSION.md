@@ -102,3 +102,21 @@ build --audit` 逐项核对 registry 与 plan 图稿一一对应、每图 count=
 v6 新增检查覆盖并实测通过：restyle 统一后字体/颜色/线宽全部落到白名单且逐字文本不变；未映射颜色被拒；含 `<style>` CSS 的 SVG 能被 stylecheck 识别并拒绝 off-style；`extract` 规范化透明 PNG 主色；compose 编辑 SVG 后 `--verify` 通过、未授权删文本被拒；PNG 底图像素保护通过，透明 RGBA 底图与 `erase_bbox` 叠加复杂 SVG 资产（自动栅格化并记录）通过；complex SVG 资产回退为栅格后像素保护区外零变化；contract 正样本通过且篡改 case_id/缺字段/非法类型/路径不存在等负向被拒；`layout:free` 分支拓扑与 `style.json`/`mapping.csv` sidecar 校验通过；inventory 能正确报告 SVG/PNG/JSON 元信息；compose 复用 prior 时同风格通过、风格漂移被拒。
 
 仍存在的边界（未声称解决）：本基准是合成接口/合同/边界测试，不含平台隐藏案例和生图模型质量，不能替代正式分数；PNG 底图无法像 SVG 那样删除内部矢量对象，只能用 `erase_bbox` 覆盖并保留来源记录；复杂 SVG 资产若被栅格化嵌入，输出中该对象不是纯矢量；近似字体、复杂科学结构细节与模型遵循程度仍需打开最终图逐项复核。未在本地运行平台生图模型，也未取得正式案例的评分结果。
+
+# 好作品（v7 扩展，2026-12-26）
+
+在保持 v5/v6 全部脚本和兼容性的前提下，v7 面向“成稿能被复核、被复用、被再次交付”补了四类确定性能力（仍为 0 次模型调用、不联网、不写凭证）：
+
+1. **完整文本与数量约束**：新增 `svgtext.py`，把 `<text>` 的完整可见文本（含 `<tspan>`/`<textPath>` 嵌套）作为统一抽取口径，`compose.py`/`restyle.py`/`inventory.py` 全部改用它，旧版只比 `<text>.text` 的漏检被消除。`compose.py` 新增逐图 `expect`（counts/min/max/required/扁平精确映射）与顶层 `expect`（figures/total_ops/asset_counts/required_assets/min/max），输出前对素材数量硬校验，缺量/超量/少必需素材均非零退出；替换时仅保留最上层 `keep_ids` 后代。
+2. **合同与清单边界**：`contract.py` 的 `norm()` 现在支持字段名列表、required 字典、JSON-Schema properties 等形态，并把占位空值/空列表/空对象设为 `--strict` 错误；递归路径检查不再把 `source/provenance/label/description` 等来源说明误判为交付路径。`inventory.py` 新增 `hints`：带 JSON 路径的样式/素材/图稿/数量/合同候选字段、HEX 色、字体提及（含“字体 DejaVu Sans”这类无冒号写法）。
+3. **位图换色路线**：新增 `pngrestyle.py`，对扁平矢量渲染 PNG 做“精确源色 + 源色到纸色抗锯齿边缘”重着色，保留 alpha 与几何、逐图记录变像素/剩余主色/sha256。只有精确源色像素达到 `--min-flat` 才启用该源色边缘映射，防止深色文字抗锯齿被误当不存在的源色；整批无匹配时非零退出并清理输出，单图无该色原样复制并写 warning；`--style` 下目标色不在白名单非零退出并写入 `targets_not_in_style`。
+4. **统一交付**：新增 `deliver.py`，只读最终输出，按 SVG sha256 匹配 compose/series/restyle 注册表（陈旧 build 自动忽略），生成 `series_manifest.json`、`asset_mapping.json`+`asset_mapping.csv`（零次素材也列出）、`style_config.json`（优先读取匹配注册表/work/输入目录或 case 的已确认 style，再列观测 token）、真实 PNG 预览的 `series_contact_sheet.png`，并按 `output_contract` 填充 `result.json`（保留已有非空字段；未知必填项写入 `deliver_report.json` 的 `unresolved_required`，`--status complete` 时非零退出）。没有注册表的 SVG 还能从 `data-asset`/`data-object`/`<use>` 明确声明中提取对象放置，不猜测无名图元。`series.py --audit` 新增整册 `asset_counts`/`asset_required`/`asset_min` 精确审计并写入 `audit.json`；`stylecheck.py` 增加 `font-style`/`text-anchor`/`opacity` 等属性。
+
+# 好效果（v7，2026-12-26）
+
+同一台云主机（Python 3.12、Pillow、numpy、resvg-py 0.5.0）重跑 `python3 scripts/bench.py --out <dir>`：旧基准 22/22（基线 4/22）、v6 扩展 14/14、v7 新增 12/12 全部通过；报告已覆盖 `assets/bench_report.json`。v7 十二项实测覆盖：`<tspan>` 文本与保护、契约字段名列表与 required 字典、新增 stylecheck 属性、compose expect 正负、PNG 抗锯齿边缘换色（红残影像素 0）、无匹配配色守卫、deliver 的 manifest/mapping/style/contact sheet/result 回填、未知必填不编造、仅 restyle 交付、series 整册素材审计、inventory hints、只复制成稿并用 `--work` 传入旧 build 的交付。
+
+另做了一次不依赖 bench 的端到端真实风格案例（自备合成数据，3 张有风格漂移的 SVG 系列，含 `<tspan>`、`data-asset` 和 3 次 lens 放置）：`inventory.py` 盘点 → `stylecheck.py extract` 候选 → `restyle.py --style` 归一（3 图 21 处 token 变更，0 off-style）→ `stylecheck.py` 白名单通过（0 off-style）→ 复制母版到 `out/masters/` → `deliver.py` 输出 3 图、3 次 lens 放置、`style_source=输入目录 style.json`、`style_consistent=true`、contract `--strict` 0 warning；`contract.py --strict` 最终 29 个字段全部通过。端到端暴露并修掉了两处问题：deliver 原先不读取输入目录/case 的样式配置、SVG 对象提取只认注册表。
+
+边界仍如实说明：本基准与端到端样本都是自备合成材料，不含平台隐藏案例和生图模型质量，不代表正式成绩；`pngrestyle.py` 依赖 numpy+Pillow，只适合扁平矢量渲染 PNG，不处理照片/渐变/阴影；`deliver.py` 对没有 `data-asset`/`<use>` 或注册表的普通 SVG 不会擅自猜对象；未知合同字段不会被编造。
+

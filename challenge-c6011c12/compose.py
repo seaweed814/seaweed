@@ -33,6 +33,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 import series
+import svgtext
 
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK_NS = "http://www.w3.org/1999/xlink"
@@ -54,7 +55,8 @@ def _parent_map(root):
     return {c: p for p in root.iter() for c in p}
 
 def _texts(root):
-    return [el.text or "" for el in root.iter() if _tag(el) == "text"]
+    # Include <tspan>/<textPath> content; one string per <text> element.
+    return svgtext.text_runs(root)
 
 def _ids(root):
     return [el.get("id") for el in root.iter() if el.get("id")]
@@ -129,21 +131,15 @@ def _place(root, op, assets, style, mapping, base_is_raster, masters_dir=None):
         target = _find_one(root, sel, "replace")
         parent = _parent_map(root)[target]
         keep_ids = set(op.get("keep_ids", []))
-        kept = []
-        kept_text_values = []
-        for el in list(target.iter()):
-            if el is target:
-                continue
-            if el.get("id") in keep_ids:
-                kept.append(copy.deepcopy(el))
-                if _tag(el) == "text":
-                    kept_text_values.append(el.text or "")
-        all_in_target = [el.text or "" for el in target.iter() if _tag(el) == "text"]
-        # texts inside keep_ids are restored; only the remaining ones disappear
-        removed_texts = list(all_in_target)
-        for t in kept_text_values:
-            if t in removed_texts:
-                removed_texts.remove(t)
+        # Keep only topmost matching descendants (no duplicate when both a group
+        # and one of its children are named).  Full text including tspan counts.
+        kept = [copy.deepcopy(el) for el in svgtext.topmost_matches(root, target, keep_ids)]
+        all_runs = _texts(target)
+        kept_runs = []
+        for el in kept:
+            kept_runs.extend(_texts(el))
+        from collections import Counter as _Counter
+        removed_texts = list((_Counter(all_runs) - _Counter(kept_runs)).elements())
         # remove target, then reattach explicitly kept descendants at its old position
         idx = list(parent).index(target)
         parent.remove(target)
@@ -264,6 +260,62 @@ def _raster_pixel_check(base_png, out_png, boxes, tol=8):
                 worst = max(worst, m)
     return changed, worst
 
+def _count_check(expect, counts, label):
+    """Check declared asset counts; a flat {asset:n} mapping means exact counts."""
+    if expect is None:
+        return
+    need(isinstance(expect, dict), label + " expect must be an object")
+    special = ("counts", "min", "max", "required", "required_assets")
+    if not any(k in expect for k in special):
+        exact, lo, hi, required = expect, {}, {}, []
+    else:
+        exact = expect.get("counts") or {}
+        lo = expect.get("min") or {}
+        hi = expect.get("max") or {}
+        required = expect.get("required") or expect.get("required_assets") or []
+        need(isinstance(exact, dict) and isinstance(lo, dict) and isinstance(hi, dict),
+             label + " counts/min/max must be objects")
+    for asset, n in exact.items():
+        need(isinstance(n, int) and n >= 0, label + " count must be non-negative int: " + str(asset))
+        got = counts.get(asset, 0)
+        need(got == n, f"{label} asset count mismatch for {asset}: expected {n}, got {got}")
+    for asset in required:
+        need(counts.get(asset, 0) >= 1,
+             f"{label} required asset missing: {asset} (counts={counts})")
+    for asset, n in lo.items():
+        need(counts.get(asset, 0) >= int(n),
+             f"{label} asset below min for {asset}: min {n}, got {counts.get(asset, 0)}")
+    for asset, n in hi.items():
+        need(counts.get(asset, 0) <= int(n),
+             f"{label} asset above max for {asset}: max {n}, got {counts.get(asset, 0)}")
+
+
+def _check_series_expect(expect, registry):
+    if expect is None:
+        return
+    need(isinstance(expect, dict), "top-level expect must be an object")
+    figs = registry["figures"]
+    if "figures" in expect:
+        need(len(figs) == int(expect["figures"]),
+             f"figure count mismatch: expected {expect['figures']}, got {len(figs)}")
+    total_ops = sum(len(r["mapping"]) for r in figs.values())
+    if "total_ops" in expect:
+        need(total_ops == int(expect["total_ops"]),
+             f"total op count mismatch: expected {expect['total_ops']}, got {total_ops}")
+    counts = {}
+    for rec in figs.values():
+        for m in rec["mapping"]:
+            counts[m["asset"]] = counts.get(m["asset"], 0) + 1
+    if "asset_counts" in expect:
+        _count_check({"counts": expect["asset_counts"]}, counts, "series")
+    if "required_assets" in expect:
+        _count_check({"required": expect["required_assets"]}, counts, "series")
+    if "min" in expect:
+        _count_check({"min": expect["min"]}, counts, "series")
+    if "max" in expect:
+        _count_check({"max": expect["max"]}, counts, "series")
+
+
 def build_one(fig, spec, spec_dir, out, masters_dir, assets, svg_only):
     base_p = (spec_dir / fig["base"]).resolve()
     need(base_p.is_file(), "base figure not found: " + str(base_p))
@@ -331,6 +383,8 @@ def build_one(fig, spec, spec_dir, out, masters_dir, assets, svg_only):
             need(rid not in after_ids, "replaced id still present: " + rid)
     if orig_viewbox and not base_is_raster:
         need(root.get("viewBox") == orig_viewbox, "viewBox changed")
+    asset_counts = dict(sorted(Counter(m["asset"] for m in mapping).items()))
+    _count_check(fig.get("expect"), asset_counts, "figure " + outname)
     data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     svg_p = out / (outname + ".svg")
     svg_p.write_bytes(data)
@@ -340,6 +394,8 @@ def build_one(fig, spec, spec_dir, out, masters_dir, assets, svg_only):
                    [int(v) if float(v).is_integer() else v for v in _viewbox(root)[2:]]),
                svg=str(svg_p.name), svg_sha256=series.digest(data),
                original_text_count=len(orig_texts), original_id_count=len(orig_ids),
+               original_texts=list(orig_texts), output_texts=list(after_texts),
+               asset_counts=asset_counts, expect=fig.get("expect"),
                mapping=mapping, style=style)
     if not svg_only:
         png = out / (outname + ".png")
@@ -378,6 +434,9 @@ def run(spec_path, out_dir, svg_only=False):
         need(name not in registry["figures"], "duplicate output name " + name)
         registry["figures"][name] = rec
     registry["assets"] = {k: series.digest(v) for k, v in sorted(assets.items())}
+    if spec.get("expect") is not None:
+        _check_series_expect(spec["expect"], registry)
+        registry["expectation"] = {"passed": True, "declared": spec["expect"]}
     if spec.get("prior"):
         prior_dir = (spec_path.parent / spec["prior"]).resolve()
         if (prior_dir / "compose_registry.json").exists():
