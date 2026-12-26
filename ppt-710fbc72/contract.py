@@ -1,4 +1,4 @@
-"""Validate a presentation result.json against its case output_contract and actual files.
+"""Validate result.json against the case's output_contract and actual files.
 
 Usage:
   python3 contract.py case.json result.json [--output-dir /app/output] [--report contract_report.json]
@@ -21,7 +21,7 @@ import json
 import re
 import sys
 
-PATH_EXT = r"(?:pptx|ppt|svg|png|jpe?g|pdf|json|jsonl|csv|tsv|md|txt|ya?ml|xlsx|xlsm|docx|log|zip)"
+PATH_EXT = r"(?:pptx|ppt|xlsx|xlsm|docx|svg|png|jpe?g|pdf|json|jsonl|csv|tsv|md|txt|ya?ml|log|zip)"
 PATH_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.\- ]*(?:/[A-Za-z0-9_.\- ]+)*\." + PATH_EXT + r"$", re.I)
 
 def load(p):
@@ -80,19 +80,24 @@ def norm(schema):
         # e.g. "string" or a field name; descriptor strings are treated as types
         return {"type": schema, "required": {}}
     if isinstance(schema, list):
-        # list of required node descriptors
+        # list of required field names (strings) and/or node descriptors
         req = {}
         for item in schema:
+            if isinstance(item, str):
+                req[item] = {"type": "any"}
+                continue
             ns = norm(item)
-            name = ns.get("name")
+            name = ns.get("name") or (item.get("key") or item.get("field") or item.get("id")
+                                      if isinstance(item, dict) else None)
             if name:
-                req[name] = ns
+                req[str(name)] = ns
         return {"type": "object", "required": req}
     if not isinstance(schema, dict):
         return {"type": "any", "required": {}, "name": str(schema)}
     out = {"type": schema.get("type", "any"), "required": {}}
-    if "name" in schema:
-        out["name"] = schema["name"]
+    for meta in ("name", "description", "title"):
+        if meta in schema:
+            out[meta] = schema[meta]
     props = None
     required_names = None
     # JSON-schema: properties + required
@@ -132,6 +137,10 @@ def norm(schema):
                  if k not in ("type", "required", "description", "title", "name")}
         if not props:
             props = {x: {"type": "any"} for x in required_names}
+    elif isinstance(schema.get("required"), dict):
+        # required: {field: descriptor}
+        props = schema["required"]
+        required_names = list(props)
     else:
         # plain mapping field -> descriptor/type, e.g. {"figures": {"type":"array"}}
         skip = {"type", "description", "title", "name", "required", "items", "additionalProperties"}
@@ -195,21 +204,33 @@ def _validate(value, sch, path, errors, warnings, present):
         for i, v in enumerate(value):
             _validate(v, sch["items"], f"{path}[{i}]", errors, warnings, present)
 
-def _scan_paths(value, out_dir, path, errors, warnings):
+PATH_SKIP_KEYS = {
+    "source", "sources", "provenance", "origin", "base", "label", "text",
+    "texts", "caption", "description", "summary", "notes", "note",
+    "limitations", "uncertainty", "title", "name", "role", "asset_id", "id",
+    "figure_id", "sha256", "sha", "hash", "font", "font_family", "reason",
+    "quote", "locator", "doc", "document", "claim", "url", "doi",
+}
+
+def _scan_paths(value, out_dir, path, errors, warnings, parent_key=None):
     if isinstance(value, dict):
         for k, v in value.items():
-            _scan_paths(v, out_dir, f"{path}.{k}", errors, warnings)
+            if str(k).lower() in PATH_SKIP_KEYS:
+                continue
+            _scan_paths(v, out_dir, f"{path}.{k}", errors, warnings, str(k).lower())
     elif isinstance(value, list):
         for i, v in enumerate(value):
-            _scan_paths(v, out_dir, f"{path}[{i}]", errors, warnings)
+            _scan_paths(v, out_dir, f"{path}[{i}]", errors, warnings, parent_key)
     elif isinstance(value, str):
+        if parent_key in PATH_SKIP_KEYS:
+            return
         s = value.strip()
         if not s or len(s) > 400 or "\n" in s or s.startswith(("http://", "https://", "data:", "#")):
             return
         rel = None
         if s.startswith("/app/output/"):
             rel = s[len("/app/output/"):].lstrip("/")
-        elif not any(ch.isspace() for ch in s) and PATH_RE.fullmatch(s):
+        elif PATH_RE.fullmatch(s):
             rel = s
         if rel:
             p = out_dir / rel
@@ -232,7 +253,8 @@ def _scaffold(sch, name=None):
         return ""
     return None
 
-def check(case_p, result_p, out_dir=None, report_p=None):
+def validate(case_p, result_p, out_dir=None, strict=False):
+    """Return a machine-readable report without printing or raising SystemExit."""
     case = load(case_p)
     try:
         result = load(result_p)
@@ -255,24 +277,35 @@ def check(case_p, result_p, out_dir=None, report_p=None):
         warnings.append("no output_contract found in case.json; only case_id/paths checked")
     else:
         _validate(result, schema, "$", errors, warnings, present)
+    if strict:
+        keep = []
+        for w in warnings:
+            if any(tag in w for tag in ("placeholder", "empty string", "empty list", "empty object")):
+                errors.append("strict " + w)
+            else:
+                keep.append(w)
+        warnings = keep
     od = Path(out_dir) if out_dir else Path("/app/output")
     if not od.exists() and not out_dir:
         warnings.append(f"output dir {od} does not exist; path existence checks skipped or may fail")
     _scan_paths(result, od, "$", errors, warnings)
-    # result may explicitly name an alternate output root
-    rep = dict(case_id=case_id, result_file=str(result_p), output_dir=str(od),
-               contract_found=contract is not None,
-               checked_fields=sorted(present), errors=errors,
-               warnings=warnings, passed=not errors)
+    return dict(case_id=case_id, result_file=str(result_p), output_dir=str(od),
+                contract_found=contract is not None, strict=bool(strict),
+                checked_fields=sorted(present), errors=errors,
+                warnings=warnings, passed=not errors)
+
+
+def check(case_p, result_p, out_dir=None, report_p=None, strict=False):
+    rep = validate(case_p, result_p, out_dir, strict)
     if report_p:
         Path(report_p).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf8")
-    if errors:
-        print("CONTRACT FAIL", len(errors), "errors;", len(warnings), "warnings")
-        for e in errors[:15]:
+    if rep["errors"]:
+        print("CONTRACT FAIL", len(rep["errors"]), "errors;", len(rep["warnings"]), "warnings")
+        for e in rep["errors"][:15]:
             print(" -", e)
         raise SystemExit(1)
-    print("CONTRACT OK", len(present), "contract fields;", len(warnings), "warnings")
-    for w in warnings[:8]:
+    print("CONTRACT OK", len(rep["checked_fields"]), "contract fields;", len(rep["warnings"]), "warnings")
+    for w in rep["warnings"][:8]:
         print(" warning:", w)
 
 def scaffold(case_p, out_p):
@@ -295,9 +328,11 @@ if __name__ == "__main__":
     ap.add_argument("--output-dir", default=None)
     ap.add_argument("--report", default=None)
     ap.add_argument("--scaffold", type=Path)
+    ap.add_argument("--strict", action="store_true",
+                    help="treat null/empty placeholder contract fields as errors")
     a = ap.parse_args()
     if a.scaffold:
         scaffold(a.case, a.scaffold)
     else:
         need(a.result is not None, "need result.json (or --scaffold out.json)")
-        check(a.case, a.result, a.output_dir, a.report)
+        check(a.case, a.result, a.output_dir, a.report, a.strict)

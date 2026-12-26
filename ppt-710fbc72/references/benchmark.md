@@ -1,4 +1,4 @@
-# 本地对照基准：academic-template-transfer v3（0 次模型调用）
+# 本地对照基准：academic-template-transfer v4（0 次模型调用）
 
 本基准只验证本地真实文件、真实继承关系与真实导出，不代表平台正式案例分数。所有样本均为自造合成模板、论文片段与起始稿，不能冒充平台材料。
 
@@ -7,22 +7,23 @@
 ```sh
 python3 -B scripts/bench.py --out /tmp/old_bench       # 旧版 10 项机械检查
 python3 -B scripts/bench_v3.py --out /tmp/v3_bench      # 旧版回归 + v3 新场景 + 负向探针
+python3 -B scripts/bench_v4.py --out /tmp/v4_bench      # v4 交付/自由图片/字体审计/表格编辑/扫描
 # 可选历史对照（v2 包目录只用于本地能力缺口探针，不是复现必需）
 python3 -B scripts/bench_v3.py --out /tmp/v3_bench_ab --v2 <v2-skill-dir>
 ```
 
-渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json` 保存 2026-12-26 一次完整运行的原始输出。
+渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json` 与 `assets/bench_report_v4.json` 保存 2026-12-27 最新一次完整运行的原始输出（含耗时与逐步返回码）。
 
 ## 旧版回归（10 项机械检查）
 
 条件 A 为基线模拟：python-pptx 向模板加页、只填标题，不绑定证据、不做继承审计/渲染复核。条件 B 为本 Skill 全流程。
 
-| 样本 | 基线 | 本 Skill | 用时 |
-|---|---|---|---|
-| create 单页（claim=证据、三要素备注、复核表、PDF） | 2/10 | **10/10** | 10.3 s |
-| create 双页（measured 锁 8 ms、result、exact=2） | 2/10 | **9/9** | 10.3 s |
-| edit 模式（跨稿继承、routes、before 文本/备注） | 0/9 | **9/9** | 10.5 s |
-| 6 项负向探针（引文缺失/不支持锁值/未锁数字/字号过小/备注照抄/claim 不可见） | — | **6/6 拦截** | — |
+| 样本 | 基线 | 本 Skill |
+|---|---|---|
+| create 单页（claim=证据、三要素备注、复核表、PDF） | 2/10 | **10/10** |
+| create 双页（measured 锁 8 ms、result、exact=2） | 2/9 | **9/9** |
+| edit 模式（跨稿继承、routes、before 文本/备注） | 0/9 | **9/9** |
+| 6 项负向探针（引文缺失/不支持锁值/未锁数字/字号过小/备注照抄/claim 不可见） | — | **6/6 拦截** |
 
 适用项合计：基线 4/19，本 Skill **28/28**。基线只偶然保留标题与占位符位置。
 
@@ -37,19 +38,32 @@ python3 -B scripts/bench_v3.py --out /tmp/v3_bench_ab --v2 <v2-skill-dir>
 | S5 论文 PDF → 模板草稿（含图注候选与裁图） | scaffold 生成≥3 页且图已附着、build/verify、渲染、review、export+contract | **6/6** |
 | S6 未知 case.json 扫描 | template/start/docs 识别、audience/seconds/limit/min_pt 识别、缺失路径报告与 migrate 推荐 | **3/3** |
 
-合计：**30/30**。完整 v3 运行（含旧版回归 3 次 LibreOffice 导出、5 个新场景导出与负向探针）耗时 **98.6 s**。
+合计：**30/30**。完整 v3 运行（含旧版回归 3 次 LibreOffice 导出、5 个新场景导出与负向探针）最新耗时约 63.2 s；`assets/bench_report.json` 保存本次原始输出。
 
 ## v3 负向探针（10 项，全部应拦截）
 
 `free_box_without_reason`、`duplicate_target_slot`、`unlocked_number`、`notes_copied_from_slide`、`picture_not_in_picture_placeholder`、`picture_crop_outside_page`、`start_route_missing`、`start_hash_mismatch`、`contract_missing_field`、`tamper_after_build`：**10/10 按预期失败**（退出码非 0 且错误定位符合预期）。
 
-## v2 能力缺口探针（可选，本地历史包）
+## v4 新增能力场景（46 项检查）
 
-用 v2 工作副本运行 S1 的 v3 plan：`deck.py` 在 preflight 因缺少多段落/自由框支持而报错退出（rc=1）；v2 包无 `migrate.py`、`scaffold.py`、`contract.py`，`deck.py` 无 `start_page` 起始稿图片绑定。该探针仅记录本地旧包能力边界，不代表 v2 平台分数，也不参与默认复现。
+| 场景 | 检查点 | 结果 |
+|---|---|---|
+| D1 最终交付 + 顶层字段列表合同 + 字体审计 + 独立复核复制 | build、preview、review、deliver（含 `--review`）、`contract --strict`、`status=complete`、字段填充、`contact_sheet.png`/`previews/`/`template.pptx`/`deliver_manifest.json`、`font_report.json` 与 `render.json.font_audit`、复核文件落地 | **10/10** |
+| D2 类型化嵌套合同 | 字符串/数组/对象/枚举/整数/数值、嵌套 `checks` 必填、字段别名（`output_pptx`/`delivery_pdf`/`slide_preview`）、文件清单与 manifest | **7/7** |
+| D3 缺 proof 时不伪造完成 | 第一次不带 `--allow-incomplete` 非零退出；带该选项返回 0 且 `status=partial`、无假的 `talk.pdf`、`limitations` 非空、合同仍通过 | **7/7** |
+| D4 未解析必填合同字段 | deliver 非零、不编造 `custom_metric`、`unresolved_required` 报告该字段、status=partial | **6/6** |
+| F1 模板无图片占位符时使用 `picbox:NAME` | build/verify 与继承审计 `binding=free`/`inheritance_loss=true`/`fallback_reason` 留存、真实渲染、PDF 图片区域视觉匹配、字体审计 | **6/6** |
+| F2 自由图片槽负向探针 | 缺 `fallback_reason`、`box_pt` 缺失、与正文自由框重叠均被拒绝 | **3/3** |
+| T1 原位编辑原生表格单元格 | `id:N`+`cell:[2,2]` 更新且 `inheritance.json` 记 `native_object`、未命中单元格与标题保留、真实渲染通过 | **5/5** |
+| C1 输入扫描增强 | `exact_slides`/`seconds` 写入 options、仅起始稿时自动 `mode=edit` 且 base=起始稿、无 start 重复 | **2/2** |
+
+合计：**46/46**。完整 v4 基准（5 次 LibreOffice 渲染/导出与多次交付）耗时约 41.9 s。
 
 ## 边界
 
 - 所有样本为合成材料，与平台固定案例无关；不声称任何隐藏测试或平台分数。
-- 机械检查通过只证明结构、证据绑定、版式继承、PDF 文本/区域和合同字段一致；科学解释正确性、审美与受众适配仍需人工查看 PNG/PDF。
+- 机械检查通过只证明结构、证据绑定、版式继承、PDF 文本/区域、字体审计记录和合同字段一致；科学解释正确性、审美与受众适配仍需人工查看 PNG/PDF。
 - 基线是“只填标题”的机械模拟，不代表平台基础 Agent 的真实输出；公平平台对照由平台生成。
-- 字体替换、稀疏线稿和 PDF 分块可能使视觉阈值报警或漏报，需看原尺寸 PNG。
+- 字体替换、稀疏线稿和 PDF 分块可能使视觉阈值报警或漏报，需看原尺寸 PNG；`font_report.json` 的非致命替换/未嵌入提示应结合 `preview` 图片和 `limitations` 判断，不等于自动验收或自动失败。
+- 自由图片槽 `picbox` 只解决模板缺少 PICTURE 占位符时的原生图片放置，并明确记录继承损失；不替代母版设计，不保证与原模板装饰元素不发生视觉遮挡（需看预览与重叠审计）。
+- 原生表格编辑只支持 `mode:"edit"` 下的单元格改字，不自动迁移起始稿表格/图表对象，也不新建表格；`migrate.py` 仍可能对表格/组合对象给出 unresolved。

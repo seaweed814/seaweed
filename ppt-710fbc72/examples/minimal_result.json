@@ -1,11 +1,20 @@
 {
   "case_id": "minimal-demo",
-  "status": "completed",
+  "status": "complete",
   "deck": "talk.pptx",
+  "pdf": "talk.pdf",
   "slides": "slides.json",
   "notes": "notes.md",
   "evidence": "evidence.json",
   "inheritance": "inheritance.json",
+  "render": "render.json",
+  "font_report": "font_report.json",
+  "preview": "previews/slide-1.png",
+  "contact_sheet": "contact_sheet.png",
+  "template": "template.pptx",
+  "manifest": "deliver_manifest.json",
   "summary": "One result slide generated from the supplied template; evidence and speaker notes are recorded.",
-  "limitations": []
+  "limitations": [
+    "Automated checks do not replace visual and scientific review."
+  ]
 }

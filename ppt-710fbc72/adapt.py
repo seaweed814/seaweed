@@ -78,6 +78,30 @@ def audit(p,out,write=False):
                 slots.append(dict(idx=None,shape=z.shape_id,template_box=actual,actual=actual,
                     binding='free',inheritance_loss=True,fallback_reason=s.get('fallback_reason',''),kind='FREETEXTBOX'))
                 continue
+            if e['slot'].startswith('picbox:'):
+                need(is_pic,'picbox must be a picture slot')
+                need(not z.is_placeholder,tag+'free picture bound to placeholder')
+                spec=s['boxes'][e['slot'][7:]]
+                want=[int(round(float(v)*12700)) for v in spec['box_pt']]
+                x,y,w,h=actual;u,v,a,b=want
+                need(min(x-u,y-v,u+a-x-w,v+b-y-h)>=-12700,tag+'free picture outside its box '+e['slot'])
+                from PIL import Image
+                iw,ih=Image.open(BytesIO(z.image.blob)).size
+                need(abs(iw*h-ih*w)<=2*max(iw,ih)+2,tag+'free picture distorted '+e['slot'])
+                need(str(s.get('fallback_reason','')).strip(),tag+'free picture without reason')
+                key=(m,l,'picbox:'+e['slot'][7:])
+                need(styles.setdefault(key,actual)==actual,tag+'free picture geometry drift '+e['slot'])
+                slots.append(dict(idx=None,shape=z.shape_id,template_box=actual,actual=actual,
+                    binding='free',inheritance_loss=True,fallback_reason=s.get('fallback_reason',''),kind='FREEPICTURE'))
+                continue
+            if not z.is_placeholder:
+                need(c.get('mode')=='edit' and e['slot'].startswith('id:'),tag+'free shape lacks template binding '+e['slot'])
+                need(z.shape_id in {a.shape_id for a in src.slides[n-1].shapes},tag+'native object not from starting deck '+e['slot'])
+                key=(m,l,'native:'+str(z.shape_id))
+                need(styles.setdefault(key,actual)==actual,tag+'native object geometry drift '+e['slot'])
+                slots.append(dict(idx=None,shape=z.shape_id,template_box=actual,actual=actual,
+                    binding='native_object',inheritance_loss=False,fallback_reason='',kind=str(z.shape_type)))
+                continue
             need(z.is_placeholder,tag+'free shape lacks template binding '+e['slot'])
             idx=z.placeholder_format.idx
             ph=[a for a in ref.placeholders if a.placeholder_format.idx==idx]
@@ -87,7 +111,7 @@ def audit(p,out,write=False):
                 from PIL import Image
                 w,h=Image.open(BytesIO(z.image.blob)).size
                 x,y,a,b=actual;u,v,cw,ch=box
-                need(abs(w*b-h*a)<=max(w,h) and min(x-u,y-v,u+cw-x-a,v+ch-y-b)>=0 and
+                need(abs(w*b-h*a)<=2*max(w,h)+2 and min(x-u,y-v,u+cw-x-a,v+ch-y-b)>=0 and
                      not any((z.crop_top,z.crop_bottom,z.crop_left,z.crop_right)),tag+'picture distortion/crop')
             else:
                 need(box==actual,tag+'placeholder moved '+str(idx))

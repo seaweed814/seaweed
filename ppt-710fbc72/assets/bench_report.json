@@ -6,35 +6,35 @@
  "negative": {
   "free_box_without_reason": {
    "passed": true,
-   "detail": "ild(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 146, in preflight\n    need(str(s"
+   "detail": "ild(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 145, in preflight\n    need(str(s"
   },
   "duplicate_target_slot": {
    "passed": true,
-   "detail": "odule>\n    elif cmd=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 1"
+   "detail": "odule>\n    elif cmd=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 1"
   },
   "unlocked_number": {
    "passed": true,
-   "detail": "md=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 173, in preflight\n"
+   "detail": "md=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 183, in preflight\n"
   },
   "notes_copied_from_slide": {
    "passed": true,
-   "detail": "^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 144, in preflight\n    need(all(s.get(k,'').strip() and flat(s[k]) not in {flat(t) for t in textli"
+   "detail": "^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 143, in preflight\n    need(all(s.get(k,'').strip() and flat(s[k]) not in {flat(t) for t in textli"
   },
   "picture_not_in_picture_placeholder": {
    "passed": true,
-   "detail": "odule>\n    elif cmd=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 217, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 1"
+   "detail": "odule>\n    elif cmd=='build':build(Path(a[1]),Path(a[2]))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 1"
   },
   "picture_crop_outside_page": {
    "passed": true,
-   "detail": "54579033207298/submission/v3/ppt-710fbc72/deck.py\", line 249, in build\n    for pic in slide_pictures(s):graphic(slide,pic['slot'],picture_bytes(base,c,s,pic))\n                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 198, in picture_bytes\n    need(not rect.is_empty and page.rect"
+   "detail": "^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 275, in build\n    else:graphic(slide,pic['slot'],picture_bytes(base,c,s,pic))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 208, in picture_bytes\n    need(not rect.is_empty and page.rect"
   },
   "start_route_missing": {
    "passed": true,
-   "detail": "back (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 111, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                                  ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 28, in audit\n    need(set(c['routes'])==set(lineage['objects'])"
+   "detail": "back (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 135, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                                  ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 28, in audit\n    need(set(c['routes'])==set(lineage['objects'])"
   },
   "start_hash_mismatch": {
    "passed": true,
-   "detail": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 111, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                                  ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/adapt.py\", line 27, in audit\n    need(lineage['sha256']==c['start_hash'],'"
+   "detail": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 135, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                                  ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 27, in audit\n    need(lineage['sha256']==c['start_hash'],'"
   },
   "contract_missing_field": {
    "passed": true,
@@ -42,7 +42,7 @@
   },
   "tamper_after_build": {
    "passed": true,
-   "detail": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 437, in <module>\n    elif cmd=='verify':verify(Path(a[1]),Path(a[2]))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v3/ppt-710fbc72/deck.py\", line 286, in verify\n    need(tf.text==want,'edited text differs"
+   "detail": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 472, in <module>\n    elif cmd=='verify':verify(Path(a[1]),Path(a[2]))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 312, in verify\n    need(tf.text==want,'edited text differs"
   }
  },
  "scenarios": {
@@ -65,7 +65,7 @@
      },
      {
       "rc": 0,
-      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_bench_final/s1_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s1_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final_v3/s1_work/v1/talk.pptx -> /tmp/ppt710_v4_final_v3/s1_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
       "err": "error : Unknown IO error"
      },
      {
@@ -164,7 +164,7 @@
      }
     ]
    },
-   "work": "/tmp/ppt710_bench_final/s1_work"
+   "work": "/tmp/ppt710_v4_final_v3/s1_work"
   },
   "s2_pdf_picture": {
    "name": "v3 create: PDF figure crop + visual check + contract",
@@ -184,7 +184,7 @@
      },
      {
       "rc": 0,
-      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_bench_final/s2_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s2_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final_v3/s2_work/v1/talk.pptx -> /tmp/ppt710_v4_final_v3/s2_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
       "err": "error : Unknown IO error"
      },
      {
@@ -204,7 +204,7 @@
      }
     ]
    },
-   "work": "/tmp/ppt710_bench_final/s2_work"
+   "work": "/tmp/ppt710_v4_final_v3/s2_work"
   },
   "s3_migrate": {
    "name": "v3 migrate: starting deck -> target template (text+picture+notes+routes)",
@@ -240,7 +240,7 @@
      },
      {
       "rc": 0,
-      "out": "DECK VERIFIED 2 pages 120 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups\nconvert /tmp/ppt710_bench_final/s3_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s3_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "out": "DECK VERIFIED 2 pages 120 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups\nconvert /tmp/ppt710_v4_final_v3/s3_work/v1/talk.pptx -> /tmp/ppt710_v4_final_v3/s3_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
       "err": "error : Unknown IO error"
      },
      {
@@ -265,7 +265,7 @@
     "mode": "create",
     "base": "template.pptx",
     "start": "start_mig.pptx",
-    "start_hash": "58b80189b3e72ce5dbfc97a72dadbce5b73136a959a797eb733a975e2dd52265",
+    "start_hash": "feb9cc52da41d023cff02200ff9e4f4cc87a935b336479ffa46d385f1ae92a12",
     "routes": {
      "1/2": {
       "to": [
@@ -452,7 +452,7 @@
      }
     ]
    },
-   "work": "/tmp/ppt710_bench_final/s3_work"
+   "work": "/tmp/ppt710_v4_final_v3/s3_work"
   },
   "s4_edit_multipara": {
    "name": "v3 edit: multi-paragraph rewrite + untouched object preserved",
@@ -472,7 +472,7 @@
      },
      {
       "rc": 0,
-      "out": "DECK VERIFIED 1 pages 25 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_bench_final/s4_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s4_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "out": "DECK VERIFIED 1 pages 25 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final_v3/s4_work/v1/talk.pptx -> /tmp/ppt710_v4_final_v3/s4_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
       "err": "error : Unknown IO error"
      },
      {
@@ -492,7 +492,7 @@
      }
     ]
    },
-   "work": "/tmp/ppt710_bench_final/s4_work"
+   "work": "/tmp/ppt710_v4_final_v3/s4_work"
   },
   "s5_scaffold_fig": {
    "name": "v3 scaffold: paper -> template draft with figure candidate",
@@ -533,7 +533,7 @@
      },
      {
       "rc": 0,
-      "out": "DECK VERIFIED 3 pages 120 seconds\nINHERITANCE VERIFIED 3 slides 6 style groups\nconvert /tmp/ppt710_bench_final/s5_work/v1/talk.pptx -> /tmp/ppt710_bench_final/s5_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
+      "out": "DECK VERIFIED 3 pages 120 seconds\nINHERITANCE VERIFIED 3 slides 6 style groups\nconvert /tmp/ppt710_v4_final_v3/s5_work/v1/talk.pptx -> /tmp/ppt710_v4_final_v3/s5_work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.",
       "err": "error : Unknown IO error"
      },
      {
@@ -553,7 +553,7 @@
      }
     ]
    },
-   "work": "/tmp/ppt710_bench_final/s5_work"
+   "work": "/tmp/ppt710_v4_final_v3/s5_work"
   },
   "s6_case_scan": {
    "name": "v3 case_scan: unknown case.json input discovery",
@@ -589,7 +589,7 @@
      "c10_negative_intercepts"
     ],
     "baseline": {
-     "secs": 0.014,
+     "secs": 0.0145,
      "checks": {
       "c1_plan_preflight": false,
       "c2_evidence_binding": false,
@@ -604,7 +604,7 @@
      }
     },
     "skill": {
-     "secs": 10.2337,
+     "secs": 6.1844,
      "rc": 0,
      "checks": {
       "c1_plan_preflight": true,
@@ -634,7 +634,7 @@
      "c9_review_pass"
     ],
     "baseline": {
-     "secs": 0.0189,
+     "secs": 0.0191,
      "checks": {
       "c1_plan_preflight": false,
       "c2_evidence_binding": false,
@@ -649,7 +649,7 @@
      }
     },
     "skill": {
-     "secs": 10.6072,
+     "secs": 6.2276,
      "rc": 0,
      "checks": {
       "c1_plan_preflight": true,
@@ -684,7 +684,7 @@
      "note": "baseline cannot express routes/inheritance"
     },
     "skill": {
-     "secs": 10.4573,
+     "secs": 6.2326,
      "rc": 0,
      "checks": {
       "c1_plan_preflight": true,
@@ -733,6 +733,6 @@
   "v2_regression_baseline": "4/19",
   "v3_new_skill": "30/30",
   "negative": "10/10",
-  "elapsed_secs": 98.6
+  "elapsed_secs": 63.2
  }
 }

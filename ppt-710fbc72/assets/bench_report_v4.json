@@ -1,0 +1,286 @@
+{
+ "skill": "academic-template-transfer",
+ "version": "v4",
+ "generated": "2026-12-27 00:38:21",
+ "passed": 46,
+ "total": 46,
+ "elapsed_secs": 41.9,
+ "rows": [
+  {
+   "name": "v4 deliver: top-level list contract + evidence/rendered artifacts + font audit",
+   "checks": {
+    "build": true,
+    "render": true,
+    "deliver": true,
+    "contract_strict": true,
+    "status_complete": true,
+    "list_contract_filled": true,
+    "artifacts": true,
+    "font_audit": true,
+    "manifest_complete": true,
+    "review_copied": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final/t1_deliver_list/work/v1/talk.pptx -> /tmp/ppt710_v4_final/t1_deliver_list/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     {
+      "rc": 0,
+      "out": "TALK REVIEW 1 slides, PDF checked: True visual and scientific review required\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER OK status=complete slides=1 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 13 contract fields; 0 warnings\n",
+      "err": ""
+     }
+    ],
+    "run": {
+     "rc": 0,
+     "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER OK status=complete slides=1 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n manifest: out/deliver_manifest.json\n",
+     "err": ""
+    }
+   }
+  },
+  {
+   "name": "v4 deliver: typed nested contract + counts + checks object",
+   "checks": {
+    "build": true,
+    "render": true,
+    "deliver": true,
+    "contract_strict": true,
+    "typed_fields": true,
+    "files_manifest": true,
+    "alias_fields": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final/t2_deliver_typed/work/v1/talk.pptx -> /tmp/ppt710_v4_final/t2_deliver_typed/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER OK status=complete slides=1 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 18 contract fields; 0 warnings\n",
+      "err": ""
+     }
+    ],
+    "run": {
+     "rc": 0,
+     "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER OK status=complete slides=1 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n manifest: out/deliver_manifest.json\n",
+     "err": ""
+    }
+   }
+  },
+  {
+   "name": "v4 deliver: missing proof is recorded partial (no fake complete)",
+   "checks": {
+    "build": true,
+    "first_nonzero": true,
+    "allow_incomplete_zero": true,
+    "recorded_partial": true,
+    "no_fake_pdf": true,
+    "limitations": true,
+    "contract_ok": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final/t3_deliver_partial/work/v1/talk.pptx -> /tmp/ppt710_v4_final/t3_deliver_partial/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     {
+      "rc": 1,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER INCOMPLETE status=partial slides=1 pdf=no contract=pass unresolved=0\n warning: proof directory missing: PDF/PNG render artifacts not copied\n warning: render.json missing: deck is structurally checked but not rendered\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER INCOMPLETE status=partial slides=1 pdf=no contract=pass unresolved=0\n warning: proof directory missing: PDF/PNG render artifacts not copied\n warning: render.json missing: deck is structurally checked but not rendered\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "CONTRACT OK 4 contract fields; 0 warnings\n",
+      "err": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "v4 deliver: unknown required contract field stays unresolved",
+   "checks": {
+    "build": true,
+    "render": true,
+    "deliver_nonzero": true,
+    "not_invented": true,
+    "unresolved_reported": true,
+    "status_partial": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final/t4_deliver_unknown/work/v1/talk.pptx -> /tmp/ppt710_v4_final/t4_deliver_unknown/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     {
+      "rc": 1,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER INCOMPLETE status=partial slides=1 pdf=yes contract=fail unresolved=2\n unresolved: $.custom_metric\n unresolved: $.custom_metric: missing required field\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n warning: unknown required contract fields were not invented; fill them from verified artifacts and rerun deliver.py\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     }
+    ],
+    "run": {
+     "rc": 1,
+     "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER INCOMPLETE status=partial slides=1 pdf=yes contract=fail unresolved=2\n unresolved: $.custom_metric\n unresolved: $.custom_metric: missing required field\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n warning: unknown required contract fields were not invented; fill them from verified artifacts and rerun deliver.py\n manifest: out/deliver_manifest.json\n",
+     "err": ""
+    }
+   }
+  },
+  {
+   "name": "v4 free picbox: template with no picture placeholder + visual check",
+   "checks": {
+    "build": true,
+    "render": true,
+    "free_binding": true,
+    "fallback_recorded": true,
+    "visual_match": true,
+    "font_report": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 4 style groups\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 4 style groups\nconvert /tmp/ppt710_v4_final/t5_free_picbox/work/v1/talk.pptx -> /tmp/ppt710_v4_final/t5_free_picbox/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "v4 negatives: free picbox reason/geometry/overlap rejected",
+   "checks": {
+    "no_reason": true,
+    "overlap": true,
+    "no_geometry": true
+   },
+   "details": {
+    "no_reason": {
+     "rc": 1,
+     "out": "",
+     "err": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 135, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                     ^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 145, in preflight\n    need(str(s.get('fallback_reason','')).strip(),tag+'free box needs fallback_reason')\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 15, in need\n    if not ok:raise ValueError(msg)\n              ^^^^^^^^^^^^^^^^^^^^^\nValueError: slide 1 free box needs fallback_reason\n"
+    },
+    "overlap": {
+     "rc": 1,
+     "out": "",
+     "err": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 135, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                     ^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 290, in build\n    verify(p,out,False)\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 342, in verify\n    if k<j:need(min(x+w,u+a)<=max(x,u) or min(y+h,v+b)<=max(y,v),'overlapping managed slots '+str(i))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 15, in need\n    if not ok:raise ValueError(msg)\n              ^^^^^^^^^^^^^^^^^^^^^\nValueError: overlapping managed slots 1\n"
+    },
+    "no_geometry": {
+     "rc": 1,
+     "out": "",
+     "err": "Traceback (most recent call last):\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/adapt.py\", line 135, in <module>\n    elif op=='apply':build(p,out);audit(p,out,True)\n                     ^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 238, in build\n    c=load(p);base=p.parent;preflight(c,base)\n                            ^^^^^^^^^^^^^^^^^\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 157, in preflight\n    need(isinstance(spec,dict) and isinstance(spec.get('box_pt'),list) and len(spec['box_pt'])==4\n  File \"/home/user/Doubao/chats/38454579033207298/submission/v4/ppt-710fbc72/deck.py\", line 15, in need\n    if not ok:raise ValueError(msg)\n              ^^^^^^^^^^^^^^^^^^^^^\nValueError: slide 1 free picture geometry fig1\n"
+    }
+   }
+  },
+  {
+   "name": "v4 edit: native table cell rewrite keeps native object binding",
+   "checks": {
+    "build": true,
+    "render": true,
+    "native_binding": true,
+    "cell_updated": true,
+    "untouched_preserved": true
+   },
+   "details": {
+    "steps": [
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 25 seconds\nDECK VERIFIED 1 pages 25 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 25 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v4_final/t8_table_edit/work/v1/talk.pptx -> /tmp/ppt710_v4_final/t8_table_edit/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "v4 case_scan: exact page count + edit-only starting deck",
+   "checks": {
+    "scan_create": true,
+    "scan_edit": true
+   },
+   "details": {
+    "create": {
+     "case_id": "cs1",
+     "mode": "create",
+     "base": "tpl.pptx",
+     "docs": {
+      "main": "paper.txt",
+      "doc2": "paper.pdf"
+     },
+     "audience": "Academic audience",
+     "seconds": 240,
+     "limit": 5,
+     "min_pt": 14.0,
+     "exact": 5
+    },
+    "edit": {
+     "case_id": "cs2",
+     "mode": "edit",
+     "base": "tpl.pptx",
+     "docs": {
+      "main": "paper.txt",
+      "doc2": "paper.pdf"
+     },
+     "audience": "Academic audience",
+     "seconds": 300,
+     "limit": 4,
+     "min_pt": 16
+    }
+   }
+  }
+ ]
+}

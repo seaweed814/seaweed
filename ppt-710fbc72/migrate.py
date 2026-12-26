@@ -157,7 +157,7 @@ def make_plan(opts,ins,pages,inv):
                 picspec.append(dict(slot=pic_target,start_page=i+1,shape_id=pic.shape_id,caption=flatten_caption(cap)))
             else:unresolved_slide.append('picture lacks a caption field')
         elif pic is not None:
-            unresolved_slide.append('target layout has no picture placeholder; picture not migrated')
+            unresolved_slide.append('target layout has no picture placeholder; use a picbox:NAME slot with boxes.NAME.box_pt and fallback_reason instead of ph: when this picture must be kept')
         claim=next((f.get('text') for f in fields if f['slot']==f"ph:{ts['ph']}"),title)
         zh=bool(re.search(r'[\u4e00-\u9fff]',claim))
         cue='未外推边界' if zh else 'Boundary note'

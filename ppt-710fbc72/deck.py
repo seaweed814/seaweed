@@ -66,7 +66,7 @@ def inspect(p):
         t=theme_info(m)
         key=json.dumps(t,sort_keys=True)
         if key not in seen:seen.add(key);themes.append(t)
-    return dict(size=[d.slide_width,d.slide_height],theme=themes,layouts=[
+    return dict(file=p.name,sha256=hashfile(p),size=[d.slide_width,d.slide_height],theme=themes,layouts=[
       dict(master=i,layout=j,name=l.name,slots=[shapeinfo(s) for s in l.placeholders])
       for i,m in enumerate(d.slide_masters) for j,l in enumerate(m.slide_layouts)],
       slides=[dict(slide=i,layout=s.slide_layout.name,shapes=[shapeinfo(x) for x in s.shapes]) for i,s in enumerate(d.slides,1)])
@@ -76,9 +76,8 @@ def slot(slide,name):
     need(len(found)==1,'missing or ambiguous slot '+name)
     return found[0]
 def managed(slide,name):
-    if name.startswith('box:'):
-        nm='box:'+name[4:]
-        found=[z for z in slide.shapes if z.name==nm]
+    if name.startswith(('box:','picbox:')):
+        found=[z for z in slide.shapes if z.name==name]
         need(len(found)==1,'missing or ambiguous '+name)
         return found[0]
     return slot(slide,name)
@@ -151,6 +150,14 @@ def preflight(c,base):
                 need(isinstance(spec,dict) and isinstance(spec.get('box_pt'),list) and len(spec['box_pt'])==4
                      and all(isinstance(x,(int,float)) for x in spec['box_pt']) and min(spec['box_pt'][2:])>0,
                      tag+'free box geometry '+name)
+        for p in slide_pictures(s):
+            if p.get('slot','').startswith('picbox:'):
+                name=p['slot'][7:]
+                spec=s.get('boxes',{}).get(name)
+                need(isinstance(spec,dict) and isinstance(spec.get('box_pt'),list) and len(spec['box_pt'])==4
+                     and all(isinstance(x,(int,float)) for x in spec['box_pt']) and min(spec['box_pt'][2:])>0,
+                     tag+'free picture geometry '+name)
+                need(str(s.get('fallback_reason','')).strip(),tag+'free picture needs fallback_reason')
         slots=[e['slot'] for e in s['fields']]+[p.get('slot','') for p in slide_pictures(s)]
         need(len(set(slots))==len(slots),tag+'duplicate target slot')
         for v in s['sources']:
@@ -161,6 +168,9 @@ def preflight(c,base):
             need(flat(v['locator']) and flat(v['locator']) in page,tag+'locator absent on cited page')
             need(v['kind'] in ['context','method','schematic','measured','simulation','prior','limitation','interpretation','theory','metadata'],tag+'classify evidence')
         for e in s['fields']:
+            if 'cell' in e:
+                need(isinstance(e['cell'],list) and len(e['cell'])==2 and all(type(i)==int and i>=1 for i in e['cell']),tag+'table cell must be [row,col] 1-based')
+                need(e['slot'].startswith('id:'),tag+'table cell edits target a native shape id:N in edit mode')
             need(e.get('refs') and all(type(i)==int and 0<=i<len(s['sources']) for i in e['refs']),tag+'field references')
             refs=[s['sources'][i] for i in e['refs']]
             ft=field_text(e)
@@ -213,6 +223,17 @@ def graphic(slide,slotname,blob):
     pic.width,pic.height=int(a*scale),int(d*scale)
     pic.left=x+(w-pic.width)//2;pic.top=y+(h-pic.height)//2
     return pic
+def graphic_free(slide,slotname,blob,box_pt):
+    need(slotname.startswith('picbox:'),'free picture slot name')
+    x,y,w,h=[float(v)*12700 for v in box_pt]
+    from PIL import Image
+    a,d=Image.open(BytesIO(blob)).size
+    need(min(a,d)>0,'empty picture')
+    scale=min(w/a,h/d)
+    pic=slide.shapes.add_picture(BytesIO(blob),int(x+(w-a*scale)//2),int(y+(h-d*scale)//2),int(a*scale),int(d*scale))
+    pic.name=slotname
+    pic.crop_left=pic.crop_right=pic.crop_top=pic.crop_bottom=0
+    return pic
 def build(p,out):
     c=load(p);base=p.parent;preflight(c,base)
     source=base/c['base'];deck=Presentation(source)
@@ -246,7 +267,12 @@ def build(p,out):
             if z.is_placeholder:need(z.placeholder_format.type not in (PH.FOOTER,PH.DATE,PH.SLIDE_NUMBER),'protected placeholder')
             if 'pt' in e:need(e['pt']>=c['min_pt'],'small font')
             edit(frame(z,e),e,edit_mode)
-        for pic in slide_pictures(s):graphic(slide,pic['slot'],picture_bytes(base,c,s,pic))
+        for pic in slide_pictures(s):
+            if pic['slot'].startswith('picbox:'):
+                name=pic['slot'][7:];spec=s['boxes'][name]
+                need(not any(z.name==pic['slot'] for z in slide.shapes),'duplicate free picture '+name)
+                graphic_free(slide,pic['slot'],picture_bytes(base,c,s,pic),spec['box_pt'])
+            else:graphic(slide,pic['slot'],picture_bytes(base,c,s,pic))
         for key,val in c.get('footer',{}).items():
             need(not edit_mode and key in ('FOOTER','SLIDE_NUMBER'),'footer only on creation')
             if n+1 in c.get('skip_footer',[]):continue
@@ -295,7 +321,16 @@ def verify(p,out,replay=True):
         for pic in slide_pictures(s):
             z=managed(slide,pic['slot'])
             need(hasattr(z,'image') and z.image.blob==picture_bytes(base,c,s,pic),'wrong figure '+pic['slot'])
-            boxes[z.shape_id]=geometry(z);pics.append(dict(pic,shape_id=z.shape_id))
+            boxes[z.shape_id]=geometry(z)
+            if pic['slot'].startswith('picbox:'):
+                need(not z.is_placeholder,'free picture must not bind a placeholder')
+                spec=s['boxes'][pic['slot'][7:]];wantbox=[int(round(float(v)*12700)) for v in spec['box_pt']]
+                x,y,w,h=boxes[z.shape_id];u,v,a,b=wantbox
+                from PIL import Image
+                iw,ih=Image.open(BytesIO(z.image.blob)).size
+                need(abs(iw*h-ih*w)<=2*max(iw,ih)+2,'free picture distorted '+pic['slot'])
+                need(min(x-u,y-v,u+a-x-w,v+b-y-h)>=-12700,'free picture outside its box '+pic['slot'])
+            pics.append(dict(pic,shape_id=z.shape_id))
         if c['mode']=='edit':
             for a in orig.slides[i-1].shapes:
                 z=slot(slide,'id:'+str(a.shape_id))

@@ -63,9 +63,13 @@ def main():
     audience=a.audience or pick(r'(^|\.)(audience|target[_ ]?audience|听众|受众)(\.|$)')
     if isinstance(audience,dict):audience=None
     sec=a.seconds or num_from(pick(r'(seconds|duration|time[_ ]?budget|talk[_ ]?seconds|时长|演讲时间)(\.|$)'))
-    lim=a.limit or num_from(pick(r'(slide[_ ]?(count|limit)|max[_ ]?slides?|page[_ ]?limit|page[_ ]?count|exact[_ ]?slides?|总页数|页数上限)(\.|$)'))
+    exact_raw=pick(r'(exact[_ ]?(slides?|pages?|count)|(^|\.)exact(\.|$)|精确页数|固定页数)')
+    exact=num_from(exact_raw)
+    lim=a.limit or exact
     if lim is None:
-        x=pick(r'(^|\.)(limit|exact|pages)(\.|$)');lim=num_from(x)
+        lim=num_from(pick(r'(slide[_ ]?(count|limit)|max[_ ]?slides?|page[_ ]?limit|page[_ ]?count|slides?[_ ]?limit|总页数|页数上限)(\.|$)'))
+    if lim is None:
+        lim=num_from(pick(r'(^\.)(limit|pages)(\.|$)'))
     minpt=a.min_pt or pick(r'(min[_ ]?(font[_ ]?)?(pt|size)|font[_ ]?min[_ ]?pt|最小字号)(\.|$)')
     try:minpt=float(minpt) if minpt is not None else None
     except Exception:minpt=None
@@ -77,13 +81,28 @@ def main():
         name=Path(f['resolved']).name.lower() if f['resolved'] else Path(f['raw']).name.lower()
         ext=Path(name).suffix.lower()
         if ext in ('.pptx','.ppt'):
-            if re.search(r'(start|initial|source[_ ]?deck|old[_ ]?deck|origin|原稿|起始|旧稿|初稿)',s):return 'start'
+            if re.search(r'(start|initial|existing|current|source[_ ]?deck|old[_ ]?deck|origin|原稿|起始|旧稿|初稿|待改|已有)',s):return 'start'
             if re.search(r'(template|tpl|master|theme|模板|母版)',s):return 'template'
             return 'pptx_ambiguous'
         if ext in ('.pdf','.md','.txt'):
             if re.search(r'(paper|manuscript|article|supp|appendix|material|doc|source|论文|正文|附录|材料)',s):return 'doc'
             return 'doc_ambiguous'
         return 'other'
+    # Also list sibling input files (some cases mount files without naming every path in case.json).
+    seen={f['resolved'] for f in files if f.get('resolved')}
+    scan_roots=[]
+    for root in (cd,Path('/input')):
+        if root.is_dir() and root.resolve() not in [x.resolve() for x in scan_roots]:scan_roots.append(root)
+    for root in scan_roots:
+        try:entries=sorted(root.iterdir(),key=lambda q:q.name)
+        except Exception:continue
+        for p in entries:
+            if not p.is_file() or p.name.lower() in ('task.md','case.json','options.json','case_scan.json'):continue
+            if p.suffix.lower() not in ('.pptx','.ppt','.pdf','.txt','.md'):continue
+            rp=str(p.resolve())
+            if rp in seen:continue
+            seen.add(rp)
+            files.append(dict(key='@sibling/'+p.name,raw=p.name,resolved=rp,missing=None,sibling=True))
     for f in files:
         f['label']=label(f) if f['resolved'] else 'missing'
     templates=[f for f in files if f['label']=='template']
@@ -97,23 +116,37 @@ def main():
     if not starts and len(amb)>1:starts=amb[1:2]
     if not docs:docs=docamb
     rel=lambda p: str(Path(__import__('os').path.relpath(p,opts_parent)))
-    options=dict(case_id=case_id or 'case',mode='create',base=rel(Path(templates[0]['resolved'])) if templates else '',
+    mode='create'
+    base_path=Path(templates[0]['resolved']) if templates else (Path(starts[0]['resolved']) if starts else None)
+    if not templates and starts:mode='edit'
+    options=dict(case_id=case_id or 'case',mode=mode,base=rel(base_path) if base_path else '',
                  docs={('main' if i==0 else 'doc%d'%(i+1)):rel(Path(f['resolved'])) for i,f in enumerate(docs) if f['resolved']},
                  audience=audience if isinstance(audience,str) and audience.strip() else 'Academic audience',
                  seconds=int(sec) if sec else 300,limit=int(lim) if lim else 6,min_pt=minpt if minpt is not None else 16)
-    if starts:options['start']=rel(Path(starts[0]['resolved']))
+    if exact is not None:options['exact']=int(exact)
+    if starts and mode=='create':options['start']=rel(Path(starts[0]['resolved']))
     if title:options['title']=title
     if subtitle:options['subtitle']=subtitle
     # keep only existing, resolved paths in options; report shows missing
-    report=dict(case_file=str(cp),case_id=case_id,draft=True,
-        files=[dict(key=f['key'],raw=f['raw'],resolved=f['resolved'],label=f['label'],missing=f['missing']) for f in files],
+    template_slides=None
+    if base_path and Path(base_path).suffix.lower()=='.pptx':
+        try:
+            from pptx import Presentation
+            template_slides=len(Presentation(base_path).slides)
+        except Exception:
+            template_slides=None
+    notes=['Draft discovery only: confirm each path and constraint against task.md and output_contract.',
+           'Copy/edit options.json before planning; scaffold/migrate drafts need page-level review.',
+           'If task asks in-place edits to the starting deck, use deck.py mode=edit instead of cross-template create.']
+    if mode=='create' and template_slides:
+        notes.append('Template PPTX contains %d existing slide(s): inspect them; only authorize removal in plan.samples if task.md permits, otherwise edit/copy in place.'%template_slides)
+    report=dict(case_file=str(cp),case_id=case_id,draft=True,template_slide_count=template_slides,
+        files=[dict(key=f['key'],raw=f['raw'],resolved=f['resolved'],label=f['label'],missing=f['missing'],**({'sibling':True} if f.get('sibling') else {})) for f in files],
         missing=missing,ambiguous_pptx=amb,ambiguous_docs=docamb,
-        detected=dict(template=options['base'],start=options.get('start'),docs=options['docs'],audience=options['audience'],
-                      seconds=options['seconds'],limit=options['limit'],min_pt=options['min_pt'],title=options.get('title'),subtitle=options.get('subtitle')),
-        recommended='migrate.py' if options.get('start') and options.get('base') else ('scaffold.py' if options.get('base') and options.get('docs') else 'manual'),
-        notes=['Draft discovery only: confirm each path and constraint against task.md and output_contract.',
-               'Copy/edit options.json before planning; scaffold/migrate drafts need page-level review.',
-               'If task asks in-place edits to the starting deck, use deck.py mode=edit instead of cross-template create.'])
+        detected=dict(template=options['base'],mode=mode,start=options.get('start'),docs=options['docs'],audience=options['audience'],
+                      seconds=options['seconds'],limit=options['limit'],exact=options.get('exact'),min_pt=options['min_pt'],title=options.get('title'),subtitle=options.get('subtitle')),
+        recommended=('edit plan on starting deck (mode=edit)' if mode=='edit' else 'migrate.py' if options.get('start') and options.get('base') else ('scaffold.py' if options.get('base') and options.get('docs') else 'manual')),
+        notes=notes)
     opts.write_text(json.dumps(options,ensure_ascii=False,indent=2),encoding='utf8')
     Path(a.report).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
     print('CASE SCAN',len(files),'paths;',len(missing),'missing; recommended:',report['recommended'],'->',opts)
