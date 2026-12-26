@@ -15,14 +15,14 @@
     "c9_rerun_deterministic"
    ],
    "baseline": {
-    "secs": 0.0056,
+    "secs": 0.0019,
     "kept_rows": 7,
     "checks": {
      "c9_rerun_deterministic": true
     }
    },
    "skill": {
-    "secs": 0.2678,
+    "secs": 0.3438,
     "clean_out": "review 14 records 28 cells 13 kept",
     "verify_out": "verified 14 records 28 cells 13 kept; replay identical",
     "checks": {
@@ -60,7 +60,7 @@
     }
    },
    "skill": {
-    "secs": 0.2588,
+    "secs": 0.3388,
     "clean_out": "review 41 records 82 cells 67 kept",
     "verify_out": "verified 41 records 82 cells 67 kept; replay identical",
     "checks": {
@@ -89,7 +89,7 @@
     "note": "baseline has no batch pipeline"
    },
    "skill": {
-    "secs": 0.7176,
+    "secs": 0.8793,
     "check_out": "verified 14 records 28 cells 13 kept; replay identical\nreview 14 records 28 cells 13 kept\nverified 14 records 28 cells 13 kept; replay identical\nBATCH VERIFIED 13 retained",
     "checks": {
      "c10_batch_pipeline": true,
@@ -118,7 +118,7 @@
     }
    },
    "skill": {
-    "secs": 0.2615,
+    "secs": 0.3386,
     "clean_out": "review 32 records 64 cells 48 kept",
     "verify_out": "verified 32 records 64 cells 48 kept; replay identical",
     "repair_steps": [
@@ -187,6 +187,21 @@
   "d5_template_bounds_applied": true,
   "d6_template_draft_runs_full_table": true,
   "d7_dictionary_source_recorded": true
+ },
+ "v5_checks": {
+  "v5a_utf16_autoconf": true,
+  "v5b_gbk_detected": true,
+  "v5c_multi_dict_target_unit": true,
+  "v5d_workorder_key_metric": true,
+  "v5e_embedded_sci_superscript": true,
+  "v5f_sentinel_equivalent": true,
+  "v5g_full_clean_verify": true,
+  "v5h_mu_symmetry": true,
+  "v5m_fixed_embedded_units": true,
+  "v5i_report_deterministic": true,
+  "v5j_report_numbers_match": true,
+  "v5k_downstream_tables": true,
+  "v5l_report_refuses_qc_dir": true
  },
  "v47_checks": {
   "e1_empty": true,

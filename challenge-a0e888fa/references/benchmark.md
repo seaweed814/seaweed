@@ -147,3 +147,32 @@ failure.json 的 kind、退出码），不看模型输出：
 ```sh
 python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
 ```
+
+
+## v5 新增：修订 2 转录故障链与质量报告（`v5_checks`，13 项）
+
+`scripts/bench.py` 在 `v5/` 子目录构造合成回归（与平台正式案例无关）：
+
+- `revision2.tsv`（UTF-16 BOM 制表符，6 行）：`5.2 mg/L`、`5.2 × 10³ µg/L`、`4 300 µg/L`、`nd`、`-999.0`、`5.2×10³ μg/L`；配 `dictionary.csv`（同指标多行多单位：mg/L、µg/L、μg/L、ug/L、mcg/L）+ `qc_rules.json`（target/min/max/limits/missing/ref）+ `workorder.md`（`key: sample` / `metrics: value`）。`autoconf.py` 依次传两份 `--dict` 和 `--order`，产出草案后 `clean.py` + `verify.py` 全流程。
+- `gbk.csv`（GB18030 中文表头/样本）：验证编码嗅探不被 cp1252 误吞。
+- `embedded_wide.csv` + `embedded_wide_qc.csv`：无 unit 列的宽表，字典 `target_unit=mg/L`；单元格 `5.2 mg/L`、`5200 µg/L` 必须用显式单位各自倍率换算，而不是被固定目标单位当成 unparsed。
+- `mu.csv`：源单位希腊 `μg/mL`，字典只写微符号 `µg/mL`，两行都须 keep。
+- 对 `revision2` 的 qc 输出运行 `report.py` 两次并比对五个报告文件逐字节一致；核对 `quality_summary.json` 的 total 等于 `quality.json`、9 项 checks 全 ok、Markdown 记录数/可用格数一致、`cleaned_wide.csv` 与 `row_decisions.csv` 行数等于源记录数、`cleaned_long.csv` 行数等于 keep 格数；验证 `report.py qc qc` 非零退出且不在 qc 内写报告。
+
+| 项 | 判据 | 结果 |
+|---|---|---|
+| v5a_utf16_autoconf | UTF-16 BOM 编码、long 布局、草案 status=draft | 通过 |
+| v5b_gbk_detected | GBK 编码识别、草案 status=draft | 通过 |
+| v5c_multi_dict_target_unit | 两份字典合并，target=mg/L，µg/L 与 μg/L 倍率 0.001 都保留 | 通过 |
+| v5d_workorder_key_metric | 工单 key=sample、metrics=value 写入规则 | 通过 |
+| v5e_embedded_sci_superscript | embedded_unit/sci_notation/superscript_exponent/space_thousands 均出现且 4 行 keep | 通过 |
+| v5f_sentinel_equivalent | `-999.0` 以 sentinel_equivalent 命中字典 `-999` → entry_missing | 通过 |
+| v5g_full_clean_verify | 草案跑全表 clean rc=0、verify rc=0、replay identical | 通过 |
+| v5h_mu_symmetry | 希腊 μ 源单位匹配微符号 µ 字典，两行 keep | 通过 |
+| v5i_report_deterministic | 两次 `report.py` 五个产物逐字节一致 | 通过 |
+| v5j_report_numbers_match | summary.total==quality.total，9 项 checks ok，Markdown 记录/可用格一致 | 通过 |
+| v5k_downstream_tables | cleaned_wide/row_decisions 行数=记录数，cleaned_long 行数=keep 格数 | 通过 |
+| v5l_report_refuses_qc_dir | `report.py qc qc` 失败且不写报告进 QC 目录 | 通过 |
+| v5m_fixed_embedded_units | 无单位列+fixed_unit+内嵌单位仍按单元格单位换算，verify replay identical | 通过 |
+
+合计 **13/13**；原 29/29（基线 3/29）与 v47 8/8、v48 6/6、v49 4/4、v410 4/4、v411 10/10、v414 7/7 保持全绿。

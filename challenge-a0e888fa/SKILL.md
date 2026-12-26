@@ -3,11 +3,22 @@ name: aggregate-table-qc
 description: 按工单和逐指标字典清洗已发表科研汇总表的转录错误。适用于宽表或长表的缺失与删失分类、异常判定、真实主键去重、数值和单位规范、逐字段质量报告与可复跑交付。
 ---
 
-# 汇总表逐值核对 v3.0
+# 汇总表逐值核对 v5.0
 
 ## 先确定交付口径
 
 先把工单逐条转成机器可核的验收表，列为要求原文、文件及行号、适用字段、执行规则、结果路径、复算式、异常处理。读完真实字典和约束再运行。优先写出符合案例字段名、枚举和原始顺序的结果表及 result.json，勿以示例名替代。如果任务要求保留全部原值和清洗值，必须同时交两列或按指定结构并列，不能拿筛选子集替代原表。每个指定输出都要实际打开复读。先完成必交表，再做可选诊断。闭合输出契约时辅助文件留工作区。
+
+### 修订 2 工单的 6 步最短路径（v5）
+
+隐藏案例若是已发表汇总表的转录件并显式注入存储/编码故障：**不推断总体统计、不插补缺失/无效源值、不寻找不存在的 quality-gold 文件**；评分按实际输出与隐藏 provenance 对照，务必保留原值、步骤和逐格去向。
+
+1. 读 `/input/case.json`、`task.md`、`output_contract`、工单、数据字典、逐指标 QC 规则和全部源表；先写清必交文件名与字段。
+2. 直接起草规则：`python3 -B "$S/autoconf.py" 源表 --dict 字典1 [--dict QC规则2] --order 工单 --out ac01 --sample 200`。`--dict` 可重复（支持 JSON/CSV/Markdown、多行同指标多单位 QC 表合并）；`--order` 识别 `key:` / `metrics:` / `ignore:` 行（中英文标签）。UTF-16 BOM、UTF-8、GB18030、cp1252 自动嗅探。
+3. 逐条处理 `needs_confirm.json`，把 `rules.draft.json` 复制为本次配置；重点核对 `key`、`units` 倍率、`missing` 原因、`min/max/limits`、`integer` 和指标名，不得沿用 `rules.json` 示例阈值。
+4. 全量运行 `python3 -B "$S/clean.py" 源表 配置.json qc01`，再跑 `python3 -B "$S/verify.py" qc01`。UTF-16/GBK、BOM、乱码、全角、微符号 μ/µ 对称、`5.2 mg/L`、`<500 µg/L`、`45 %`、`5.2 × 10³`、`4 300`、`-999.0` 等价哨兵、大小写缺失码都已逐格留步骤；未知单位仍 review，不猜倍率。
+5. 生成质量报告与下游表：`python3 -B "$S/report.py" qc01 report01`（输出目录必须不同于 qc01）。得到 `quality_report.md`、`quality_summary.json`、`cleaned_wide.csv`（保留原记录行数，非 keep 格留空）、`cleaned_long.csv`、`row_decisions.csv`；数字与 `quality.json` 自动核对。
+6. 按工单/`output_contract` 把最终文件放入 `/app/output` 并写 `result.json`。如要求别的宽表列名或空值写法，在 report 结果基础上写小适配并重新回读计数；如要求原行数，禁止只交 clean 子集。
 
 先用真实输入各取一种正常值、故障、边界、零、重复和冲突，依据字典独立写下预期单元格及理由，再跑程序比较。没有某一类就记录未观察到，不能注入正式输入。对存储故障只逆转有明确证据的字符、格式或单位损坏。优先核查文本型数值、科学计数法、窄空格、单位标签及倍率是否已在上游转换，禁止二次换算。明确区分可恢复编码错误、源表本来为空、解析失败、违反 QC 和语义待核。每个指标单独核验修复顺序，先判原始哨兵，再按授权修复，再判修复后哨兵，再换算和判界。不得用替换规则改变合法数值。
 
@@ -37,12 +48,12 @@ description: 按工单和逐指标字典清洗已发表科研汇总表的转录�
 {"long":{"metric":"metric","value":"value","unit":"unit"}}
 ```
 
-5. 手头没有可用配置时先起草，再逐条确认：`python3 -B "$S/autoconf.py" SOURCE --dict DICT --order ORDER --out ac01 --sample 200`。它按真实表头和可选字典生成 rules.draft.json、fields.json（每列 role、来源、置信度、证据）、needs_confirm.json 和 autoconf.json，并用 clean.validate 校验草案；校验不过就写 failure.json、退出码 3，不留非法配置。草案只用字典或数据能证明的东西：换算系数、上下界、token 数值一律不臆造，缺依据的项进 needs_confirm（例如某单位没有换算系数时，相应行会记为 unknown_unit，而不是被悄悄换算）。`--sample` 把前 N 行真实回放一遍，摘要写进 autoconf.json。草案必须逐条确认 needs_confirm 后才改名用于正式运行，示例 rules.json 的阈值不得沿用。
+5. 手头没有可用配置时先起草，再逐条确认：`python3 -B "$S/autoconf.py" SOURCE --dict DICT [--dict QC_RULES] --order WORKORDER --out ac01 --sample 200`。它按真实表头和可选字典生成 rules.draft.json、fields.json（每列 role、来源、置信度、证据）、needs_confirm.json 和 autoconf.json，并用 clean.validate 校验草案；校验不过就写 failure.json、退出码 3，不留非法配置。草案只用字典或数据能证明的东西：换算系数、上下界、token 数值一律不臆造，缺依据的项进 needs_confirm（例如某单位没有换算系数时，相应行会记为 unknown_unit，而不是被悄悄换算）。`--sample` 把前 N 行真实回放一遍，摘要写进 autoconf.json。草案必须逐条确认 needs_confirm 后才改名用于正式运行，示例 rules.json 的阈值不得沿用。`--dict` 可多文件重复传入（后文件覆盖同字段事实并合并 factors/missing）；字典 CSV 支持“一指标多行、每行一个单位/倍率/上下限”的 QC 表（列名如 `metric,target_unit,unit,factor,min,max,limits,missing,ref`，`missing` 支持 `ND:not_detected; -999:entry_missing` 或 JSON 对象），也支持 JSON（字段映射或列表）和 Markdown 表。`--order` 从工单读取显式 `key:` / `metrics:` / `ignore:` 行并写入 order_hints；未写明的角色仍按字典优先、表头语义、数据证据依次推断，并在 fields.json 记来源。
 
 ## 五类处理的决策顺序
 
 1. **缺失和删失**。先按指标查 missing。支持 blank、entry_missing、source_missing、not_measured、not_detected、below_limit、above_limit、censored、invalid_source。同一个 ND 在不同字段可能有不同语义。空白默认 blank；真零与负零均作为数值。编码不明确则待核。仅工单明确比较符语义时启用 limits，保留原运算符和阈值、换算后阈值，不将阈值当测量值。若未检出明确代表左删失，映射到 below_limit 并保留原码。
-2. **格式和单位**。键仅对 trim 中字段做 NFC 与去首尾空白，fold 仅用于可忽略大小写的标识，aliases 按列映射规范化后的精确文本，key_missing 按列列出缺失码。数值和单位去首尾空白并做 NFC，replacements 只修复有证据的表示字符，tokens 映射完整异常串。decimal 可为逗号或点。units 是从区分大小写的源单位到 target 的正乘数，因子和界限用十进制字符串。只允许量纲一致的换算。先记录原值和有效位，再计算，不提前舍入。未知单位不能默认等于目标单位。核对百分比与比例、每百与每千、样本量和分母。空单位只有明确依据才可映射。
+2. **格式和单位**。键仅对 trim 中字段做 NFC 与去首尾空白，fold 仅用于可忽略大小写的标识，aliases 按列映射规范化后的精确文本，key_missing 按列列出缺失码。数值和单位去首尾空白并做 NFC，replacements 只修复有证据的表示字符，tokens 映射完整异常串。decimal 可为逗号或点。units 是从源单位到 target 的正乘数，因子和界限用十进制字符串。只允许量纲一致的换算。先记录原值和有效位，再计算，不提前舍入。未知单位不能默认等于目标单位。核对百分比与比例、每百与每千、样本量和分母。空单位只有明确依据才可映射。v5 额外接受且逐格记录：UTF-8 BOM/UTF-16 BOM/GBK 文本、零宽字符、全角数字标点、Unicode 负号、NBSP/窄空格/普通空格千分位（`4 300`）、科学计数法（`2.50E3`、`5.2 × 10^3`、`5.2×10³`）、数值内嵌单位（单元列空时 `5.2 mg/L`、`<500 µg/L`、`45 %`；无单位列而配置了 `fixed_unit` 目标默认时，单元格显式单位可按字典倍率覆盖默认；真实单位列与内嵌单位倍率不一致则记 `unit_conflict` 并 review，不静默取其一）、微符号 `µ` 与希腊 `μ` 双向、`mcg`/`ug`/`mg L-1`/`percent` 等有依据写法；数值哨兵如 `-999.0` 与字典 `-999` 等价，缺失码大小写/NFC 唯一匹配。`units` 中与 `target` 等价的拼写倍率必须为 1；含 `scale` 或其他修复步骤的保留值在 `audit.jsonl` 可逐项复核。内嵌单位必须能被字典 units 解析或单位形状明确；否则 `unknown_unit` review，不猜。
 3. **异常**。先还原单位再应用 min/max 闭区间和 integer。硬违规隔离，保留候选和原因。warn_min/warn_max 仅触发 soft_warning，保留合理极值。仅当工单授权且同一指标、单位、统计量与组别可比时才做分布诊断，明确样本量和准则。分布可疑不自动删改或盖帽。按工单追加跨字段规则，例如下限≤上限、计数≤分母。违规时回到裁决表注明受影响字段、动作、理由，并同步重算最终报告。
 4. **重复**。按键和指标分组，在单位统一后精确比较。duplicate 选 review 时整组隔离；equal_first 仅在所有候选有效等值且 compare 一致时保留第一条；valid_first 仅在工单允许优先取有效值时使用，保留第一条有效等值记录，无效成员仍待核。冲突组不得取均值或任意保留。若工单指定来源顺序、更新时间或整行去重，应先按依据稳定排序或按整行裁决，保留所有成员、选中者及未选理由。不要把不同源行擅自拼成一条完整记录。
 5. **质量报告**。从最终表和事件表生成数字，逐字段给出输入分母、缺失分类及比率、删失、异常、未知单位、重复组数和成员、实际转换、保留零值、有效数、受影响 ID 及规则定位。解释排除或保留对可用分母的影响。标记可重叠，互斥去向才可相加。主观裁决附依据、候选解释、允许范围及不确定性。没有数据的比例留未定义。
@@ -59,6 +70,7 @@ python3 -B "$S/pipeline.py" check batch01
 cd /app/work
 python3 "$S/clean.py" "$S/example.csv" "$S/rules.json" qc01
 python3 "$S/verify.py" qc01
+python3 -B "$S/report.py" qc01 qc01_report
 ```
 
 
@@ -71,6 +83,7 @@ python3 "$S/verify.py" qc01
 - changes.csv 列出原值、候选、最终值、单位、倍率、键变更、标记和去向；audit.jsonl 含全部原字段、逻辑记录号 record（不含表头）、物理行尾、列、阈值及重复关系。通过 qc_id 关联。候选值可能无效，不能用于统计。qc_unit 表示目标单位，未知源单位看 raw_unit。
 - profile.csv 分指标和源字段统计；quality.json 含分组成员、规则来源和原列空白数。missing 包含空白、漏录、源缺失、未测和分类为未检出的记录，censored 独立。invalid 包括非法源码、格式不可解析和硬违规。unknown_unit 是单独标记。分母为去重前度量数。scale_candidates 与 scaled_kept 分别表示非一倍率候选和最终保留换算，单位同倍率改名另见 changed_unit_kept。
 - verify.py 回读原字节与各表，以有理数复算保留值，检查来源覆盖、键唯一、去向、报告分子分母和逐文件复跑一致性。它不能证明规则解读正确，须独立抽查每种变换和所有冲突。空表与整列缺失分开报告。坏编码、缺列、配置错误、权限错误等保存实际命令、退出码和错误位置，缺材料、未决和执行失败分开写。
+- report.py 只读 qc 目录并在独立目录生成：quality_report.md（来源、分母、缺失/删失/无效、逐字段与逐指标问题清单、重复组、转换计数、受影响 qc_id、异常与限制）、quality_summary.json（同数字机器可读 + 9 项一致性检查 + 输入哈希）、cleaned_wide.csv（保留全部原记录行，宽表列还原源列顺序，非 keep 格为空，单位列填目标单位）、cleaned_long.csv（仅 keep 格的 key+metric+value+unit）、row_decisions.csv（逐记录 keep/duplicate/review 计数与 clean/partial/excluded 去向）。报告数字直接来自 quality.json 与 audit.jsonl，重跑逐字节一致；输出目录不得等于 qc 目录。
 
 **七类边界速查**（机器可读：quality.json 的 status 与 anomalies，失败时 failure.json 的 kind；clean.py 退出码 0 产出、3 为结构化失败，失败目录同样落盘。verify.py / pipeline.py 失败时同样在工作目录写 failure.json 与 FAILED.txt 并退出 3，先读 kind 与 hint 再决定下一步，不要原样重试）：
 
@@ -100,8 +113,8 @@ python3 "$S/verify.py" qc01
 
 **审计图（要求图表时）**：chart.py 生成审计图：`python3 chart.py quality.json all.csv charts` → missing_rate.svg（每个指标/字段一条，分母取 quality.json 的 missing.denominator，宽表里与指标重复的字段条已去重）、bounds.svg（只画 qc_action=keep 且已换算到目标单位的值，红=min/max，琥珀=warn）、chart.json（选型理由、分母与输入哈希）。图为可编辑 SVG，不依赖绘图库，重复运行逐字节一致。
 
-**可逆自证（要求证明转换无信息损失时）**：revert.py 做可逆自证：`python3 revert.py qc01 原文件.csv [--encoding utf-8-sig] [--delimiter ,] [--out revert.json]` → 由 audit.jsonl 的 raw 原文（解码后、任何规范化之前）按记录号重建源表，与给定源文件逐格比对。一致时打印 `REVERT OK n rows / m columns identical to source` 并退出 0；有差异打印首处差异（`first=record:field source=… audit=…`）并退出 1。它证明单位换算、全角/乱码修复、空白规范化没有丢信息；源文件被改一格也能被抓出。
+**可逆自证（要求证明转换无信息损失时）**：revert.py 做可逆自证：`python3 revert.py qc01 原文件.csv [--encoding utf-8-sig] [--delimiter ,] [--out revert.json]`（不传编码/分隔符时自动读取 qc01/rules.json，支持 UTF-16/GBK）→ 由 audit.jsonl 的 raw 原文（解码后、任何规范化之前）按记录号重建源表，与给定源文件逐格比对。一致时打印 `REVERT OK n rows / m columns identical to source` 并退出 0；有差异打印首处差异（`first=record:field source=… audit=…`）并退出 1。它证明单位换算、全角/乱码修复、空白规范化没有丢信息；源文件被改一格也能被抓出。
 
-**随包数据字典模板**：`dictionary.template.csv` 列出 field / role / unit / target / factors / missing / min / max / warn_max / integer / ref 十一列，可直接改成真实字典喂给 autoconf 的 `--dict`；也支持 JSON 与 markdown 表，列名认中英文别名。模板里的阈值只是示例，必须换成工单实际值。
+**随包数据字典模板**：`dictionary.template.csv` 列出 field / role / unit / target / factors / missing / min / max / warn_max / integer / ref 十一列，可直接改成真实字典喂给 autoconf 的 `--dict`；也支持 JSON 与 markdown 表，列名认中英文别名。若组织方给的是逐指标 QC 规则表，可用 `metric,target_unit,unit,factor,min,max,warn_min,warn_max,limits,integer,decimal,missing,ref` 列，每个 metric 可占多行（每行一个源单位及其 factor），`autoconf.py` 会合并同一 metric 的 factors/missing 并优先使用 target_unit。模板里的阈值只是示例，必须换成工单实际值。
 
 **无现成配置时起草草案**：`python3 -B "$S/autoconf.py" 源文件.csv --out ac01 --sample 200`，产出 rules.draft.json / fields.json / needs_confirm.json / autoconf.json；草案先给人确认换算系数与上下界，再交给 clean.py 正式跑。

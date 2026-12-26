@@ -1,4 +1,4 @@
-# 汇总表逐值核对 v3.0
+# 汇总表逐值核对 v5.0
 
 ## 好任务
 
@@ -13,6 +13,7 @@ Python 3.9+ 标准库，在作品目录执行以下示例，demo 为新目录。
 ```sh
 python3 clean.py example.csv rules.json demo
 python3 verify.py demo
+python3 report.py demo demo_report
 python3 chart.py demo/quality.json demo/all.csv demo/charts
 ```
 
@@ -103,3 +104,25 @@ python3 -B pipeline.py check qc-batch
 - 新增 `dictionary.template.csv`：field / role / unit / target / factors / missing / min / max / warn_max / integer / ref 十一列，对应评分「生态贡献·数据字典模板与脚本能否被他人复用」。autoconf.py 的 `--dict` 此前只有入口没有配套素材，现在开箱可用；解析器同时认 JSON、markdown 表与中英文列名别名。
 - 模板不是摆设：bench 新增 v4.14 的 7 项断言（v414_checks）7/7——模板随包存在、草案通过 clean.validate、覆盖 example.csv 每一列、换算系数与上下界被真实采用、草案能跑完全表、字段来源标为 dictionary。
 - bench 其余不变：base 29/29、v47 8/8、v48 6/6、v49 4/4、v410 4/4、v411 10/10。
+
+
+## 好效果（v5 增补：修订 2 故障链、草案加固与内置质量报告）
+
+- `clean.py` / `verify.py` 同步加固：UTF-16 BOM 与 GBK 输入、零宽字符、全角数字标点、`4 300` 空格千分位、`5.2 mg/L`/`<500 µg/L`/`45 %` 内嵌单位、`5.2 × 10^3`/`5.2×10³` 上标科学计数、`mcg`/`ug`/`mg L-1` 等单位别名、微符号 `µ` 与希腊 `μ` 双向查找、大小写/NFKC 唯一缺失码、`-999.0` 与 `-999` 等价数值哨兵；无单位列时 `fixed_unit` 默认可被单元格内显式单位覆盖，有真实单位列时与内嵌单位倍率不一致会标记 `unit_conflict` 并隔离，不静默取其一。每步仍写在 `audit.jsonl` 的 `steps` 中，`verify.py` 独立复算镜像同样逻辑。
+- `autoconf.py` 修复并增强：编码嗅探按 BOM → UTF-8 → GB18030（仅真实 CJK 证据）→ cp1252，不再让 cp1252 吞掉 UTF-16LE/GBK；`--dict` 可重复传入并合并多份字典/逐指标 QC 表（同 metric 多行多单位保留全部 factor，支持 `metric,target_unit,source_unit,multiplier,min_value,max_value,missing_codes,missing_reason,rule_ref` 等中英文别名与 JSON/CSV/Markdown）；`--order` 识别显式 `key:`/`metrics:`/`ignore:` 行并写入 `order_hints`；数值统计可识别内嵌单位和科学计数，修正 `value`/`result` 列被误判为主键的问题；不臆造倍率与上下界的约束不变。
+- 新增 `report.py`（标准库，确定性）：从 `quality.json`/`all.csv`/`clean.csv`/`audit.jsonl` 生成 `quality_report.md`、`quality_summary.json`（含 9 项一致性检查与输入哈希）、`cleaned_wide.csv`（保留原记录行数、非 keep 格留空、目标单位）、`cleaned_long.csv`（仅 keep 格 tidy 表）、`row_decisions.csv`（逐记录 clean/partial/excluded 去向）；报告数字直接取 `quality.json`，重跑逐字节一致，输出目录不得等于 QC 目录。
+- `revert.py` 默认自动读取 QC 目录 `rules.json` 的编码与分隔符，UTF-16/GBK 源表可直接做可逆自证。
+- 本地合成 bench 新增 13 项 `v5_checks`（修订 2 `revision2.tsv` UTF-16 + 多字典 + QC 规则 + 工单 → autoconf → clean → verify → report；GBK 嗅探；无单位列内嵌单位；报告数字/下游表/拒绝覆盖 QC 目录），**13/13 通过**；原有 base 29/29（基线 3/29）、v47 8/8、v48 6/6、v49 4/4、v410 4/4、v411 10/10、v414 7/7 全部保持。以上均为本地合成接口测试，正式三案例与相对增益由平台统一评测，未估算分数。
+
+## 本地 A/B：v4 基线 vs v5（同一 `revision2.tsv` 故障链，非平台分数）
+
+同一份 UTF-16 `revision2.tsv` + 多行 QC 字典 + 工单，`/tmp/a0e_bench_final/v5/ac_rev/rules.draft.json` 作为共同规则输入：
+
+| 对比项 | v4 基线 | v5 |
+|---|---|---|
+| `autoconf.py` 处理 revision2 | `rc=3`，`failed corrupt_file ragged_rows`（UTF-16 BOM 被当 cp1252 读出乱行）；换单字典同样 `rc=3` | `rc=0`，编码/多字典/工单均识别，草案 status=draft |
+| `clean.py`（同一草案） | 6 records / 6 cells，**0 kept**，6 条全部 review；flags 含 unparsed=4、unknown_unit=6 | 6 records / 6 cells，**4 kept**、2 条缺失（not_detected + entry_missing），无 unparsed/unknown_unit |
+| `verify.py` | `rc=0`、replay identical，但仅因无可保留格，downstream_n=0 | `rc=0`、replay identical，downstream_n=4 |
+| 质量报告 / 下游宽长表 | 无内置报告脚本 | `report.py` 五个产物，9 项一致性 checks 全 ok，报告数字与 `quality.json` 一致 |
+
+结论（仅本地合成证据）：v5 在修订 2 转录故障链上从“无法读入/全部隔离、无可下游数据”变为“4/6 可用、缺失分类准确、报告与回放一致”，这是相对 v4 的确定性增量；平台三案例的正式分数仍需以平台评测为准。

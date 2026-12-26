@@ -522,6 +522,141 @@ def main():
     }
     report["v414_checks"] = ch_tpl
 
+    # v5 revision2 chain: UTF-16 BOM/GBK source + dictionary + per-metric QC rules + workorder,
+    # embedded units/scientific notation/superscript/space thousands/numeric sentinel,
+    # micro-vs-Greek unit symmetry, and deterministic quality report / downstream export.
+    v5 = out / "v5"
+    v5.mkdir(parents=True, exist_ok=True)
+    rev_text = ("sample\tmetric\tvalue\tunit\n"
+                "S1\tglucose\t5.2 mg/L\t\n"
+                "S2\tglucose\t5.2 × 10³ µg/L\t\n"
+                "S3\tglucose\t4 300 µg/L\t\n"
+                "S4\tglucose\tnd\t\n"
+                "S5\tglucose\t-999.0\t\n"
+                "S6\tglucose\t5.2×10³ μg/L\t\n")
+    rev_src = v5 / "revision2.tsv"
+    rev_src.write_bytes(rev_text.encode("utf-16"))
+    gbk_src = v5 / "gbk.csv"
+    gbk_src.write_bytes("sample,value\n样本1,5.2\n样本2,ND\n".encode("gb18030"))
+    dict_csv = v5 / "dictionary.csv"
+    dict_csv.write_text(
+        "metric,target_unit,unit,factor,missing,ref\n"
+        "glucose,mg/L,mg/L,1,\"ND:not_detected; -999:entry_missing\",dict table\n"
+        "glucose,mg/L,µg/L,0.001,\"nd:not_detected; -999:entry_missing\",dict table\n"
+        "glucose,mg/L,μg/L,0.001,\"ND:not_detected; -999:entry_missing\",dict table\n"
+        "glucose,mg/L,ug/L,0.001,\"ND:not_detected; -999:entry_missing\",dict table\n"
+        "glucose,mg/L,mcg/L,0.001,\"ND:not_detected; -999:entry_missing\",dict table\n", encoding="utf-8-sig")
+    qc_json = v5 / "qc_rules.json"
+    qc_json.write_text(json.dumps({"glucose": {
+        "target_unit": "mg/L", "unit": "mg/L", "factor": "1", "min": "0", "max": "100",
+        "limits": True, "ref": "QC table G1", "missing": {"ND": "not_detected", "-999": "entry_missing"}
+    }}, ensure_ascii=False), encoding="utf-8-sig")
+    order_md = v5 / "workorder.md"
+    order_md.write_text("# Cleaning workorder\n- key: sample\n- metrics: value\n", encoding="utf8")
+
+    acrev = subprocess.run([sys.executable, "-B", str(ROOT / "autoconf.py"), str(rev_src),
+                            "--dict", str(dict_csv), "--dict", str(qc_json), "--order", str(order_md),
+                            "--out", str(v5 / "ac_rev")], capture_output=True, text=True)
+    arev = _jd(v5 / "ac_rev", "autoconf.json")
+    rrev = _jd(v5 / "ac_rev", "rules.draft.json")
+    acrev_run = subprocess.run([sys.executable, "-B", str(CLEAN), str(rev_src),
+                                str(v5 / "ac_rev" / "rules.draft.json"), str(v5 / "ac_rev" / "qc")],
+                               capture_output=True, text=True)
+    acrev_ver = subprocess.run([sys.executable, "-B", str(VERIFY), str(v5 / "ac_rev" / "qc")],
+                               capture_output=True, text=True)
+    acrev_audit = [json.loads(l) for l in (v5 / "ac_rev" / "qc" / "audit.jsonl").read_text(encoding="utf8").splitlines()] \
+        if (v5 / "ac_rev" / "qc" / "audit.jsonl").exists() else []
+    step_blob = [st for a in acrev_audit for st in a.get("steps", [])]
+    # μ symmetry: source Greek mu, dictionary micro sign only (and the reverse)
+    mu = v5 / "mu.csv"
+    mu.write_text("sample,value,unit\nA,2,μg/mL\nB,4,µg/mL\n", encoding="utf-8-sig")
+    mu_rules = {"source": "mu", "encoding": "utf-8-sig", "delimiter": ",", "key": ["sample"],
+                "trim": ["sample"], "fold": [], "aliases": {}, "key_missing": {}, "compare": [], "ignore": [],
+                "duplicate": "equal_first", "wide": {"value": {"metric": "x", "unit": "unit"}},
+                "metrics": {"x": {"ref": "mu", "target": "µg/mL", "units": {"µg/mL": "1"},
+                                   "tokens": {}, "missing": {"": "entry_missing"}, "min": "0", "max": "10",
+                                   "integer": False, "limits": False, "replacements": {}}}}
+    (v5 / "mu_rules.json").write_text(json.dumps(mu_rules, ensure_ascii=False), encoding="utf8")
+    mu_run = subprocess.run([sys.executable, "-B", str(CLEAN), str(mu), str(v5 / "mu_rules.json"),
+                             str(v5 / "mu_qc")], capture_output=True, text=True)
+    ch_v5 = {
+        "v5a_utf16_autoconf": (acrev.returncode == 0 and arev.get("encoding") == "utf-16"
+                                and arev.get("layout") == "long" and arev.get("status") == "draft"),
+        "v5b_gbk_detected": (lambda r: r.returncode == 0 and _jd(v5 / "ac_gbk", "autoconf.json").get("encoding") == "gb18030"
+                             and _jd(v5 / "ac_gbk", "autoconf.json").get("status") == "draft")(
+            subprocess.run([sys.executable, "-B", str(ROOT / "autoconf.py"), str(gbk_src),
+                            "--out", str(v5 / "ac_gbk")], capture_output=True, text=True)),
+        "v5c_multi_dict_target_unit": (rrev.get("metrics", {}).get("glucose", {}).get("target") == "mg/L"
+                                        and rrev.get("metrics", {}).get("glucose", {}).get("units", {}).get("µg/L") == "0.001"
+                                        and rrev.get("metrics", {}).get("glucose", {}).get("units", {}).get("μg/L") == "0.001"),
+        "v5d_workorder_key_metric": (rrev.get("key") == ["sample"]
+                                      and "value" in (rrev.get("long", {}).get("value"),)
+                                      and arev.get("order_hints", {}).get("key") == ["sample"]),
+        "v5e_embedded_sci_superscript": (all(st in step_blob for st in ("embedded_unit", "sci_notation", "superscript_exponent", "space_thousands"))
+                                          and sum(1 for a in acrev_audit if a.get("action") == "keep") == 4),
+        "v5f_sentinel_equivalent": any(a.get("state") == "entry_missing" and "sentinel_equivalent" in a.get("steps", [])
+                                       and a.get("raw", {}).get("value") == "-999.0" for a in acrev_audit),
+        "v5g_full_clean_verify": (acrev_run.returncode == 0 and acrev_ver.returncode == 0
+                                   and "replay identical" in acrev_ver.stdout),
+        "v5h_mu_symmetry": (mu_run.returncode == 0 and len(list(csv.DictReader((v5 / "mu_qc" / "clean.csv").open(encoding="utf8")))) == 2
+                             and all(a.get("action") == "keep" for a in
+                                     [json.loads(l) for l in (v5 / "mu_qc" / "audit.jsonl").read_text(encoding="utf8").splitlines()])),
+    }
+    # wide table with no unit column: dictionary target_unit supplies fixed_unit, but explicit
+    # cell suffixes (5.2 mg/L, 5200 µg/L) must still select their own documented factor.
+    fixed_src = v5 / "embedded_wide.csv"
+    fixed_src.write_text("sample,value\ns1,5.2 mg/L\ns2,5200 µg/L\ns3,nd\n", encoding="utf-8-sig")
+    fixed_dict = v5 / "embedded_wide_qc.csv"
+    fixed_dict.write_text(
+        "metric,target_unit,source_unit,multiplier,min_value,max_value,missing_codes,missing_reason,rule_ref\n"
+        "value,mg/L,mg/L,1,0,100,,,QC-E1\n"
+        "value,mg/L,µg/L,0.001,0,100,,,QC-E1\n"
+        "value,mg/L,ug/L,0.001,0,100,,,QC-E1\n"
+        "value,mg/L,μg/L,0.001,0,100,ND,not_detected,QC-E1\n", encoding="utf-8-sig")
+    fac = subprocess.run([sys.executable, "-B", str(ROOT / "autoconf.py"), str(fixed_src),
+                          "--dict", str(fixed_dict), "--out", str(v5 / "ac_emb")], capture_output=True, text=True)
+    frun = subprocess.run([sys.executable, "-B", str(CLEAN), str(fixed_src),
+                           str(v5 / "ac_emb" / "rules.draft.json"), str(v5 / "ac_emb" / "qc")],
+                          capture_output=True, text=True)
+    fver = subprocess.run([sys.executable, "-B", str(VERIFY), str(v5 / "ac_emb" / "qc")],
+                          capture_output=True, text=True)
+    faudit = [json.loads(l) for l in (v5 / "ac_emb" / "qc" / "audit.jsonl").read_text(encoding="utf8").splitlines()] \
+        if (v5 / "ac_emb" / "qc" / "audit.jsonl").exists() else []
+    fclean = list(csv.DictReader((v5 / "ac_emb" / "qc" / "clean.csv").open(encoding="utf8"))) \
+        if (v5 / "ac_emb" / "qc" / "clean.csv").exists() else []
+    ch_v5["v5m_fixed_embedded_units"] = (fac.returncode == 0 and frun.returncode == 0 and fver.returncode == 0
+                                          and "replay identical" in fver.stdout
+                                          and [r["qc_value"] for r in fclean] == ["5.2", "5.200"]
+                                          and all(a.get("unit_source") == "embedded" for a in faudit[:2]))
+    if (v5 / "ac_rev" / "qc" / "quality.json").exists():
+        rep1, rep2 = subprocess.run([sys.executable, "-B", str(ROOT / "report.py"), str(v5 / "ac_rev" / "qc"),
+                                     str(v5 / "report1")], capture_output=True, text=True), \
+                     subprocess.run([sys.executable, "-B", str(ROOT / "report.py"), str(v5 / "ac_rev" / "qc"),
+                                     str(v5 / "report2")], capture_output=True, text=True)
+        names = ("quality_report.md", "quality_summary.json", "cleaned_wide.csv", "cleaned_long.csv", "row_decisions.csv")
+        q = _jd(v5 / "ac_rev" / "qc", "quality.json")
+        summary = _jd(v5 / "report1", "quality_summary.json")
+        bytes_same = all((v5 / "report1" / n).exists() and (v5 / "report2" / n).exists()
+                         and (v5 / "report1" / n).read_bytes() == (v5 / "report2" / n).read_bytes() for n in names)
+        rows_wide = list(csv.DictReader((v5 / "report1" / "cleaned_wide.csv").open(encoding="utf8")))
+        rows_dec = list(csv.DictReader((v5 / "report1" / "row_decisions.csv").open(encoding="utf8")))
+        rows_long = list(csv.DictReader((v5 / "report1" / "cleaned_long.csv").open(encoding="utf8")))
+        md = (v5 / "report1" / "quality_report.md").read_text(encoding="utf8")
+        ch_v5["v5i_report_deterministic"] = rep1.returncode == 0 and rep2.returncode == 0 and bytes_same
+        ch_v5["v5j_report_numbers_match"] = (summary.get("total") == q.get("total")
+                                              and all(c.get("ok") for c in summary.get("checks", []))
+                                              and f"记录数：{q['records']}" in md and f"保留可用格：{q['total']['downstream_n']}" in md)
+        ch_v5["v5k_downstream_tables"] = (len(rows_wide) == q["records"] and len(rows_dec) == q["records"]
+                                           and len(rows_long) == q["total"]["downstream_n"]
+                                           and sum(1 for r in rows_dec if r["decision"] == "clean") == q["total"]["downstream_n"])
+        same_out = subprocess.run([sys.executable, "-B", str(ROOT / "report.py"), str(v5 / "ac_rev" / "qc"),
+                                   str(v5 / "ac_rev" / "qc")], capture_output=True, text=True)
+        ch_v5["v5l_report_refuses_qc_dir"] = same_out.returncode != 0 and not (v5 / "ac_rev" / "qc" / "quality_report.md").exists()
+    else:
+        ch_v5.update({k: False for k in ("v5i_report_deterministic", "v5j_report_numbers_match",
+                                         "v5k_downstream_tables", "v5l_report_refuses_qc_dir")})
+    report["v5_checks"] = ch_v5
+
     report["v47_checks"] = edge_cases(out, rules)
 
     totals = {"checks": CHECKS, "baseline_pass": 0, "skill_pass": 0,
@@ -549,7 +684,8 @@ def main():
                           v49_pass=sum(1 for v in ch_align.values() if v), v49_total=len(ch_align),
                           v410_pass=sum(1 for v in ch_rev.values() if v), v410_total=len(ch_rev),
                           v411_pass=sum(1 for v in ch_ac.values() if v), v411_total=len(ch_ac),
-                          v414_pass=sum(1 for v in ch_tpl.values() if v), v414_total=len(ch_tpl)),
+                          v414_pass=sum(1 for v in ch_tpl.values() if v), v414_total=len(ch_tpl),
+                          v5_pass=sum(1 for v in ch_v5.values() if v), v5_total=len(ch_v5)),
                      ensure_ascii=False))
     for smp in report["samples"]:
         bp = sum(1 for k in smp["applicable"] if smp["baseline"]["checks"].get(k))

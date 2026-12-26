@@ -7,7 +7,12 @@ from pathlib import Path
 def check(test,msg):
     if not test: raise ValueError(msg)
 
-FW=str.maketrans("．＋０１２３４５６７８９",".+0123456789")
+FW=str.maketrans({"．":".","＋":"+","０":"0","１":"1","２":"2","３":"3","４":"4","５":"5","６":"6","７":"7","８":"8","９":"9",
+    "，":",","＜":"<","＞":">","＝":"=","％":"%"})
+ZW="\u200b\u200c\u200d\u2060\ufeff"
+MICRO="\u00b5"; MU="\u03bc"
+def norm(s):
+    return unicodedata.normalize("NFC",str(s)).strip().strip(ZW).strip()
 def unmojibake(s):
     if not any(x in s for x in ("Ã","Â","â€","ï¿½")): return s
     for enc in ("latin-1","cp1252"):
@@ -15,31 +20,89 @@ def unmojibake(s):
         except (UnicodeEncodeError,UnicodeDecodeError): continue
         if t!=s: return t
     return s
-def canon(a,r):
-    """Same representation repairs as clean.py, re-implemented for the replay check."""
+def unit_canon(u,units):
+    u=unmojibake(u)
+    seen=set(); cands=[]
+    def add(x):
+        if x and x not in seen: seen.add(x); cands.append(x)
+    add(u); t=unicodedata.normalize("NFKC",u); add(t)
+    for base in (t,u):
+        add(base.replace(MICRO,MU)); add(base.replace(MU,MICRO))
+    for base in (t,t.replace(MICRO,MU)):
+        n=base.replace("·","/").replace("⋅","/").replace("∙","/").replace("*","/")
+        n=re.sub(r"\s*/\s*","/",n)
+        n=re.sub(r"([A-Za-zμ]+)\s+([A-Za-zμ]+)\s*(?:\^)?\s*[-−]\s*1\b",r"\1/\2",n)
+        n=re.sub(r"\s+","",n); add(n)
+        add(n.replace("mcg","μg")); add(re.sub(r"(?<![A-Za-z])ug(?=/|mL|ml|L|l|$)", "μg", n))
+        if n.casefold() in {"percent","percentage"}: add("%")
+    for x in cands:
+        if x in units: return x
+    for x in cands:
+        hits=[k for k in units if k.casefold()==x.casefold()]
+        if len(hits)==1: return hits[0]
+    raise ValueError("unit not in dictionary: "+repr(u))
+SUP_MAP=str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺","0123456789-+")
+def _sup(a):
+    m=re.search(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+",a)
+    return (a[:m.start()]+"^"+m.group(0).translate(SUP_MAP)+a[m.end():]) if m else a
+def _split_suffix(a,units):
+    sci=r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*[×xX]\s*10\s*(?:\^)?\s*(?:[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)"
+    plain=r"[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|[+-]?(?:\d[\d.,]*|[.,]\d+)(?:[eE][+-]?\d+)?"
+    m=re.fullmatch(r"\s*(<=|>=|<|>|≤|≥)?\s*("+sci+"|"+plain+r")\s*(\(?[^\d\s+-][^\n]*?\)?)\s*",a)
+    if not m: return None
+    op,val,u=(m.group(1) or ""),m.group(2),m.group(3).strip()
+    if u.startswith("(") and u.endswith(")"): u=u[1:-1].strip()
+    if not u or len(u)>24: return None
+    try: known=unit_canon(u,units); looks=bool(re.search(r"[/%µμ]|^[A-Za-zμµ]{2,}$",u))
+    except ValueError: known=None; looks=bool(re.search(r"[/%µµμ]|^[A-Za-zµμ]{2,}$",u))
+    if known is None and not looks: return None
+    return (op+" "+val).strip(), (known if known is not None else u)
+def _sci(a):
+    t=unicodedata.normalize("NFKC",a).replace("−","-").replace("–","-").replace("—","-")
+    m=re.fullmatch(r"\s*([+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))\s*[×xX]\s*10\s*(?:\^)?\s*([+-]?\d+)\s*",t)
+    return (m.group(1).replace(",",".")+"E"+m.group(2)) if m else a
+def canon(a,r,units=None,unit_hint=None):
+    """Same representation repairs as clean.py, re-implemented for the replay check.
+    Returns (numeric_text, canonical_unit_key_or_None)."""
+    a=norm(a)
     a=unmojibake(a)
+    unit_key_hint=None
+    if unit_hint not in (None,""):
+        unit_key_hint=unit_canon(norm(unit_hint),units)
     for before,after in r.get("replacements",{}).items(): a=a.replace(before,after)
-    a=r.get("tokens",{}).get(a,a)
-    if not isinstance(a,str): a=str(a)
+    tok=r.get("tokens",{}).get(a,a)
+    if not isinstance(tok,str): tok=str(tok)
+    if tok!=a: a=tok
     if a[:1] in "−－–—": a="-"+a[1:]
     a=a.translate(FW)
-    a="".join(ch for ch in a if ch not in "\u00a0\u2007\u2009\u202f")
+    a=_sup(a)
+    sp=_split_suffix(a,units) if units is not None else None
+    if sp:
+        a,suf=sp
+        suf_key=unit_canon(suf,units)
+        if unit_key_hint is None:
+            unit_key_hint=suf_key
+        elif unit_key_hint!=suf_key:
+            if not (units is not None and unit_key_hint in units and suf_key in units
+                    and F(units[unit_key_hint])==F(units[suf_key])):
+                raise ValueError("unit conflict: field "+unit_key_hint+" cell "+suf_key)
+    a="".join(ch for ch in a if ch not in "\u00a0\u2007\u2009\u202f"+ZW)
+    a=unicodedata.normalize("NFKC",a)
+    if r.get("decimal")==",":
+        if re.fullmatch(r"[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d+)?",a): a=re.sub(r"[ \u00a0\u202f]","",a)
+    elif re.fullmatch(r"[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?",a):
+        a=re.sub(r"[ \u00a0\u202f]","",a)
     if r.get("decimal")==",":
         if re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?",a): a=a.replace(".","").replace(",",".")
-        else: a=a.replace(",",".")
+        elif "," in a: a=a.replace(",",".")
     elif re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?",a):
         a=a.replace(",","")
+    if a[:1] in "−－–—": a="-"+a[1:]
+    a=_sci(a)
     if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?",a):
         t=unicodedata.normalize("NFKC",a)
         if t!=a: a=t
-    return a
-def unit_canon(u,units):
-    u=unmojibake(u)
-    if u in units: return u
-    for t in (unicodedata.normalize("NFKC",u),unicodedata.normalize("NFKC",u.replace("\u00b5","\u03bc"))):
-        if t in units: return t
-    raise ValueError("unit not in dictionary: "+repr(u))
-
+    return a,unit_key_hint
 def verify(p):
     def load(name):
         return json.loads((p/name).read_text(encoding="utf-8-sig"))
@@ -93,13 +156,29 @@ def verify(p):
             check(k not in keys and t["state"] in {"valid","zero"},label+" uniqueness")
             keys.add(k)
             r=c["metrics"][t["metric"]]
-            a=unicodedata.normalize("NFC",raw[field]).strip()
-            a=canon(a,r)
-            check(a and a not in r.get("missing",{}),label+" missing")
             s=c["long"] if "long" in c else c["wide"][field]
-            unit=raw[s["unit"]] if "unit" in s else s["fixed_unit"]
-            scale=F(r["units"][unit_canon(unicodedata.normalize("NFC",unit).strip(),r["units"])])
+            if "unit" in s:
+                raw_unit=norm(raw[s["unit"]])
+                if t.get("unit_source")=="embedded":
+                    try: unit_canon(raw_unit,r["units"])
+                    except ValueError: raw_unit=""  # unknown column label overridden by explicit cell unit
+            else:
+                raw_unit=norm(s["fixed_unit"])
+                if t.get("unit_source")=="embedded":
+                    # explicit cell suffix was logged as the source unit; recover it from raw[field]
+                    try: _, emb=_split_suffix(_sup(unicodedata.normalize("NFKC", norm(unmojibake(raw[field])).translate(FW))), r["units"])
+                    except Exception: emb=None
+                    if emb:
+                        try: raw_unit=unit_canon(emb,r["units"])
+                        except ValueError: raw_unit=emb
+            a,unit=canon(raw[field],r,r["units"],raw_unit)
+            check(a and a not in r.get("missing",{}),label+" missing")
+            check(unit is not None and unit in r["units"],label+" unit")
+            scale=F(r["units"][unit])
             y=F(a)*scale
+            if t.get("unit_used") is not None:
+                uu=t["unit_used"]
+                check(uu in r["units"] and unit in r["units"] and F(r["units"][uu])==F(r["units"][unit]),label+" unit origin")
             check(y==F(row["qc_value"])==F(t["candidate"]) and row["qc_unit"]==r["target"] and
                   (r.get("min") is None or F(r["min"])<=y) and (r.get("max") is None or y<=F(r["max"])) and
                   (not r.get("integer") or y.denominator==1),label+" numeric")

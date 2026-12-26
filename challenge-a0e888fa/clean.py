@@ -31,14 +31,17 @@ def write(p, header, rows):
         w.writerow(header)
         w.writerows(rows)
 
-def norm(s):
-    return unicodedata.normalize("NFC",s).strip()
-
-FULLWIDTH=str.maketrans("．＋０１２３４５６７８９",".+0123456789")
+FULLWIDTH=str.maketrans({"．":".","＋":"+","０":"0","１":"1","２":"2","３":"3","４":"4","５":"5","６":"6","７":"7","８":"8","９":"9",
+    "，":",","＜":"<","＞":">","＝":"=","％":"%"})
 MICRO="\u00b5"
 MU="\u03bc"
 DASHES="−－–—"
-SPACES="\u00a0\u2007\u2009\u202f"
+SPACES="\u00a0\u2007\u2009\u202f\u200b\u200c\u200d\u2060\ufeff"
+ZERO_WIDTH="\u200b\u200c\u200d\u2060\ufeff"
+REASONS=MISSING|CENSORED|{"invalid_source"}
+
+def norm(s):
+    return unicodedata.normalize("NFC",str(s)).strip().strip(ZERO_WIDTH).strip()
 
 def repair_mojibake(s):
     """Undo UTF-8-read-as-Latin-1/cp1252 mojibake when the round trip is clean."""
@@ -49,14 +52,112 @@ def repair_mojibake(s):
         if t!=s: return t,"encoded_as_"+enc
     return s,None
 
-def unit_key(b,units):
-    """Match a unit label exactly, else via NFKC / micro-sign folds."""
-    if b in units: return b,None
+def reason_name(v):
+    """Normalise dictionary missing-reason aliases to the machine vocabulary."""
+    s=re.sub(r"[\s\-]+","_",unicodedata.normalize("NFKC",str(v)).strip().lower())
+    aliases={"not_detected":"not_detected","nd":"not_detected","未检出":"not_detected",
+             "not_measured":"not_measured","nm":"not_measured","未测":"not_measured","未测量":"not_measured",
+             "entry_missing":"entry_missing","录入缺失":"entry_missing","漏录":"entry_missing",
+             "source_missing":"source_missing","缺失":"source_missing","未知":"source_missing",
+             "not_detected_":"not_detected","below_limit":"below_limit","bdl":"below_limit",
+             "低于检出限":"below_limit","低于定量限":"below_limit","above_limit":"above_limit",
+             "censored":"censored","删失":"censored","invalid_source":"invalid_source","无效":"invalid_source",
+             "无效源值":"invalid_source","空白":"blank","blank":"blank"}
+    if s in aliases: return aliases[s]
+    return s if s in REASONS else None
+
+def unit_candidates(b):
+    """Ordered spellings of a unit label; the caller never guesses a dimension."""
+    seen=set(); out=[]
+    def add(x,step):
+        if x and x not in seen:
+            seen.add(x); out.append((x,step))
+    add(b,None)
     t=unicodedata.normalize("NFKC",b)
-    if t in units: return t,"nfkc"
-    t=unicodedata.normalize("NFKC",b.replace(MICRO,MU))
-    if t in units: return t,"micro_sign"
-    return b,None
+    add(t,"nfkc")
+    for base,prefix in ((t,"nfkc"),(b,None)):
+        for u,ms in ((base.replace(MICRO,MU),"micro_sign"),(base.replace(MU,MICRO),"micro_sign")):
+            add(u, ("nfkc+"+ms) if prefix=="nfkc" and u!=t else ms)
+    for base in [t, t.replace(MICRO,MU)]:
+        n=base.replace("·","/").replace("⋅","/").replace("∙","/").replace("*","/")
+        n=re.sub(r"\s*/\s*","/",n)
+        n=re.sub(r"([A-Za-zμ]+)\s+([A-Za-zμ]+)\s*(?:\^)?\s*[-−]\s*1\b",r"\1/\2",n)
+        n=re.sub(r"\s+","",n)
+        add(n,"notation")
+        add(n.replace("mcg","μg"),"alias")
+        add(re.sub(r"(?<![A-Za-z])ug(?=/|mL|ml|L|l|$)", "μg", n),"alias")
+        if n.casefold() in {"percent","percentage"}: add("%","alias")
+    return out
+
+def unit_resolve(b,units):
+    """Return (dictionary key, step trace) for a unit label; never invent a factor."""
+    if not b: return None,None
+    for cand,step in unit_candidates(b):
+        if cand in units: return cand,step
+    folded=defaultdict(list)
+    for k in units: folded[k.casefold()].append(k)
+    for cand,step in unit_candidates(b):
+        hits=folded.get(cand.casefold(),[])
+        if len(hits)==1:
+            return hits[0], ((step+"+casefold") if step else "casefold")
+    return None,None
+
+def unit_key(b,units):
+    return unit_resolve(b,units)
+
+def code_lookup(mapping,key):
+    """Exact code first; then NFKC and unique case-fold fallback (ND vs nd)."""
+    if key in mapping: return mapping[key],None
+    t=unicodedata.normalize("NFKC",key)
+    if t in mapping: return mapping[t],"nfkc_code"
+    matches=[k for k in mapping if k.casefold()==t.casefold()]
+    if len(matches)==1: return mapping[matches[0]],"casefold_code"
+    return None,None
+
+def numeric_sentinel(key,mapping):
+    """Recognise -999.0 / -999 as the same nonzero numeric sentinel."""
+    t=key.replace("−","-").replace("–","-").replace("—","-")
+    if not re.fullmatch(NUM,t): return None,None
+    try: x=D(t)
+    except Exception: return None,None
+    hits=[]
+    for k,v in mapping.items():
+        z=unicodedata.normalize("NFKC",str(k)).replace("−","-").replace("–","-").replace("—","-")
+        if re.fullmatch(NUM,z):
+            try:
+                if D(z)!=0 and D(z)==x: hits.append((k,v))
+            except Exception: pass
+    if len({v for k,v in hits})==1: return hits[0][1],"sentinel_equivalent"
+    return None,None
+
+SUP_MAP=str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺","0123456789-+")
+def superscript_pow(a):
+    m=re.search(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+",a)
+    if not m: return a,False
+    return a[:m.start()]+"^"+m.group(0).translate(SUP_MAP)+a[m.end():],True
+
+def normalize_sci(a):
+    """Accept 5.2 × 10^3 / 5.2×10³ / 5.2 x 10^3 as decimal scientific notation."""
+    t=unicodedata.normalize("NFKC",a).replace("−","-").replace("–","-").replace("—","-")
+    m=re.fullmatch(r"\s*([+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))\s*[×xX]\s*10\s*(?:\^)?\s*([+-]?\d+)\s*",t)
+    if not m: return a,None
+    mant=m.group(1).replace(",",".")
+    return mant+"E"+m.group(2),"sci_notation"
+
+def split_embedded(s,units):
+    """Split '5.2 mg/L' / '<500 µg/L' / '45 %' when the unit column is blank.
+    Returns (numeric_part, unit_label) or None; never strips arbitrary prose."""
+    sci=r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*[×xX]\s*10\s*(?:\^)?\s*(?:[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)"
+    plain=r"[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|[+-]?(?:\d[\d.,]*|[.,]\d+)(?:[eE][+-]?\d+)?"
+    m=re.fullmatch(r"\s*(<=|>=|<|>|≤|≥)?\s*("+sci+"|"+plain+r")\s*(\(?[^\d\s+-][^\n]*?\)?)\s*",s)
+    if not m: return None
+    op,val,u=(m.group(1) or ""),m.group(2),m.group(3).strip()
+    if u.startswith("(") and u.endswith(")"): u=u[1:-1].strip()
+    if not u or len(u)>24: return None
+    known,_=unit_resolve(u,units)
+    looks_unit=bool(re.search(r"[/%µμ]|^[A-Za-zμµ]{2,}$",u))
+    if not known and not looks_unit: return None
+    return (op+" "+val).strip(),u
 
 def num(s):
     if isinstance(s,(int,float)) and not isinstance(s,bool): s=str(s)
@@ -105,28 +206,35 @@ def validate(c,h):
         for option in ("integer","limits"):
             require(type(r.get(option,False)) is bool,"boolean required: "+option)
         for collection in ("tokens","missing","units"):
-            require(all(norm(a)==a for a in r.get(collection,{})),"noncanonical dictionary token "+name)
-        for a,b in r.get("tokens",{}).items():
+            require(all(norm(str(a))==str(a) for a in r.get(collection,{})),"noncanonical dictionary token "+name)
+        for a,b in list(r.get("tokens",{}).items()):
             require(norm(a) and isinstance(b,(str,int,float)) and not isinstance(b,bool),"invalid token rule")
-            b=str(b)
+            b=str(b); r["tokens"][a]=b
             ax,bx=(v.replace(",",".") if r.get("decimal")=="," else v for v in (a,b))
             require(not re.fullmatch(NUM,ax) or (re.fullmatch(NUM,bx) and num(ax)==num(bx)),"do not change valid source numbers")
-        for u,f in r["units"].items():
-            require(num(f)>0 and (u!=r["target"] or num(f)==1),"bad unit factor "+u)
+        for u,f in list(r["units"].items()):
+            require(isinstance(f,(str,int,float)) and not isinstance(f,bool),"bad unit factor "+u)
+            f=str(f); r["units"][u]=f
+            to_target=any(c==r["target"] for c,_ in unit_candidates(u))
+            require(num(f)>0 and (not to_target or num(f)==1),"bad unit factor "+u)
         for lo,hi in [("min","max"),("warn_min","warn_max")]:
-            if r.get(lo) is not None: num(r[lo])
-            if r.get(hi) is not None: num(r[hi])
+            if r.get(lo) is not None:
+                r[lo]=str(r[lo]); num(r[lo])
+            if r.get(hi) is not None:
+                r[hi]=str(r[hi]); num(r[hi])
             if r.get(lo) is not None and r.get(hi) is not None: require(num(r[lo])<=num(r[hi]),"inverted interval")
-        for code,reason in r.get("missing",{}).items():
-            require(reason in MISSING|CENSORED|{"invalid_source"},"unsupported state "+reason)
+        for code,reason in list(r.get("missing",{}).items()):
+            nr=reason_name(reason)
+            require(nr is not None,"unsupported state "+str(reason))
+            r["missing"][code]=nr
             z=code.replace("−","-").replace(",",".") if r.get("decimal")=="," else code.replace("−","-")
             require(not re.fullmatch(NUM,z) or num(z)!=0,"zero sentinel forbidden")
         for a,b in r.get("replacements",{}).items():
             require(isinstance(a,str) and isinstance(b,str),"invalid representation rule")
             require(a and b and not any(ch.isdecimal() for ch in a+b) and a not in "+-.,eE<>","unsafe representation change")
 
-def parse(raw,unit,r):
-    info=dict(candidate=None,factor=None,parsed=None,limit=None,flags=[],steps=[])
+def parse(raw,unit,r,fixed=False):
+    info=dict(candidate=None,factor=None,parsed=None,limit=None,flags=[],steps=[],unit_used=None,unit_source=None,embedded_unit=None)
     flags=info["flags"]
     steps=info["steps"]
     a,b=norm(raw),norm(unit)
@@ -138,45 +246,109 @@ def parse(raw,unit,r):
     if how: steps.append("mojibake:"+how)
     b,how=repair_mojibake(b)
     if how: steps.append("unit_mojibake:"+how)
-    b,how=unit_key(b,r["units"])
-    if how: steps.append("unit_variant:"+how)
-    if b not in r["units"]: flags.append("unknown_unit")
-    else: info["factor"]=r["units"][b]
-    if a in r.get("missing",{}):
-        state=r["missing"][a]
-        return dict(info,state=state,flags=flags+[state],token=a)
+    # First check: raw dictionary sentinels (exact, NFKC or unique case-fold) before any authorised repair.
+    val,code_how=code_lookup(r.get("missing",{}),a)
+    if val is not None:
+        if code_how: steps.append(code_how)
+        return dict(info,state=val,flags=flags+[val],token=a)
     for before,after in r.get("replacements",{}).items():
         if before in a:
             a=a.replace(before,after)
             steps.append("replace:"+before+"→"+after)
-    if a in r.get("tokens",{}):
-        a=str(r["tokens"][a])
-        steps.append("exact_token")
+    tok,code_how=code_lookup(r.get("tokens",{}),a)
+    if tok is not None:
+        a=str(tok); steps.append("exact_token")
+        if code_how: steps.append("token_"+code_how)
     if a[:1] in DASHES:
         a="-"+a[1:]
         steps.append("unicode_minus")
     aw=a.translate(FULLWIDTH)
     if aw!=a: steps.append("fullwidth_normalize")
     a=aw
+    a,sup_how=superscript_pow(a)
+    if sup_how: steps.append("superscript_exponent")
     if any(c in a for c in SPACES):
         a="".join(c for c in a if c not in SPACES)
         steps.append("thin_space")
+    # Mixed numeric+text cell: an explicit unit suffix on the value is split out.
+    # - blank unit column: use the suffix;
+    # - fixed_unit default (no source unit column): explicit suffix wins over the default;
+    # - real unit column: accept suffix only when its factor equals the column unit,
+    #   otherwise flag unit_conflict instead of silently choosing one.
+    unit_from_value=False
+    sp=split_embedded(a,r["units"])
+    if sp:
+        val_part,emb=sp
+        if not b:
+            a,b=val_part,emb; unit_from_value=True; info["embedded_unit"]=emb; steps.append("embedded_unit")
+        elif fixed:
+            a,b=val_part,emb; unit_from_value=True; info["embedded_unit"]=emb; steps.append("embedded_unit")
+        else:
+            fk,_=unit_key(b,r["units"]); ek,_=unit_key(emb,r["units"])
+            if fk is not None and ek is not None:
+                if num(r["units"][fk])==num(r["units"][ek]):
+                    a=val_part; unit_from_value=True; info["embedded_unit"]=emb; steps.append("embedded_unit")
+                else:
+                    a=val_part; info["embedded_unit"]=emb; steps.append("embedded_unit_conflict")
+                    flags.append("unit_conflict")
+            elif fk is None and ek is not None:
+                a,b=val_part,emb; unit_from_value=True; info["embedded_unit"]=emb
+                steps.append("embedded_unit"); steps.append("embedded_override_unknown_field")
+            elif fk is not None and ek is None:
+                pass  # unit column authoritative; an unrecognised suffix is left for unparsed
+            else:
+                a,b=val_part,emb; unit_from_value=True; info["embedded_unit"]=emb; steps.append("embedded_unit")
+    nt=unicodedata.normalize("NFKC",a)
+    if nt!=a:
+        a=nt; steps.append("nfkc")
+    if r.get("decimal")==",":
+        if re.fullmatch(r"[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d+)?",a):
+            a=re.sub(r"[ \u00a0\u202f]","",a); steps.append("space_thousands")
+    elif re.fullmatch(r"[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?",a):
+        a=re.sub(r"[ \u00a0\u202f]","",a); steps.append("space_thousands")
     if r.get("decimal")==",":
         if re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?",a):
             a=a.replace(".","").replace(",",".")
             steps.append("decimal_comma_eu")
-        elif "." in a: return dict(info,state="unparsed",flags=flags+["unexpected_dot"])
+        elif "." in a and "," not in a: return dict(info,state="unparsed",flags=flags+["unexpected_dot"])
         elif "," in a:
             a=a.replace(",",".")
             steps.append("decimal_comma")
     elif re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?",a):
         a=a.replace(",","")
         steps.append("thousands_sep")
+    if a[:1] in DASHES:
+        a="-"+a[1:]; steps.append("unicode_minus")
+    sa,how=normalize_sci(a)
+    if how:
+        a=sa; steps.append(how)
     info["token"]=a
-    if a in r.get("missing",{}) or not a:
+    if a=="" or a in r.get("missing",{}):
         state=r.get("missing",{}).get(a,"blank")
         flags.append(state)
         return dict(info,state=state)
+    val,code_how=code_lookup(r.get("missing",{}),a)
+    if val is not None:
+        if code_how: steps.append(code_how)
+        flags.append(val)
+        return dict(info,state=val)
+    val,num_how=numeric_sentinel(a,r.get("missing",{}))
+    if val is not None:
+        if num_how: steps.append(num_how)
+        flags.append(val)
+        return dict(info,state=val)
+    tok,code_how=code_lookup(r.get("tokens",{}),a)
+    if tok is not None:
+        a=str(tok); steps.append("token_after_norm")
+        if code_how: steps.append("token_"+code_how)
+    matched,uhow=unit_key(b,r["units"])
+    if uhow: steps.append("unit_variant:"+uhow)
+    if matched is None:
+        flags.append("unknown_unit")
+    else:
+        info["factor"]=r["units"][matched]
+        info["unit_used"]=matched
+        info["unit_source"]="embedded" if unit_from_value else ("fixed" if fixed else "field")
     def match(s):
         return re.fullmatch(r"(<=|>=|<|>|≤|≥)\s*("+NUM+")",s) if r.get("limits") is True else None
     limit=match(a)
@@ -199,7 +371,7 @@ def parse(raw,unit,r):
     y=x*f
     info["candidate"]=str(y)
     if f!=1: steps.append("scale")
-    if b!=r["target"]: steps.append("unit_label")
+    if matched!=r["target"]: steps.append("unit_label")
     if (r.get("min") is not None and y<num(r["min"])) or (r.get("max") is not None and y>num(r["max"])):
         flags.append("outside_bounds")
     if r.get("integer") is True and y!=y.to_integral_value(): flags.append("noninteger")
@@ -292,9 +464,10 @@ def run(source,rules,out):
         bad=[col for col,a in zip(c["key"],key) if not norm(a) or a in c.get("key_missing",{}).get(col,[])]
         for col,metric,uc,unit in extract(c,raw):
             r=c["metrics"].get(metric)
-            t=parse(raw[col],unit,r)
+            t=parse(raw[col],unit,r,fixed=(uc is None))
+            audit_unit=(t.get("embedded_unit") if (uc is None and t.get("unit_source")=="embedded" and t.get("embedded_unit")) else unit)
             t.update(id=len(cells)+1,record=i,line_end=reader.line_num,field=col,raw=raw,
-                     key=key,key_changes=changes,metric=metric,raw_unit=unit,unit_field=uc,
+                     key=key,key_changes=changes,metric=metric,raw_unit=audit_unit,unit_field=uc,
                      target=r["target"] if r else None,ref=r["ref"] if r else c["source"],
                      peer=None,group=None,decision="single")
             if bad:

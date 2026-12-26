@@ -11,7 +11,7 @@ clean.py and the preview summary is stored in autoconf.json.
 Nothing here invents a unit conversion factor, a bound or a token value: what cannot be
 derived from the dictionary or from the data itself is reported, not guessed.
 """
-import argparse, csv, json, re, subprocess, sys, unicodedata
+import argparse, csv, hashlib, json, re, subprocess, sys, unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import clean  # noqa: E402
 
-ENCODINGS = ["utf-8-sig", "utf-8", "cp1252", "gb18030"]
+ENCODINGS = ["utf-8-sig", "utf-8", "gb18030", "cp1252"]
 DELIMS = [",", ";", "\t", "|"]
 NUMRE = re.compile(r"^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$")
 LIMITRE = re.compile(r"^(<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$")
@@ -49,20 +49,21 @@ MISSING_MAP = {
 NUMERIC_SENTINELS = {"-999", "-99", "999", "9999", "99999", "-9999", "999999"}
 KEY_MISSING_TOKENS = {"?", "na", "n/a", "#n/a", "unknown", "未知", "-", "—", "–", "null", "none"}
 
-NAME_KEYS = {"field", "name", "column", "col", "header", "字段", "列名", "变量", "variable", "字段名"}
+NAME_KEYS = {"field", "name", "column", "col", "header", "metric", "measure", "analyte", "parameter", "字段", "列名", "变量", "variable", "字段名", "指标", "项目", "检测项目"}
 ROLE_KEYS = {"role", "type", "kind", "字段类型", "角色", "类型", "用途"}
-UNIT_KEYS = {"unit", "units", "单位", "量纲"}
-TARGET_KEYS = {"target", "targetunit", "target_unit", "目标单位", "目标", "标准单位"}
-FACTOR_KEYS = {"factor", "factors", "conversion", "conversions", "换算", "换算系数", "系数"}
-MISSING_KEYS = {"missing", "missingcodes", "missing_codes", "缺失", "缺失码", "缺失值"}
-MIN_KEYS = {"min", "minimum", "下限", "最小值"}
-MAX_KEYS = {"max", "maximum", "上限", "最大值"}
+UNIT_KEYS = {"unit", "units", "sourceunit", "source_unit", "unitfrom", "unit_from", "原始单位", "源单位", "单位", "量纲"}
+TARGET_KEYS = {"target", "targetunit", "target_unit", "tounit", "to_unit", "canonicalunit", "canonical_unit", "standardunit", "目标单位", "目标", "标准单位"}
+FACTOR_KEYS = {"factor", "factors", "conversion", "conversions", "unitfactors", "unit_factors", "unitmap", "unit_map", "unitconversion", "unit_conversion", "multiplier", "scale", "换算", "换算系数", "系数", "倍率", "乘数", "单位换算", "单位映射"}
+MISSING_KEYS = {"missing", "missingcodes", "missing_codes", "missingtokens", "missing_tokens", "missingvalues", "missing_values", "缺失", "缺失码", "缺失码表", "缺失标记", "缺失值"}
+MISSING_REASON_KEYS = {"missingreason", "missing_reason", "missingsemantics", "missing_semantics", "缺失原因", "缺失语义"}
+MIN_KEYS = {"min", "minimum", "minvalue", "min_value", "lower", "lowerbound", "lower_bound", "下限", "最小值", "下界", "下限值"}
+MAX_KEYS = {"max", "maximum", "maxvalue", "max_value", "upper", "upperbound", "upper_bound", "上限", "最大值", "上界", "上限值"}
 WARN_MIN_KEYS = {"warnmin", "warn_min", "预警下限"}
 WARN_MAX_KEYS = {"warnmax", "warn_max", "预警上限"}
-INT_KEYS = {"integer", "int", "整数"}
-LIMIT_KEYS = {"limits", "limit", "censoring", "检出限"}
-DECIMAL_KEYS = {"decimal", "decimalseparator", "小数点", "小数分隔符"}
-REF_KEYS = {"ref", "reference", "desc", "description", "note", "说明", "描述", "备注", "定义"}
+INT_KEYS = {"integer", "int", "isinteger", "is_integer", "整数"}
+LIMIT_KEYS = {"limits", "limit", "censoring", "censored", "detectionlimit", "detection_limit", "检出限"}
+DECIMAL_KEYS = {"decimal", "decimalseparator", "decimal_mark", "小数点", "小数分隔符"}
+REF_KEYS = {"ref", "reference", "sourceref", "source_ref", "ruleref", "rule_ref", "desc", "description", "note", "说明", "描述", "备注", "定义", "依据", "出处", "规则来源"}
 
 ROLE_VALUES = {
     "key": {"key", "id", "ids", "identifier", "primarykey", "primary_key", "主键", "标识", "编号", "键"},
@@ -74,6 +75,7 @@ LONG_METRIC_NAMES = {"metric", "variable", "analyte", "parameter", "指标", "�
 LONG_VALUE_NAMES = {"value", "result", "结果", "测定值", "数值", "测量值"}
 LONG_UNIT_NAMES = {"unit", "units", "单位", "量纲"}
 COUNT_HINTS = {"n", "count", "counts", "数量", "例数", "个数", "件数"}
+METRIC_HINTS = set(LONG_VALUE_NAMES) | {"conc", "concentration", "measurement", "measure", "value", "result", "count", "number", "amount", "level", "reading", "observation", "y", "x", "浓度", "含量", "结果", "测量值", "数值", "测定值", "检测值", "指标值", "值"}
 
 
 def keynorm(s):
@@ -81,13 +83,36 @@ def keynorm(s):
 
 
 def sniff_encoding(path):
+    """BOM first (UTF-16/UTF-8), then UTF-8; GB18030 only with real CJK evidence,
+    otherwise cp1252. Never let cp1252 swallow a UTF-16LE or GBK table."""
     raw = path.read_bytes()
-    for enc in ENCODINGS:
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         try:
-            raw.decode(enc)
-            return enc, raw
+            raw.decode("utf-16"); return "utf-16", raw
+        except UnicodeDecodeError:
+            pass
+    if raw.startswith(b"\xef\xbb\xbf"):
+        try:
+            raw.decode("utf-8-sig"); return "utf-8-sig", raw
+        except UnicodeDecodeError:
+            pass
+    try:
+        raw.decode("utf-8")
+        return "utf-8", raw
+    except UnicodeDecodeError:
+        pass
+    for enc in ("gb18030", "cp1252"):
+        try:
+            t = raw.decode(enc)
         except UnicodeDecodeError:
             continue
+        if enc == "gb18030":
+            cjk = sum(1 for ch in t if "\u4e00" <= ch <= "\u9fff")
+            if cjk == 0:
+                continue
+        if any(ord(ch) < 32 and ch not in "\r\n\t" for ch in t[:2000]):
+            continue
+        return enc, raw
     return None, raw
 
 
@@ -115,10 +140,37 @@ def read_table(path, enc, delim, limit=20000):
     return header, rows, ragged
 
 
-def looks_numeric(s):
-    t = unicodedata.normalize("NFKC", s).strip().replace(" ", "")
+def numeric_info(s):
+    """Return (core_decimal, is_censoring_limit) if the cell carries a number
+    (optionally after a unit suffix or in 5.2 × 10^3 notation), else None."""
+    t = clean.norm(s)
+    if not t:
+        return None
+    t, _ = clean.superscript_pow(t)
     t = t.translate(clean.FULLWIDTH)
-    return bool(NUMRE.match(t)) or bool(LIMITRE.match(t)) or bool(THOUSANDS.match(t))
+    if t[:1] in clean.DASHES:
+        t = "-" + t[1:]
+    sp = clean.split_embedded(t, {})
+    if sp:
+        t = sp[0]
+    t, _ = clean.normalize_sci(t)
+    t = t.replace("−", "-").replace("–", "-").replace("—", "-").strip()
+    t = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}\b)", "", t)
+    if THOUSANDS.match(t):
+        t = t.replace(",", "")
+    if re.fullmatch(clean.NUM, t):
+        return t, False
+    m = LIMITRE.match(t)
+    if m:
+        return t, True
+    return None
+
+def looks_numeric(s):
+    return numeric_info(s) is not None
+
+def normalized_unit(u):
+    u, _ = clean.repair_mojibake(clean.norm(u))
+    return clean.norm(u)
 
 
 def col_stats(header, rows):
@@ -127,21 +179,23 @@ def col_stats(header, rows):
         vals = [(row[j] if j < len(row) else "") for row in rows]
         normed = [clean.norm(v) for v in vals]
         nonempty = [v for v in normed if v]
-        numeric = [v for v in nonempty if looks_numeric(v)]
-        tokens = Counter(v for v in nonempty if not looks_numeric(v))
-        comma = sum(1 for v in numeric if COMMA_DEC.match(v))
-        dot = sum(1 for v in numeric if DOT_DEC.match(v))
-        thousands = sum(1 for v in numeric if THOUSANDS.match(v))
+        parsed = [(v, numeric_info(v)) for v in nonempty]
+        numeric = [v for v, info in parsed if info is not None]
+        cores = [info[0] for v, info in parsed if info is not None and not info[1]]
+        tokens = Counter(v for v, info in parsed if info is None)
+        comma = sum(1 for c in cores if COMMA_DEC.match(c))
+        dot = sum(1 for c in cores if DOT_DEC.match(c))
+        thousands = sum(1 for c in cores if THOUSANDS.match(c))
         out[name] = dict(
             n=len(vals), nonempty=len(nonempty), distinct=len(set(nonempty)),
             unique_ratio=(len(set(nonempty)) / len(nonempty)) if nonempty else 0.0,
             numeric_ratio=(len(numeric) / len(nonempty)) if nonempty else 0.0,
             tokens=tokens, comma_decimal=comma, dot_decimal=dot, thousands=thousands,
-            has_limit=any(LIMITRE.match(unicodedata.normalize("NFKC", v).strip()) for v in nonempty),
-            int_like=all(re.match(r"^[+-]?\d+$", v.translate(clean.FULLWIDTH)) for v in numeric) if numeric else False,
+            has_limit=any(info is not None and info[1] for v, info in parsed),
+            int_like=all(re.match(r"^[+-]?\d+$", c) for c in cores) if cores else False,
             unit_like=(sum(1 for v in nonempty if UNITISH.match(v)) / len(nonempty)) if nonempty else 0.0,
             sample=nonempty[:5],
-            sentinels=Counter(v for v in nonempty if v.replace("\u2212", "-") in NUMERIC_SENTINELS),
+            sentinels=Counter(v for v in nonempty if v.replace("\u2212", "-").replace("\u2013", "-") in NUMERIC_SENTINELS),
         )
     return out
 
@@ -159,17 +213,32 @@ def parse_pairs(text):
         except ValueError:
             pass
     out = {}
-    for part in re.split(r"[;\n]+", text):
-        part = part.strip()
-        if not part:
-            continue
-        m = re.match(r"^(.*?)\s*[=:]\s*(.+)$", part)
-        if not m:
-            continue
+    for m in re.finditer(r"([^=:,;\n|]+?)\s*[=:]\s*([^,;\n|]+)", text):
         k, v = m.group(1).strip(), m.group(2).strip()
         if k:
             out[k] = v
     return out
+
+def parse_missing_codes(text):
+    text = (text or "").strip()
+    if not text:
+        return {}
+    pairs = parse_pairs(text)
+    if pairs:
+        return pairs
+    toks = [t.strip() for t in re.split(r"[,;|]+", text) if t.strip()]
+    if len(toks) > 1:
+        return {t: (clean.reason_name(t) or "") for t in toks}
+    return {text: (clean.reason_name(text) or "")}
+
+def read_dict_text(path):
+    raw = Path(path).read_bytes()
+    for enc in ("utf-8-sig", "utf-16", "gb18030"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
 
 
 def truthy(v):
@@ -177,70 +246,126 @@ def truthy(v):
 
 
 def load_dictionary(path):
-    """Return {fieldname: {fact: value}} from JSON, CSV or a markdown table."""
-    if not path:
-        return {}
-    text = Path(path).read_text(encoding="utf-8-sig")
-    records = []
-    stripped = text.lstrip()
-    if stripped.startswith("{") or stripped.startswith("["):
-        obj = json.loads(text)
-        if isinstance(obj, dict):
-            if all(isinstance(v, dict) for v in obj.values()):
-                records = [dict(v, **{"__name__": k}) for k, v in obj.items()]
-            else:
-                records = [obj]
-        elif isinstance(obj, list):
-            records = [r for r in obj if isinstance(r, dict)]
-    else:
-        lines = [ln for ln in text.splitlines() if ln.strip()]
-        table = [ln for ln in lines if ln.strip().startswith("|")]
-        if len(table) >= 2:
-            cells = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in table]
-            head = cells[0]
-            body = [r for r in cells[2:] if not set("".join(r)) <= set("-: ")]
-            records = [dict(zip(head, r)) for r in body if len(r) == len(head)]
-        else:
-            rows = list(csv.reader(lines))
-            if rows and len(rows) >= 2:
-                head = rows[0]
-                records = [dict(zip(head, r)) for r in rows[1:] if len(r) == len(head)]
+    """Return {fieldname_key: {fact: value}} from one or more JSON/CSV/Markdown
+    dictionary files. Multiple rows for the same metric are merged, so a
+    long-unit QC table (one row per metric x unit) keeps every factor."""
+    paths = []
+    if path:
+        paths = list(path) if isinstance(path, (list, tuple)) else [path]
     out = {}
-    for rec in records:
-        facts = {}
-        for k, v in rec.items():
-            kn = keynorm(k)
-            if kn in NAME_KEYS or k == "__name__":
-                facts["__name__"] = str(v)
-            elif kn in ROLE_KEYS:
-                facts["role"] = str(v)
-            elif kn in UNIT_KEYS:
-                facts["unit"] = str(v)
-            elif kn in TARGET_KEYS:
-                facts["target"] = str(v)
-            elif kn in FACTOR_KEYS:
-                facts["factors"] = parse_pairs(str(v))
-            elif kn in MISSING_KEYS:
-                facts["missing"] = parse_pairs(str(v)) or {str(v): ""}
-            elif kn in MIN_KEYS:
-                facts["min"] = str(v)
-            elif kn in MAX_KEYS:
-                facts["max"] = str(v)
-            elif kn in WARN_MIN_KEYS:
-                facts["warn_min"] = str(v)
-            elif kn in WARN_MAX_KEYS:
-                facts["warn_max"] = str(v)
-            elif kn in INT_KEYS:
-                facts["integer"] = truthy(v)
-            elif kn in LIMIT_KEYS:
-                facts["limits"] = truthy(v)
-            elif kn in DECIMAL_KEYS:
-                facts["decimal"] = str(v).strip() or "."
-            elif kn in REF_KEYS:
-                facts["ref"] = str(v)
-        name = facts.get("__name__")
-        if name:
-            out[keynorm(name)] = facts
+    for one in paths:
+        if not one:
+            continue
+        text = read_dict_text(one)
+        records = []
+        stripped = text.lstrip()
+        if stripped.startswith("{") or stripped.startswith("["):
+            obj = json.loads(text)
+            if isinstance(obj, dict):
+                for key in ("fields", "metrics", "columns", "dictionary"):
+                    if key in obj and isinstance(obj[key], (list, dict)):
+                        obj = obj[key]; break
+                if isinstance(obj, dict):
+                    if all(isinstance(v, dict) for v in obj.values()):
+                        records = [dict(v, **{"__name__": k}) for k, v in obj.items()]
+                    else:
+                        records = [obj]
+                elif isinstance(obj, list):
+                    records = [r for r in obj if isinstance(r, dict)]
+            elif isinstance(obj, list):
+                records = [r for r in obj if isinstance(r, dict)]
+        else:
+            lines = [ln for ln in text.splitlines() if ln.strip()]
+            table = [ln for ln in lines if ln.strip().startswith("|")]
+            if len(table) >= 2:
+                cells = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in table]
+                head = cells[0]
+                body = [r for r in cells[2:] if not set("".join(r)) <= set("-: ")]
+                records = [dict(zip(head, r)) for r in body if len(r) == len(head)]
+            else:
+                rows = list(csv.reader(lines))
+                if rows and len(rows) >= 2:
+                    head = rows[0]
+                    records = [dict(zip(head, r)) for r in rows[1:] if len(r) == len(head)]
+        for rec in records:
+            facts = {}
+            for k, v in rec.items():
+                kn = keynorm(k)
+                if kn in NAME_KEYS or k == "__name__":
+                    facts["__name__"] = str(v)
+                elif kn in ROLE_KEYS:
+                    facts["role"] = str(v)
+                elif kn in UNIT_KEYS:
+                    if isinstance(v, dict):
+                        facts.setdefault("factors", {}).update({str(a): str(b) for a, b in v.items()})
+                    elif isinstance(v, list):
+                        facts["unit_list"] = [str(x) for x in v if str(x).strip()]
+                    else:
+                        facts["unit"] = str(v)
+                elif kn in TARGET_KEYS:
+                    facts["target"] = str(v)
+                elif kn in FACTOR_KEYS:
+                    if isinstance(v, dict):
+                        facts.setdefault("factors", {}).update({str(a): str(b) for a, b in v.items()})
+                    else:
+                        pairs = parse_pairs(str(v))
+                        if pairs:
+                            facts.setdefault("factors", {}).update(pairs)
+                        elif str(v).strip() not in ("", "-", "—"):
+                            facts["factor_scalar"] = str(v).strip()
+                elif kn in MISSING_KEYS:
+                    if isinstance(v, dict):
+                        facts["missing"] = {str(a): str(b) for a, b in v.items()}
+                    else:
+                        facts["missing"] = parse_missing_codes(str(v))
+                elif kn in MISSING_REASON_KEYS:
+                    facts["missing_reason"] = str(v).strip()
+                elif kn in MIN_KEYS:
+                    facts["min"] = str(v)
+                elif kn in MAX_KEYS:
+                    facts["max"] = str(v)
+                elif kn in WARN_MIN_KEYS:
+                    facts["warn_min"] = str(v)
+                elif kn in WARN_MAX_KEYS:
+                    facts["warn_max"] = str(v)
+                elif kn in INT_KEYS:
+                    facts["integer"] = truthy(v)
+                elif kn in LIMIT_KEYS:
+                    facts["limits"] = truthy(v)
+                elif kn in DECIMAL_KEYS:
+                    facts["decimal"] = str(v).strip() or "."
+                elif kn in REF_KEYS:
+                    facts["ref"] = str(v)
+            if facts.get("missing_reason") and facts.get("missing"):
+                for code in list(facts["missing"]):
+                    if not facts["missing"][code]:
+                        facts["missing"][code] = facts["missing_reason"]
+            name = facts.get("__name__")
+            if not name:
+                continue
+            d = out.setdefault(keynorm(name), {})
+            if facts.get("unit"):
+                if "target" not in d and "unit" not in d:
+                    d["unit"] = facts["unit"]
+                elif "unit" not in d:
+                    d["unit"] = facts["unit"]
+            if facts.get("unit_list") and "unit" not in d:
+                d["unit"] = facts["unit_list"][0]
+            if facts.get("factors"):
+                d.setdefault("factors", {}).update(facts["factors"])
+            if facts.get("factor_scalar"):
+                unit = facts.get("unit")
+                if unit:
+                    d.setdefault("factors", {}).update({unit: facts["factor_scalar"]})
+                else:
+                    d["factor_scalar"] = facts["factor_scalar"]
+            if facts.get("missing"):
+                d.setdefault("missing", {}).update(facts["missing"])
+            for k, v in facts.items():
+                if k in ("__name__", "unit", "factor_scalar", "factors", "missing", "unit_list"):
+                    continue
+                if k not in d or d[k] in ("", None) or k in ("integer", "limits", "decimal"):
+                    d[k] = v
     return out
 
 
@@ -252,10 +377,46 @@ def role_from_text(v):
     return None
 
 
+ORDER_PATTERNS = {
+    "key": r"(?:primary\s+key|key\s+columns?|key|主键|关键字段|标识列)",
+    "metric": r"(?:metrics?|measures?|measurement\s+columns?|指标|测量项|检测项目)",
+    "ignore": r"(?:ignore(?:d)?(?:\s+columns?)?|drop\s+columns?|忽略列?|忽略字段)",
+}
+
+def load_order_hints(path, header):
+    hints = {k: [] for k in ORDER_PATTERNS}
+    if not path:
+        return hints
+    try:
+        text = read_dict_text(path)
+    except OSError:
+        return hints
+    bykey = {keynorm(h): h for h in header}
+    for line in text.splitlines():
+        stripped = line.strip().strip("-*").strip()
+        for role, pat in ORDER_PATTERNS.items():
+            m = re.match(r"^" + pat + r"\s*[:：]\s*(.+)$", stripped, re.I)
+            if not m:
+                continue
+            for tok in re.split(r"[,;，；、|]+", m.group(1)):
+                tok = clean.norm(tok.strip().strip("`\"'"))
+                if tok in header and tok not in hints[role]:
+                    hints[role].append(tok)
+                elif keynorm(tok) in bykey and bykey[keynorm(tok)] not in hints[role]:
+                    hints[role].append(bykey[keynorm(tok)])
+    return hints
+
+def unit_equiv(a, b):
+    a, b = normalized_unit(a), normalized_unit(b)
+    if not a or not b:
+        return False
+    return bool(clean.unit_resolve(a, {b: "1"})[0])
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("source")
-    ap.add_argument("--dict", dest="dictionary")
+    ap.add_argument("--dict", dest="dictionary", action="append", default=None,
+                    help="data dictionary (JSON/CSV/Markdown); repeat for dictionary + per-metric QC rules")
     ap.add_argument("--order", dest="order")
     ap.add_argument("--out", required=True)
     ap.add_argument("--sample", type=int, default=200)
@@ -296,6 +457,7 @@ def main():
 
     st = col_stats(header, rows)
     dfacts = load_dictionary(a.dictionary)
+    order_hints = load_order_hints(a.order, header)
     fields, rules_metrics, key_cols, ignore_cols = {}, {}, [], []
     unit_col = None
     long_cols = {}
@@ -323,6 +485,19 @@ def main():
                 evidence.append(f"dictionary role={f['role']!r}")
             else:
                 confirm(h, "dictionary role not recognised", f"role={f['role']!r}", "确认该列角色（key/metric/unit/ignore）")
+        if h in order_hints.get("key", []):
+            role, source, conf = "key", "order", 0.9
+            evidence.append("explicit cleaning workorder: key column")
+        elif h in order_hints.get("ignore", []):
+            role, source, conf = "ignore", "order", 0.9
+            evidence.append("explicit cleaning workorder: ignore column")
+        elif h in order_hints.get("metric", []):
+            role, source, conf = "metric", "order", 0.9
+            evidence.append("explicit cleaning workorder: metric column")
+        if role is None and f and ({"target", "factors", "factor_scalar", "unit"} & set(f)) \
+                and keynorm(h) not in UNIT_KEYS and keynorm(h) not in LONG_UNIT_NAMES:
+            role, source, conf = "metric", "dictionary", 0.9
+            evidence.append("dictionary supplies unit/QC rule for this column")
         if role is None:
             kn = keynorm(h)
             if layout == "long" and h in long_cols.values():
@@ -334,6 +509,10 @@ def main():
             elif re.match(r"^(id|ids|sample|subject|patient|visit|site|batch|record|编号|样本|受试者|访视|批次|记录)", kn):
                 role, source, conf = "key", "name", 0.75
                 evidence.append(f"name {h!r} reads as an identifier; unique_ratio={s['unique_ratio']:.2f}")
+            elif (kn in METRIC_HINTS or any(k in kn for k in ("value", "result", "conc", "measure", "浓度", "含量", "结果", "测量"))) \
+                    and (s["numeric_ratio"] > 0 or s["tokens"]):
+                role, source, conf = "metric", "name", 0.7
+                evidence.append(f"name {h!r} reads as a measurement; numeric_ratio={s['numeric_ratio']:.0%}, tokens={sum(s['tokens'].values())}")
             elif s["numeric_ratio"] >= 0.6:
                 role, source, conf = "metric", "data", 0.7
                 evidence.append(f"{s['numeric_ratio']:.0%} of non-empty values parse as numbers")
@@ -369,46 +548,67 @@ def main():
         s = s or st[field]
         label = label or field
         rule = dict(ref=(f.get("ref") or f"autoconf draft for {label} in {src.name}").strip(), target="", units={})
-        units = dict(f.get("factors") or {})
-        target = f.get("target") or f.get("unit") or ""
-        observed = [u for u in unit_values if u]
+        units = {}
+        for k, v in (f.get("factors") or {}).items():
+            units[normalized_unit(k)] = str(v)
+        target = normalized_unit(f.get("target") or f.get("unit") or "")
+        observed = []
+        for u in unit_values:
+            u = normalized_unit(u)
+            if u and u not in observed:
+                observed.append(u)
         if not target:
             if observed:
-                target = Counter(observed).most_common(1)[0][0]
+                target = observed[0]
             elif keynorm(field) in COUNT_HINTS:
                 target = "count"
             else:
                 target = "1"
                 confirm(field, "unit not declared", "no unit column and no dictionary unit", "给出该指标的单位与目标单位")
         rule["target"] = target
-        units.setdefault(target, "1")
-        if observed:
-            unknown = sorted({u for u in observed if u not in units})
-            for u in unknown:
-                if u == target:
-                    units[u] = "1"
-                else:
-                    confirm(field, "conversion factor unknown",
-                            f"unit {u!r} appears in the data but no factor is documented",
-                            f"给出 {u!r} → {target!r} 的换算系数；在补上之前这些行会记为 unknown_unit")
+        # if dictionary spells the target with micro/Greek variant, reuse that key's factor
+        hit, _ = clean.unit_resolve(target, units)
+        if hit is None:
+            units.setdefault(target, "1")
+        elif hit != target:
+            try:
+                one = clean.num(units[hit]) == 1
+            except Exception:
+                one = False
+            if one:
+                target = hit
+                rule["target"] = target
+            else:
+                confirm(field, "target unit factor conflict",
+                        f"dictionary spells target {target!r} but lists equivalent key {hit!r} with factor {units[hit]!r}",
+                        f"确认目标单位 {target!r} 的换算系数应为 1，并修正字典中的等价写法")
+                units.setdefault(target, "1")
         rule["units"] = {k: str(v) for k, v in units.items()}
+        for u in observed:
+            known, _ = clean.unit_resolve(u, units)
+            if known is None:
+                confirm(field, "conversion factor unknown",
+                        f"unit {u!r} appears in the data but no factor is documented",
+                        f"给出 {u!r} → {target!r} 的换算系数；在补上之前这些行会记为 unknown_unit")
         # missing codes
         miss = {}
         for code, reason in (f.get("missing") or {}).items():
             c = clean.norm(str(code))
-            if reason and reason not in clean.MISSING | clean.CENSORED | {"invalid_source"}:
+            raw_reason = reason if reason not in (None, "") else "entry_missing"
+            nr = clean.reason_name(raw_reason)
+            if nr is None:
                 confirm(field, "dictionary missing reason not supported", f"{code!r}->{reason!r}",
                         "改用 blank/not_measured/not_detected/entry_missing/source_missing/below_limit/above_limit/censored/invalid_source")
                 continue
-            miss[c] = reason or "entry_missing"
+            miss[c] = nr
         for token, cnt in s.get("sentinels", {}).items():
-            if token in miss:
+            if clean.code_lookup(miss, token)[0] is not None or clean.numeric_sentinel(token, miss)[0] is not None:
                 continue
             miss[token] = "source_missing"
             confirm(field, "numeric sentinel guessed", f"{token!r} x{cnt} -> source_missing",
                     "确认该数值是否为源系统缺失哨兵（若是，请改用非数值缺失码或保留原值）")
         for token, cnt in s["tokens"].items():
-            if token in miss:
+            if clean.code_lookup(miss, token)[0] is not None:
                 continue
             kn = token.lower()
             reason, conf = MISSING_MAP.get(kn, (None, 0))
@@ -447,7 +647,7 @@ def main():
     use_unit_col = set()
     if unit_col and layout == "wide":
         ju = header.index(unit_col)
-        observed_units = {clean.norm(row[ju]) for row in rows if ju < len(row)}
+        observed_units = {normalized_unit(row[ju]) for row in rows if ju < len(row)}
         for h in header:
             if fields[h]["role"] != "metric":
                 continue
@@ -455,7 +655,7 @@ def main():
             declared = f.get("target") or f.get("unit")
             if keynorm(h) in COUNT_HINTS and not declared:
                 continue
-            if not declared or clean.norm(declared) in observed_units:
+            if not declared or any(unit_equiv(declared, u) for u in observed_units):
                 use_unit_col.add(h)
         if not use_unit_col:
             ignore_cols.append(unit_col)
@@ -533,8 +733,8 @@ def main():
                 wide[h] = dict(metric=h, **({"unit": unit_col} if h in use_unit_col else {"fixed_unit": rules_metrics[h]["target"]}))
 
     rules = dict(
-        source=f"autoconf draft from {src.name} (sha256={__import__('hashlib').sha256(raw).hexdigest()[:16]})"
-               + (f"; dictionary={Path(a.dictionary).name}" if a.dictionary else "; dictionary=none")
+        source=f"autoconf draft from {src.name} (sha256={hashlib.sha256(raw).hexdigest()[:16]})"
+               + (f"; dictionary=" + ",".join(Path(x).name for x in a.dictionary) if a.dictionary else "; dictionary=none")
                + (f"; order={Path(a.order).name}" if a.order else ""),
         encoding=enc, delimiter=delim, key=key_cols, trim=trim or list(key_cols), fold=fold,
         aliases={}, key_missing=key_missing, compare=[], ignore=ignore_cols,
@@ -584,6 +784,8 @@ def main():
     summary = dict(status=status, input=str(src), encoding=enc, delimiter=delim, layout=layout,
                    key=key_cols, metrics=sorted(rules_metrics), ignore=ignore_cols,
                    unit_column=unit_col, duplicate_key_groups=dup_groups,
+                   dictionary=[Path(x).name for x in (a.dictionary or [])], order=Path(a.order).name if a.order else None,
+                   order_hints=order_hints,
                    needs_confirm=len(needs), blocked=blocked, preview=preview,
                    files=["rules.draft.json", "fields.json", "needs_confirm.json", "autoconf.json"])
     (out / "autoconf.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1) + "\n", encoding="utf8")

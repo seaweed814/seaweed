@@ -5,27 +5,44 @@ resources:
     kind: documentation
   - path: SUBMISSION.md
     kind: documentation
-  - path: assets/bench_report.json
-    kind: evidence
-  - path: batch.json
-    kind: resource
-  - path: clean.py
-    kind: resource
-  - path: example.csv
-    kind: example
-  - path: pipeline.py
-    kind: resource
   - path: references/benchmark.md
     kind: documentation
-  - path: rules.json
+  - path: assets/bench_report.json
+    kind: evidence
+  - path: clean.py
+    kind: resource
+  - path: verify.py
+    kind: resource
+  - path: pipeline.py
+    kind: resource
+  - path: autoconf.py
+    kind: resource
+  - path: report.py
+    kind: resource
+  - path: align.py
+    kind: resource
+  - path: chart.py
+    kind: resource
+  - path: revert.py
     kind: resource
   - path: scripts/bench.py
     kind: code
-  - path: verify.py
+  - path: rules.json
+    kind: resource
+  - path: batch.json
+    kind: resource
+  - path: example.csv
+    kind: example
+  - path: dictionary.template.csv
+    kind: resource
+  - path: environment/resources.yaml
     kind: resource
 runtime:
   python: "3.9+"
+  version: "5.0"
   entrypoint: clean.py
+  autoconf: autoconf.py
+  report: report.py
   batch: pipeline.py
   verify: verify.py
   benchmark: scripts/bench.py

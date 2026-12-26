@@ -38,8 +38,17 @@ def load_audit(path):
     return order, recs
 
 
-def run(out_dir, source, enc="utf-8-sig", delimiter=",", out=None):
+def run(out_dir, source, enc=None, delimiter=None, out=None):
     out_dir, source = Path(out_dir), Path(source)
+    if enc is None or delimiter is None:
+        try:
+            r = json.loads((out_dir / "rules.json").read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            r = {}
+        if enc is None:
+            enc = r.get("encoding", "utf-8-sig")
+        if delimiter is None:
+            delimiter = r.get("delimiter", ",")
     audit = out_dir / "audit.jsonl"
     if not audit.is_file():
         print("REVERT ERROR: audit.jsonl not found in " + str(out_dir), file=sys.stderr)
