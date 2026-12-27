@@ -13,6 +13,14 @@
   "contact_sheet": "contact_sheet.png",
   "template": "template.pptx",
   "manifest": "deliver_manifest.json",
+  "evidence_map": "evidence_map.json",
+  "slide_plan": "slide_plan.json",
+  "audit": "audit.json",
+  "slide_diff": "slide_diff.json",
+  "mainline": "mainline.json",
+  "provenance": "provenance.json",
+  "logs": "run.log",
+  "change_records": [],
   "summary": "One result slide generated from the supplied template; evidence and speaker notes are recorded.",
   "limitations": [
     "Automated checks do not replace visual and scientific review."

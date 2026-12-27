@@ -1,0 +1,98 @@
+{
+ "ran_at": "2026-12-27T16:19:09",
+ "total": "37/37",
+ "rows": [
+  {
+   "name": "v6 semantic contract: 17 Sulv-yi style keys all mapped + traceability artifacts",
+   "checks": {
+    "build": true,
+    "render": true,
+    "deliver": true,
+    "contract_strict": true,
+    "semantic_keys_all_mapped": true,
+    "status_complete": true,
+    "presentation_points_at_file": true,
+    "rendered_pdf_points_at_file": true,
+    "evidence_mapping_object": true,
+    "slide_plan_mapped": true,
+    "audit_mapped": true,
+    "logs_points_at_file": true,
+    "result_metadata_object": true,
+    "provenance_hashes": true,
+    "change_records_mapped": true,
+    "mainline_object": true,
+    "slide_diff_object": true,
+    "gold_object": true,
+    "no_unresolved": true,
+    "evidence_gates": true,
+    "audit_shape_ok": true,
+    "run_log_exists": true,
+    "artifact_files": true,
+    "source_copy": true
+   },
+   "details": {
+    "steps": {
+     "build": {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     "render": {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v6full/bench_v6/t1_semantic/work/v1/talk.pptx -> /tmp/ppt710_v6full/bench_v6/t1_semantic/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     "deliver": {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER OK status=complete slides=1 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     },
+     "contract": {
+      "rc": 0,
+      "out": "CONTRACT OK 17 contract fields; 0 warnings\n",
+      "err": ""
+     }
+    },
+    "result_status": "complete",
+    "unresolved": []
+   }
+  },
+  {
+   "name": "v6 official 7-field contract regression + new artifacts in manifest",
+   "checks": {
+    "deliver": true,
+    "contract_strict": true,
+    "official_fields": true,
+    "new_artifacts_in_manifest": true,
+    "canonical": true,
+    "version_bumped": true,
+    "no_unresolved": true
+   },
+   "details": {
+    "result_status": "ok",
+    "unresolved": []
+   }
+  },
+  {
+   "name": "v6 workorder edit: honest evidence gates + 5 change records + provenance",
+   "checks": {
+    "deliver": true,
+    "gates_honest": true,
+    "change_records_5": true,
+    "audit_honest": true,
+    "provenance_present": true,
+    "no_unresolved": true
+   },
+   "details": {
+    "gates": {
+     "citation_exists": "pass",
+     "quote_grounded": "not_applicable",
+     "number_provenance": "pass",
+     "unit_integrity": "pass",
+     "schematic_not_shown_as_data": "not_applicable"
+    },
+    "unresolved": []
+   }
+  }
+ ]
+}

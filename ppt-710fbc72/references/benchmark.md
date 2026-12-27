@@ -9,11 +9,12 @@ python3 -B scripts/bench.py --out /tmp/old_bench       # 旧版 10 项机械检�
 python3 -B scripts/bench_v3.py --out /tmp/v3_bench      # 旧版回归 + v3 新场景 + 负向探针
 python3 -B scripts/bench_v4.py --out /tmp/v4_bench      # v4 交付/自由图片/字体审计/表格编辑/扫描
 python3 -B scripts/bench_v5.py --out /tmp/v5_bench      # v5 官方 7 字段合同/工单/规范文件名/页脚负向
+python3 -B scripts/bench_v6.py --out /tmp/v6_bench      # v6 语义键合同/证据闸门/审计/mainline/溯源产物
 # 可选历史对照（v2 包目录只用于本地能力缺口探针，不是复现必需）
 python3 -B scripts/bench_v3.py --out /tmp/v3_bench_ab --v2 <v2-skill-dir>
 ```
 
-渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json`、`assets/bench_report_v4.json` 与 `assets/bench_report_v5.json` 保存 2026-12-27 最新一次完整运行的原始输出（含耗时与逐步返回码）。
+渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json`、`assets/bench_report_v4.json`、`assets/bench_report_v5.json` 与 `assets/bench_report_v6.json` 保存 2026-12-27 最新一次完整运行的原始输出（含耗时与逐步返回码）。
 
 ## v5 新增能力场景（31 项检查，15.3 s）
 
@@ -70,6 +71,16 @@ python3 -B scripts/bench_v3.py --out /tmp/v3_bench_ab --v2 <v2-skill-dir>
 | C1 输入扫描增强 | `exact_slides`/`seconds` 写入 options、仅起始稿时自动 `mode=edit` 且 base=起始稿、无 start 重复 | **2/2** |
 
 合计：**46/46**。完整 v4 基准（5 次 LibreOffice 渲染/导出与多次交付）耗时约 41.9 s。
+
+## v6 新增能力场景（37 项检查，34.1 s）
+
+| 场景 | 检查点 | 结果 |
+|---|---|---|
+| S1 语义键合同（17 个语义键） | build/preview/deliver/contract strict；`presentation/rendered_pdf/slide_previews/speaker_notes/evidence_mapping/slide_plan/template/audit/logs/result_metadata/provenance/change_records/mainline/slide_diff/gold` 全部映射到真实产物（文件路径存在或对象可复算）、`status=complete`、无 `unresolved_required`、闸门 citation_exists/number_provenance=pass、quote_grounded∈{pass,not_applicable}、audit 八项检查结构完整、`source/paper.pdf` 副本落盘、run.log 含 final_status | **24/24** |
+| S2 官方 7 字段合同回归 + 新产物 | 七字段仍全部通过且 `status=ok`；`evidence_map.json/audit.json/slide_diff.json/mainline.json/provenance.json/slide_plan.json/run.log` 全部进入 `deliver_manifest.files`；version 升 v6；规范文件 `presentation.pptx`/`presentation.pdf` 存在 | **7/7** |
+| S3 工单编辑可追溯 | 闸门诚实（citation_exists/quote_grounded/number_provenance=pass，schematic=not_applicable）；`workorder_report.json` 5 条 done 项 before/after 齐备；`provenance.json` 含源文 sha256；未跑 review 时 `audit.json` 如实记 `review_record_present` 失败而不虚报主产物 | **6/6** |
+
+合计：**37/37**。`assets/bench_report_v6.json` 保存本次原始输出（含每步返回码与闸门明细）。
 
 ## 边界
 

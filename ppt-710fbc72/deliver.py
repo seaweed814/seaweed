@@ -375,6 +375,12 @@ def _value(key, sch, ctx, path=""):
         return True, ctx["slides"]
     elif k in ("slides_json", "slide_manifest", "slide_evidence", "page_evidence"):
         return True, "slides.json" if t == "string" else ctx["slides"]
+    elif k in ("slide_plan", "slide_plan_json", "plan_json", "outline", "slide_outline", "page_plan"):
+        if t == "string":
+            return True, "slide_plan.json"
+        if t == "object":
+            return True, ctx["slide_plan_view"]
+        return True, "slide_plan.json"
     elif k in ("slide_count", "page_count", "slides_count", "num_slides", "num_pages", "pages"):
         v = len(ctx["slides"])
     elif k in ("seconds", "duration", "duration_seconds", "total_seconds"):
@@ -385,7 +391,7 @@ def _value(key, sch, ctx, path=""):
         v = ctx["audience"]
     elif k in ("layout", "layouts", "template_layout", "master"):
         return _fit(ctx["inheritance"].get("pages") or [{}], t)
-    elif k in ("notes", "speaker_notes", "note_file", "notes_file"):
+    elif k in ("notes", "speaker_notes", "note_file", "notes_file", "speaker_notes_mapping", "notes_mapping", "talk_script"):
         if t == "array":
             return True, ctx["notes_rows"]
         if t == "object":
@@ -397,16 +403,34 @@ def _value(key, sch, ctx, path=""):
         if t == "array":
             return True, ctx["evidence"].get("slides", [])
         return True, ctx["evidence"]
+    elif k in ("evidence_mapping", "evidence_map", "page_evidence_mapping", "page_evidence_map", "evidence_pages"):
+        if t == "string":
+            return True, "evidence_map.json"
+        if t == "array":
+            return True, ctx["evidence_map"]["slides"]
+        return True, ctx["evidence_map"]
     elif k in ("inheritance", "inheritance_json", "inheritance_audit"):
         if t == "string":
             return True, "inheritance.json"
         return True, ctx["inheritance"]
+    elif k in ("audit", "audit_report", "deck_audit", "quality_audit", "audit_summary"):
+        if t == "string":
+            return True, "audit.json"
+        if t == "object":
+            return True, ctx["audit_view"]
+        return True, "audit.json"
     elif k in ("render", "render_report", "render_json", "render_audit"):
         if t == "string":
             return ((Path(ctx["opts"]["out"]) / "render.json").exists(), "render.json" if ctx["render"] is not None else None)
         if ctx["render"] is None:
             return False, None
         return True, ctx["render"]
+    elif k in ("logs", "log", "run_log", "runlog", "log_files", "execution_log", "run_summary", "audit_log"):
+        if t == "array":
+            return True, [x for x in ctx["run_log_lines"] if x.strip()]
+        if t == "object":
+            return True, dict(file="run.log", lines=ctx["run_log_lines"])
+        return True, "run.log"
     elif k in ("font_report", "font_audit", "fonts_report", "font_check"):
         if t == "array":
             return True, (ctx["font_audit"] or {}).get("observed_fonts", [])
@@ -420,7 +444,7 @@ def _value(key, sch, ctx, path=""):
         return True, (ctx["font_audit"] or {}).get("observed_fonts", [])
     elif k in ("replacements", "substitutions", "font_substitutions"):
         return True, (ctx["font_audit"] or {}).get("substituted_fonts", [])
-    elif k in ("previews", "preview_files", "preview_images", "images", "page_images", "pngs"):
+    elif k in ("previews", "preview_files", "preview_images", "images", "page_images", "pngs", "slide_previews"):
         if t == "string":
             return True, ctx["previews"][0] if ctx["previews"] else ""
         if t == "object":
@@ -509,6 +533,50 @@ def _value(key, sch, ctx, path=""):
         return True, ctx["limitations"]
     elif k in ("checks", "validation", "quality_checks", "deliver_checks"):
         return True, ctx["opts"]["checks"]
+    elif k in ("result_metadata", "result_meta", "metadata", "meta", "output_metadata"):
+        if t == "string":
+            return True, "result.json"
+        return True, ctx["result_metadata_view"]
+    elif k in ("provenance", "provenance_info", "provenance_json"):
+        if t == "string":
+            return True, "provenance.json"
+        return True, ctx["provenance_view"]
+    elif k in ("change_records", "change_records_json", "revision_records", "version_records", "deck_history", "history", "modification_records"):
+        if t == "string":
+            return True, "deliver_manifest.json"
+        if t == "array":
+            return True, ctx["change_records"]
+        return True, dict(records=ctx["change_records"], file="deliver_manifest.json")
+    elif k in ("mainline", "storyline", "narrative", "paper_mainline"):
+        if t == "string":
+            return True, "mainline.json"
+        return True, ctx["mainline_view"]
+    elif k in ("gold", "page_gold", "gold_json", "page_gold_file"):
+        g = Path(ctx["opts"]["out"]) / "gold.json"
+        if t == "string":
+            return (g.is_file(), "gold.json" if g.is_file() else None)
+        if not g.is_file():
+            return False, None
+        obj = load(g)
+        docs = obj.get("docs") if isinstance(obj, dict) else None
+        if isinstance(docs, dict):
+            for kk, rr in list(docs.items()):
+                dst = Path(ctx["opts"]["out"]) / "source" / str(rr)
+                if dst.is_file():
+                    docs[kk] = "source/" + str(rr).replace("\\", "/")
+        return True, obj
+    elif k in ("slide_diff", "slide_diff_json", "diff_report", "plan_diff", "page_diff"):
+        if t == "string":
+            return True, "slide_diff.json"
+        return True, ctx["slide_diff_view"]
+    elif k in ("errors", "error_list", "delivery_errors"):
+        return True, ctx["errors"]
+    elif k in ("source", "source_file", "paper_source", "source_material"):
+        if t == "string":
+            return True, "evidence.json"
+        if t == "array":
+            return True, ctx["sources"]
+        return True, dict(file="evidence.json", sources=ctx["sources"])
     elif k in ("output_files", "files", "artifacts", "deliverables", "delivered_files"):
         return True, ctx["manifest"]["files"]
     elif k in ("fonts_embedded", "font_embedding"):
@@ -518,7 +586,7 @@ def _value(key, sch, ctx, path=""):
     elif k in ("generated_at", "created_at", "timestamp"):
         return True, ctx["opts"]["generated_at"]
     elif k in ("version", "skill_version"):
-        return True, "academic-template-transfer-v4"
+        return True, "academic-template-transfer-v6"
     elif k in ("review", "review_report"):
         exists = (Path(ctx["opts"]["out"]) / "review.json").exists()
         return (exists, "review.json" if exists else None)
@@ -638,6 +706,232 @@ def fill_obj(obj, sch, ctx, path="$"):
         if kind(child) == "object" and isinstance(obj.get(key), dict) and child.get("required"):
             unresolved += fill_obj(obj[key], child, ctx, path + "." + key)
     return unresolved
+
+
+# ---------------------------------------------------------------------------
+# v6 traceability artifacts: page-level evidence map, audit, diff, plan copy,
+# mainline, provenance, change records. Every value is recomputable from
+# plan/evidence/inheritance/render artifacts already produced by the pipeline;
+# nothing is invented, and unavailable checks are marked not_measured.
+# ---------------------------------------------------------------------------
+
+def _norm(t):
+    return re.sub(r"\s+", " ", str(t or "")).strip()
+
+
+def _page_text_of(plan_p, plan, doc_key, page):
+    """Return the raw text of one cited page for citation checks, or None if unavailable."""
+    try:
+        dmap = plan.get("docs", {}) or {}
+        rel = dmap.get(str(doc_key))
+        if not rel or page is None:
+            return None
+        p = (Path(plan_p).parent / rel).resolve()
+        if not p.is_file():
+            return None
+        if p.suffix.lower() == ".pdf":
+            import pymupdf
+            with pymupdf.open(p) as doc:
+                n = int(page)
+                if 1 <= n <= doc.page_count:
+                    return doc[n - 1].get_text("text") or ""
+            return None
+        text = p.read_text(encoding="utf-8", errors="ignore")
+        if "\f" in text:
+            pages = text.split("\f")
+            n = int(page) - 1
+            return pages[n] if 0 <= n < len(pages) else None
+        return text if int(page) == 1 else None
+    except Exception:
+        return None
+
+
+def _gate_agg(statuses):
+    statuses = [s for s in statuses if s]
+    if not statuses or all(s == "not_applicable" for s in statuses):
+        return "not_applicable"
+    if any(s == "fail" for s in statuses):
+        return "fail"
+    if any(s == "not_measured" for s in statuses) and not any(s == "pass" for s in statuses):
+        return "not_measured"
+    return "pass"
+
+
+def build_evidence_map(plan, evidence, plan_p, slides=()):
+    """Page-level evidence mapping with recomputable gates. Honest statuses only."""
+    pl_slides = plan.get("slides", []) or []
+    slide_rows = list(slides)
+    rows = []
+    locators, pages = set(), set()
+    citations_checked, numbers_checked = 0, 0
+    gate_cols = dict(citation_exists=[], quote_grounded=[], number_provenance=[],
+                     unit_integrity=[], schematic_not_shown_as_data=[])
+    for i, s in enumerate(evidence.get("slides", []) or []):
+        role = ""
+        if i < len(slide_rows):
+            role = str(slide_rows[i].get("role", ""))
+        if not role and i < len(pl_slides):
+            role = str(pl_slides[i].get("role", "") or "")
+        g = dict(citation_exists="not_applicable", quote_grounded="not_applicable",
+                 number_provenance="not_applicable", unit_integrity="not_applicable",
+                 schematic_not_shown_as_data="not_applicable")
+        ev, citation_states, quote_pool = [], [], []
+        schematics = 0
+        for src in s.get("sources", []) or []:
+            quote = _norm(src.get("quote", ""))
+            page_text = _page_text_of(plan_p, plan, src.get("doc"), src.get("page"))
+            if str(src.get("locator", "")):
+                locators.add(str(src.get("locator")))
+            if src.get("page") is not None:
+                pages.add(int(src.get("page")))
+            if str(src.get("kind", "")).casefold() in ("schematic", "schematic_figure", "figure", "fig"):
+                schematics += 1
+            if quote:
+                citations_checked += 1
+                quote_pool.append(quote)
+                if page_text is None:
+                    citation_states.append("not_measured")
+                else:
+                    citation_states.append("pass" if quote in _norm(page_text) else "fail")
+            ev.append(dict(doc=src.get("doc"), page=src.get("page"), locator=src.get("locator"),
+                           quote=src.get("quote", ""), kind=src.get("kind", ""),
+                           page_text_available=page_text is not None))
+        visible = _norm(s.get("claim", ""))
+        visible += " " + " ".join(_norm(f.get("actual") or f.get("text", "")) for f in s.get("fields", []) or [])
+        content_fields = []
+        for f in s.get("fields", []) or []:
+            paras = f.get("paras")
+            if isinstance(paras, list) and paras:
+                content_fields.extend(str(t) for t in paras)
+        g["citation_exists"] = _gate_agg(citation_states)
+        g["quote_grounded"] = _gate_agg(
+            ["pass" if re.sub(r"[.,;:!?]+$", "", _norm(t)).strip() in " ".join(_norm(q) for q in quote_pool)
+             else "fail" for t in content_fields])
+        locks = [str(l) for f in s.get("fields", []) or [] for l in (f.get("locks") or [])]
+        if locks:
+            numbers_checked += len(locks)
+            pool = " ".join(_norm(q) for q in quote_pool)
+            misses = [l for l in locks if _norm(l) not in pool]
+            g["number_provenance"] = "fail" if misses else "pass"
+        unit_pairs = re.findall(r"([0-9][0-9.,]*(?:[eE][+−-]?\d+)?)\s*([A-Za-z%°µμ][A-Za-z%°µμ/]*)", visible)
+        if unit_pairs:
+            pool = " ".join(_norm(q) for q in quote_pool)
+            bad = sorted("%s %s" % (n, u) for n, u in unit_pairs
+                         if _norm("%s %s" % (n, u)) not in pool and _norm(n) not in pool)
+            g["unit_integrity"] = "fail" if bad else ("not_measured" if not pool else "pass")
+        if schematics:
+            g["schematic_not_shown_as_data"] = "pass" if (s.get("picture") or s.get("pictures")) else "not_measured"
+        for name in gate_cols:
+            gate_cols[name].append(g[name])
+        rows.append(dict(slide=s.get("slide"), page=s.get("slide"), role=role,
+                         claim=s.get("claim", ""), evidence=ev,
+                         numbers_checked=len(locks), gates=g))
+    return dict(
+        summary=dict(slides=len(rows), locators_used=sorted(locators), pages_cited=sorted(pages),
+                     citations_checked=citations_checked, numbers_checked=numbers_checked,
+                     gates={n: _gate_agg(gate_cols[n]) for n in gate_cols}),
+        slides=rows)
+
+
+def build_audit(checks, inheritance, manifest, font_audit):
+    inh = inheritance or {}
+    first_chain = None
+    for pg in inh.get("pages", []) or []:
+        if pg.get("chain"):
+            first_chain = dict(page=pg.get("page"), layout=pg.get("layout_name"), chain=pg.get("chain"))
+            break
+    unembedded = list((font_audit or {}).get("unembedded_fonts", []) or [])
+    font_ok = (not unembedded) if isinstance(font_audit, dict) else None
+    rows = [
+        ("template_master_layout_theme_inherited", bool(checks.get("inheritance"))),
+        ("placeholder_binding_and_bounds", bool(checks.get("structural"))),
+        ("render_pdf_present", bool(checks.get("pdf_present"))),
+        ("deck_hash_matches_render", bool(checks.get("deck_hash_match"))),
+        ("page_count_matches", bool(checks.get("page_count_match"))),
+        ("render_flags_zero", checks.get("render_flags", 0) == 0),
+        ("text_found_on_every_slide", checks.get("text_not_found", 0) == 0),
+        ("review_record_present", bool(checks.get("review_present"))),
+    ]
+    return dict(required=[r[0] for r in rows],
+                passed=[r[0] for r in rows if r[1]],
+                failed=[r[0] for r in rows if not r[1]],
+                all_pass=all(r[1] for r in rows),
+                checks={r[0]: bool(r[1]) for r in rows},
+                details=dict(slides=manifest.get("slides", 0),
+                             deck_sha256=manifest.get("deck_sha256", ""),
+                             pdf_sha256=manifest.get("pdf_sha256", ""),
+                             template_sha256=manifest.get("template_sha256", ""),
+                             font_embedding_ok=font_ok,
+                             fonts_not_embedded=unembedded,
+                             first_page_chain=first_chain))
+
+
+def build_slide_diff(evidence):
+    rows = []
+    for s in evidence.get("slides", []) or []:
+        items = []
+        for f in s.get("fields", []) or []:
+            planned = str(f.get("text", ""))
+            actual = str(f.get("actual", planned))
+            items.append(dict(slot=f.get("slot"), planned=planned, actual=actual,
+                              match=actual == planned, workorder=bool(f.get("workorder"))))
+        rows.append(dict(slide=s.get("slide"), match=all(i["match"] for i in items),
+                         fields=items, not_measured=[]))
+    return dict(slides=rows, total=len(rows), deviations=sum(1 for r in rows if not r["match"]))
+
+
+def build_mainline(plan, slides):
+    buckets = dict(problem=[], approach=[], evidence=[], conclusion=[], limitations=[], unclassified=[])
+    role_map = {
+        "background": "problem", "problem": "problem", "motivation": "problem", "question": "problem",
+        "method": "approach", "approach": "approach", "procedure": "approach", "design": "approach",
+        "result": "evidence", "evidence": "evidence", "finding": "evidence", "data": "evidence",
+        "conclusion": "conclusion", "summary": "conclusion", "takeaway": "conclusion",
+        "limitation": "limitations", "limitations": "limitations", "outlook": "limitations", "future": "limitations",
+    }
+    pl_slides = plan.get("slides", []) or []
+    for i, s in enumerate(slides):
+        role = str(s.get("role", "") or "")
+        if not role and i < len(pl_slides):
+            role = str(pl_slides[i].get("role", "") or "")
+        b = role_map.get(role.casefold(), "unclassified")
+        entry = dict(page=s.get("page"), role=role, claim=s.get("claim", ""))
+        srcs = s.get("sources", []) or []
+        if srcs:
+            src = srcs[0]
+            entry["source"] = dict(doc=src.get("doc"), page=src.get("page"),
+                                   locator=src.get("locator"), quote=src.get("quote", ""))
+        buckets[b].append(entry)
+    return buckets
+
+
+def build_provenance(case, evidence, generated_at):
+    ev = evidence or {}
+    return dict(case_id=case.get("case_id", ""),
+                template_sha256=ev.get("base_sha256", ""),
+                plan_sha256=ev.get("plan_sha256", ""),
+                deck_sha256=ev.get("deck_sha256", ""),
+                source_hashes=ev.get("source_hashes", {}),
+                generated_at=generated_at)
+
+
+def build_change_records(workorder):
+    recs = []
+    for item in (workorder or {}).get("items", []) or []:
+        if not isinstance(item, dict):
+            continue
+        recs.append(dict(id=item.get("id", ""), action=item.get("action", ""),
+                         status=item.get("status", ""), target=item.get("target", ""),
+                         before=item.get("before", ""), after=item.get("after", ""),
+                         slide=item.get("slide"), reason=item.get("reason", "")))
+    return recs
+
+
+def build_result_metadata(case, manifest, status, generated_at):
+    return dict(case_id=case.get("case_id", ""), result_file="result.json",
+                status=status, generated_at=generated_at,
+                slides=manifest.get("slides", 0), seconds=manifest.get("seconds", 0),
+                files=manifest.get("files", []))
 
 
 def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", allow_incomplete=False, no_proof=False, review_p=None, workorder_p=None):
@@ -816,13 +1110,75 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
                   proof_ok=proof_ok or no_proof, review_present=review_present,
                   contract=None, strict_status=strict_ok)
     manifest = dict(case_id=case.get("case_id", plan.get("case_id")), generated_at=generated_at,
-                    skill="academic-template-transfer", version="v5", status=status,
+                    skill="academic-template-transfer", version="v6", status=status,
                     deck_sha256=sha(out_p / "talk.pptx"), pdf_sha256=(sha(out_p / "talk.pdf") if pdf_ok else ""),
                     template_sha256=evidence.get("base_sha256", ""), files=out_files,
                     slides=len(slides), seconds=sum(int(s.get("seconds", 0)) for s in slides),
                     checks=checks, render_flags=render_checks["flags"], warnings=warnings, errors=errors,
-                    revision=[dict(version="v5", change="official 7-field result contract, canonical presentation.pptx/pdf + preview/slide-XX.png, workorder audit integration")])
+                    revision=[dict(version="v6", change="semantic contract alias coverage (evidence_mapping/slide_plan/audit/logs/result_metadata/provenance/change_records/mainline) + page-level evidence_map/audit/run.log/slide_diff/mainline artifacts"), dict(version="v5", change="official 7-field result contract, canonical presentation.pptx/pdf + preview/slide-XX.png, workorder audit integration")])
     save(out_p / "deliver_manifest.json", manifest)
+
+    # 5b. v6 traceability artifacts: page-level evidence map, audit, diff, plan copy,
+    # mainline, provenance, change records and an honest run log.
+    # Source docs are copied under source/ so nested deliverable-path validation in
+    # embedded views (plan/gold) resolves against real files; content is unchanged.
+    source_rels = {}
+    for key, rel in (plan.get("docs") or {}).items():
+        if not rel:
+            continue
+        srcp = (plan_p.parent / rel).resolve()
+        if not srcp.is_file():
+            continue
+        dst = out_p / "source" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(srcp, dst)
+        source_rels[str(key)] = "source/" + str(rel).replace("\\", "/")
+
+    def _rewrite_doc_paths(obj):
+        v = json.loads(json.dumps(obj, ensure_ascii=False))
+        docs = v.get("docs") if isinstance(v, dict) else None
+        if isinstance(docs, dict):
+            for k in list(docs):
+                if str(k) in source_rels:
+                    docs[k] = source_rels[str(k)]
+        if isinstance(v, dict) and v.get("base") is not None:
+            v["base"] = "template.pptx" if (out_p / "template.pptx").is_file() else ""
+        return v
+
+    slide_plan_view = _rewrite_doc_paths(plan)
+    save(out_p / "slide_plan.json", slide_plan_view)
+    if (plan_p.parent / "gold.json").is_file():
+        shutil.copy2(plan_p.parent / "gold.json", out_p / "gold.json")
+    evidence_map = build_evidence_map(plan, evidence, plan_p, slides)
+    save(out_p / "evidence_map.json", evidence_map)
+    audit_view = build_audit(checks, inheritance, manifest, font_audit)
+    save(out_p / "audit.json", audit_view)
+    slide_diff_view = build_slide_diff(evidence)
+    save(out_p / "slide_diff.json", slide_diff_view)
+    mainline_view = build_mainline(plan, slides)
+    save(out_p / "mainline.json", mainline_view)
+    provenance_view = build_provenance(case, evidence, generated_at)
+    save(out_p / "provenance.json", provenance_view)
+    change_records = build_change_records(workorder)
+    result_metadata_view = build_result_metadata(case, manifest, status, generated_at)
+    run_log_lines = [
+        "case_id=%s" % case.get("case_id", plan.get("case_id")),
+        "plan=%s" % plan_p,
+        "build=%s" % build_p,
+        "out=%s" % out_p,
+        "slides=%d seconds=%d audience=%s" % (len(slides), sum(int(s.get("seconds", 0)) for s in slides), plan.get("audience", "")),
+        "pdf_present=%s deck_hash_match=%s page_count_match=%s" % (
+            json.dumps(bool(pdf_ok)), json.dumps(bool(render_checks["deck_hash_match"])),
+            json.dumps(bool(render_checks["page_count_match"]))),
+        "render_flags=%d text_not_found=%d" % (len(render_checks["flags"]), len(render_checks["text_not_found"])),
+        "workorder_items=%d" % len(change_records),
+        "evidence_map_gates=%s" % json.dumps(evidence_map["summary"]["gates"], ensure_ascii=False),
+        "audit_all_pass=%s" % json.dumps(audit_view["all_pass"]),
+        "status=%s" % status,
+    ]
+    out_p.joinpath("run.log").write_text("\n".join(run_log_lines) + "\n", encoding="utf8")
+    out_files = [str(p.relative_to(out_p)).replace("\\", "/") for p in sorted(out_p.rglob("*"))
+                 if p.is_file() and p.name != "deliver_manifest.json"]
     manifest["files"] = sorted(out_files + ["deliver_manifest.json"])
 
     # 6. Fill result.json against output_contract (or a rich standard result when absent).
@@ -839,7 +1195,12 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
                          dict(out=str(out_p), status=status, summary=summary, limitations=limitations,
                               checks=checks, generated_at=generated_at))
     ctx.update(official=official, canonical_previews=canonical_previews, workorder=workorder,
-               errors=list(errors), warnings=list(warnings), unresolved_contract=[])
+               errors=list(errors), warnings=list(warnings), unresolved_contract=[],
+               evidence_map=evidence_map, evidence_map_summary=evidence_map["summary"],
+               audit_view=audit_view, slide_diff_view=slide_diff_view, mainline_view=mainline_view,
+               provenance_view=provenance_view, change_records=change_records,
+               result_metadata_view=result_metadata_view, slide_plan_view=slide_plan_view,
+               run_log_lines=run_log_lines)
     unresolved = []
     if schema is None:
         result = existing if isinstance(existing, dict) else {}
@@ -856,6 +1217,9 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
                         slides_count=len(slides), page_count=len(slides), duration_seconds=ctx["duration"],
                         language=ctx["lang"], status=status, summary=summary, limitations=limitations,
                         checks=checks, output_files=manifest["files"], manifest="deliver_manifest.json",
+                        evidence_map="evidence_map.json", slide_plan="slide_plan.json",
+                        audit="audit.json", slide_diff="slide_diff.json", mainline="mainline.json",
+                        provenance="provenance.json", logs="run.log", change_records=change_records,
                         generated_at=generated_at)
         result.update(standard)
         warnings.append("no output_contract in case.json; filled standard fields plus existing custom fields")
@@ -919,6 +1283,15 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
     manifest["errors"] = errors + rep.get("errors", [])
     manifest["files"] = out_files
     save(out_p / "deliver_manifest.json", manifest)
+
+    run_log_lines += [
+        "final_status=%s" % final_status,
+        "contract_passed=%s" % json.dumps(bool(rep.get("passed"))),
+        "unresolved_required=%s" % json.dumps(manifest["unresolved_required"]),
+        "result_case_id=%s" % result.get("case_id"),
+        "result.json=%s" % ("written" if (out_p / "result.json").is_file() else "missing"),
+    ]
+    out_p.joinpath("run.log").write_text("\n".join(run_log_lines) + "\n", encoding="utf8")
 
     ok = rep.get("passed") and not manifest["unresolved_required"] and strict_ok and final_status == "complete"
     print("DELIVER", "OK" if ok else "INCOMPLETE", "status=%s" % manifest["status"],
