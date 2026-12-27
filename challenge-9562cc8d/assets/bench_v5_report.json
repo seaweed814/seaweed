@@ -1,0 +1,42 @@
+{
+  "total": 7,
+  "passed": 7,
+  "failed": [],
+  "checks": [
+    {
+      "name": "iris_raw_end_to_end",
+      "ok": true,
+      "detail": "raw Iris 150x5, box_jitter, 4 panels, caption.md, strict list contract, tamper caught"
+    },
+    {
+      "name": "wine_sqlite_placeholder_flow",
+      "ok": true,
+      "detail": "SQLite wine selected over csv, c0..c13 canonicalised, notes skipped, 13 panels, unitless"
+    },
+    {
+      "name": "concrete_unquoted_log_flow",
+      "ok": true,
+      "detail": "1030x10 repaired unquoted header, Sample ID excluded, log10 OLS verified, R2 present"
+    },
+    {
+      "name": "measured_zero_vs_missing",
+      "ok": true,
+      "detail": "12 rows: 9 kept, 2 measured zeros valid, 2 missing + 1 invalid excluded and counted"
+    },
+    {
+      "name": "generic_columns_hints",
+      "ok": true,
+      "detail": "case.json columns/group hints applied, BOM+semicolon parsed, CLI --columns honored, trailing comma dropped"
+    },
+    {
+      "name": "strict_contract_and_deliver",
+      "ok": true,
+      "detail": "empty allowed for missing_information/limitations, rejected for caption/sources; scaffold rejected; unknown field demands real value"
+    },
+    {
+      "name": "profile_cli_guards",
+      "ok": true,
+      "detail": "non-empty out refused; task-less raw Iris still detects family/units"
+    }
+  ]
+}

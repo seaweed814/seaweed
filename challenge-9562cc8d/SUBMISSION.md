@@ -1,53 +1,28 @@
-# 从源行到矢量坐标：契约—准备—成图—核验—交付
+# 从源行到矢量坐标：输入发现—契约—成图—独立核验—交付
 
 ## 好任务
 
-同一幅图可能同时存在两类错误：输入重复一条记录会改变分位数，排版时移动一个点又会让成图偏离正确的统计表。科研数据可视化还常在“选错图”和“口径没写清”这一步就失真：把多变量关系塞进双轴图、让热图自动缩放色域、在对数轴上悄悄对原始值拟合、把均值置信带说成预测区间，或者不说明误差线是 SD、SEM 还是 95% CI。作品要求每个可见标记、每个汇总统计和每段趋势都能回到原始观测与明确口径，并能按工单契约交付。
+本 Skill 面向“固定科研数据到可复核发表图件”的完整链路：给定 `/input` 下的 `case.json`、`task.md`、CSV/TSV/只读 SQLite 数据与数据字典，完成输入发现、数据画像与图表选择、清洗/重复/缺失记账、统计计算、矢量/位图导出、独立核验和符合 `output_contract` 的 `result.json` 交付。典型产出是一组同源图件（`figure.pdf/svg/png`、灰度 `gray.png`）、独立可读的 `caption.txt`/`caption.md`、逐行去向 `rows.json`、统计与几何 `mapping.json`、`summary.json`、`run.json` 哈希、`verification.log/json` 和最终 `result.json`。
+
+本 Skill 明确处理的高频失败模式包括：把无表头 UCI 文件首行当表头或丢掉首行、未加引号的逗号长表头拆错列、SQLite 同库有 `notes` 等说明表时选错表、把缺失单元格补零或把真实零丢弃、缺少单位/把 `unitless` 说成物理单位、用均值条替代分布、热图自动缩放色域、对数轴拟合口径不明、图注未写清误差线/区间定义、图与统计表不一致、结果 JSON 缺必填字段或用空占位糊弄。**不处理**：实验设计、统计方法创新、因果推断、论文写作与图像后期美化；时间序列/生存分析/配对检验/多因素回归/复杂分层设计不内置，遇到时需写任务专用适配并保留反查表与真实失败记录，不硬套模板。
+
+这个任务值得做，是因为科研图中的每个可见元素都必须能回到源数据行与明确口径，且不同案例的输入形态、图表类型、契约字段和单位约束都在变化。把“发现—画像—渲染—独立复算—严格契约交付”固化成确定性脚本和可复用规则，能让 Agent 在有限预算内稳定输出可复核结果，而不是只交一张看起来漂亮的图。
 
 ## 好作品
 
-从 `SKILL.md` 进入，按“契约—清点—整理—选型—渲染—核验—交付”执行：
+入口是 `SKILL.md`（含有效 YAML frontmatter 的 `name`/`description`），它把主流程压缩为“快速路径 + 可选进阶路径”：
 
-1. `inventory.py` 只读清点 `/input`（文件哈希、CSV/TSV 列画像、SQLite 表/列/行数、`case.json` 的 `case_id`/`output_contract`、`task.md` 预览、列名单位提示）；`contract.py` 生成未完成骨架并校验字段/类型/枚举/路径，避免漏交或类型错。
-2. `profile_data.py` 扫描 CSV/SQLite，给出列画像、图型候选、**不推荐图型及原因**与配置草稿；列名括号/后缀或 task 明确单位时自动填入，否则保持 `REPLACE_ME_UNIT` 并拒绝渲染；长表/日期列给出 `prep.py` 提示。
-3. `prep.py` 做无损准备：列名统一、长表转宽、保留按 key 恒定的列、日期转 `<col>_days`；不填补、不聚合、不删行；重复 `(key,measure)` 报错；保存源/输出哈希与 `.prep.md`。
-4. 绘图主线：
-   - `panels.py`：1–16 面板、2–12 组；默认中位数+Q1–Q3，可选 `mean_sd`、`mean_sem`、`mean_ci95` 三种误差线，图注逐项写明定义与“不是什么”；`show_box: true` 叠加 Tukey 箱线；`scale: log`；`sig: "welch"` 做两两双侧 Welch t 检验 + 面板内 Holm 校正并输出 `comparisons.csv`，`show_sig: true` 画显著括号（完整结果不截断在图上）。
-   - `heatmap.py`：2–26 变量成对相关热图，Pearson r + Fisher z 95%CI + 双侧 p + Holm 与 Spearman 对照，固定 −1..+1 色标、缺测/常量 `n/a`、非线性/小样本点标记。
-   - `scatter.py`：连续 x–y、可选 1–8 组、对数轴、`trend:"ols"` 在绘图尺度拟合并给斜率 95%CI、R²、r、p、n 与均值响应 95%CI 带（明确不是预测区间）。
-   - 旧版 `draw.py` 保留单面板 ≤5 组兼容。
-5. 每条管线配套独立 `verify_*.py`：从原始数据重新清洗，重算分位数/均值区间/Welch/Holm/Cohen's d/相关/CI/OLS/趋势网格，读回 SVG 核对每个点、箱线四角与须帽、误差线与帽、均值菱形、显著性括号路径与星号字形、热图格、趋势线与 CI 带、图注、字体/导出规格和哈希；即使同步更新 `run.json` 哈希，改动一个几何元素也应失败。
-6. `deliver.py` 把真实产物复制到 `/app/output`、生成逐文件 sha256 的 `delivery_manifest.json`，从实际 `summary.json`/`mapping.json`/`run.json` 自动填充 `result.json` 中可证明的字段（`case_id`、`status`、`summary`、图件、`caption`、`figures`/`files`、同名标量），默认 `partial`，核验通过后显式 `--status complete`，最后自动调用 `contract.py` 并写 `contract_report.json`；复杂字段不能自动填时保留占位并按报告手工补齐。
+1. **输入发现与画像**：`profile_data.py` 接收目录或文件路径（`profile_data.py /input work/prof`），自动读取 `case.json`/`task.md` 中的路径、数据表、列名、分组/ID 与 `case_id`/`caseId` 提示，发现实际数据文件并写 `profile.json`/`recommend.md`。`vizlib.py` 是共享确定性读取层：SQLite 按文件头识别、只读打开，未声明表时按数据形态评分选主表并跳过 `notes/readme/provenance/metadata/dictionary/schema/...`；CSV 依次尝试 `utf-8-sig/gb18030/latin-1`、自动识别逗号/分号/制表符、跳过空行/注释与行尾空列；对“首行格数多于数据列”的未加引号长表头按括号配平合并；仅对公开 UCI Iris(150×5)、Wine(178×14)、Concrete(1030×9/10) 形状赋标准列名（保留原列名/来源记录），其他无表头表给 `col_1..` 并警告，要求 `--columns` 或 `case.json.columns`。`profile_data.py` 结合列类型、唯一值、列名/任务关键词给出图型候选、不推荐理由和配置草稿；未知单位保持 `REPLACE_ME_UNIT` 并拒绝渲染，Wine 原始数据未声明物理单位时用 `unitless` 并显式警告。
+2. **表格准备（仅需要时）**：`prep.py` 做无损列名统一、长表转宽、按 key 保留列、日期转 `<col>_days`，不填补、不聚合、不删行；`(key, measure)` 重复报错；保存源/输出哈希与 `.prep.md`。`inventory.py` 保留作多文件/多表语义不清时的只读清点补充。
+3. **绘图主线**：`panels.py`（1–16 面板、2–12 组；默认中位数 IQR，可选 `mean_sd`/`mean_sem`/`mean_ci95`、`show_box` Tukey 箱线、log 轴、`sig:"welch"` + 面板内 Holm + `comparisons.csv`）、`heatmap.py`（2–26 变量成对相关，Pearson r + Fisher z 95%CI + p + Holm 与 Spearman 对照，固定 −1..+1 色标、格内数值）、`scatter.py`（连续 x–y、1–8 组、`xscale/yscale`、`trend:"ols"` 绘图尺度拟合 + 斜率 CI/R² + 均值响应 95%CI 带）、旧版 `draw.py` 兼容单面板 ≤5 组。三者均输出 `caption.txt` 与同内容 `caption.md`，`summary.json` 记录 `chart`、保留/排除/缺失/无效/实测零计数和结构化 `missing_zero_tracking`，图注写明“实测零保留、空/缺失不补零、排除数”。
+4. **单命令渲染+独立核验**：`render_verified.py <kind> <data> <config> <out> [--table|--sql|--columns]` 先运行对应 renderer，再运行 `verify_panels.py`/`verify_heatmap.py`/`verify_scatter.py`（或旧 `verify.py`），生成 `verification.log`/`verification.json`，把两者 sha256 写入 `run.json.files`；失败即非零退出。verify 从原始输入重新清洗并复算每一个点/箱线四角/误差线/均值区间/Welch/Holm/相关/OLS 趋势带，回读 SVG/PNG/PDF 核对几何、图注、字体、导出规格和哈希；篡改任一几何元素即使同步改 `run.json` 哈希也应失败。
+5. **严格契约与交付**：`contract.py` 支持字段名列表、`required_fields`、JSON Schema `properties/required`、`required_files`；必需字段缺失、`null`、空字符串、空列表/空对象、类型不符、NaN/Infinity、列出文件不存在均为 error；仅 `missing_information/warnings/limitations/uncertainties/notes` 等“无未决项”字段允许空列表并记 warning。`--scaffold` 只作调试且不能通过 strict 检查。`deliver.py` 把真实产物复制到 `/app/output`，写逐文件 sha256 的 `delivery_manifest.json`，从实际 `summary.json`/`mapping.json`/`run.json`/`verification.json` 自动填充可证明字段（`case_id`、`status`、`summary`、`caption`、`figure`/`figures`/`figure_paths`、`chart`/`chart_type`、`sources`、`verification`、`change_records`、`cleaning_rules`、`rules`、`warnings`、`missing_information` 等），不再自动造空占位；未指定 `--status` 时默认 `success`（可用 `--status` 按 `task.md` 覆盖）；无法证明的字段导致非零退出并要求 `--set` 补真实值。最后自动调用 strict `contract.py` 输出 `contract_report.json`。
 
-命令示例（`demo` 须为新目录；`$S` 为 Skill 根目录）：
+**调用与复用**：在新案例中把 `/input` 换成实际输入路径，先 `python3 -B "$S/profile_data.py" /input prof` 得到 `prof/*_config.json`，按 `task.md`/字典修改单位、分组顺序、`show_box`/`trend`/`dedup` 等，再 `python3 -B "$S/render_verified.py" panels|heatmap|scatter <data> prof/<cfg>.json <new_out>`，回读图与图注，最后 `python3 -B "$S/deliver.py" --case /input/case.json --output-dir /app/output --stage <new_out>=.`（需要时加 `--file`/`--set`/`--status`/`--verification`）。模板之外的图型写专用脚本，沿用 `vizlib.py` 读取/缺失/哈希层和独立复算的 verify 原则。
 
-```sh
-S=/skills/weekly-skill
-cd /app/work
-python3 -B "$S/inventory.py" /input --out inv
-python3 -B "$S/contract.py" /input/case.json --scaffold work/result_draft.json
-python3 -B "$S/profile_data.py" /input/data.csv prof --task /input/task.md
-python3 -B "$S/panels.py" "$S/examples/demo_wide.csv" "$S/examples/panels_config.json" demo_panels
-python3 -B "$S/verify_panels.py" "$S/examples/demo_wide.csv" demo_panels
-python3 -B "$S/heatmap.py" "$S/examples/demo_wide.csv" "$S/examples/heatmap_config.json" demo_heat
-python3 -B "$S/verify_heatmap.py" "$S/examples/demo_wide.csv" demo_heat
-python3 -B "$S/scatter.py" "$S/examples/demo_xy.csv" "$S/examples/scatter_config.json" demo_scatter
-python3 -B "$S/verify_scatter.py" "$S/examples/demo_xy.csv" demo_scatter
-python3 -B "$S/deliver.py" --case /input/case.json --output-dir /app/output \
-  --stage demo_panels=. --verification work/verify_panels.log --status complete --report contract_report.json
-```
+## 好效果（本地实测，不是平台评分）
 
-输入支持 CSV 与只读 SQLite（`table` 或单条只读 `sql`）。每次运行保留 `rows.json`、`mapping.json`、`figure.json`、`fields.json` 或 `correlations.csv`（含 `comparisons.csv`）、`accessibility.json`、`summary.json`、`run.json` 哈希，并导出向量 PDF（TrueType 嵌入）、SVG、≥300 dpi PNG、灰度校样和图注。工具不替代科学口径、领域假设与最终版面的人工评审。
+- **v5 新增回归（`scripts/bench_v5.py`，0 模型调用）：7/7 组通过**，实际覆盖：① raw 无表头 `bezdekIris.data`(150×5) → 草稿 `panels` 4 面板/`show_box=true`/`dedup=review`/`cm` → `render_verified.py` → `summary.chart="box_jitter"`/`missing_zero_tracking`/`caption.md`/`verification.json` → strict 列表契约 `deliver.py` 通过 → 篡改 `figure.png` 被 verify 拒绝；② `wine.sqlite` 含 `wine(c0..c13)` + `notes` 表且与 `wine.csv` 同目录：`case.json` 声明生效选 SQLite `wine` 表（178×14），`notes` 被跳过，`c0..c13` 恢复 UCI 标准列名，13 面板/unitless/`box_jitter`，无 case.json 时仅传 DB 也会自动选 `wine`；③ 官方形态未加引号 Concrete 长表头(1030×10，含 `Sample ID` 与 `Concrete compressive strength(MPa, megapascals)`）→ 括号配平修复为 10 列，`Sample ID` 识别为 id，`Age` 作 x/`Strength` 作 y、`xscale=log`、`trend=ols`，`render_verified.py` 复核 1030 点/R²/哈希；④ 合成 12 行缺失/真实零表：9 行保留，2 个实测零有效保留、2 个缺失（空/NA）与 1 个无效串分别计数，写入 `missing_zero_tracking`/`rows.json`/图注；⑤ `case.json` 的 `columns`/`group_key` 提示、BOM+分号、行尾空列、CLI `--columns`；⑥ strict 契约拒绝 `caption:""`/`sources:[]`、放行 `missing_information:[]`/`limitations:[]`，`--scaffold` 产物被拒，未知必填字段 `manual_review_note` 不被伪造、需 `--set` 才通过；⑦ 空输出目录守卫与无 `task.md` 时 Iris 家族单位识别。结果见 `assets/bench_v5_report.json`。
+- **既有回归在当前 v5 代码上全部保持**：`scripts/bench_v4.py` **26/26**（mean±SD/SEM/95%CI、Welch/Holm 显著性括号、n=1、log+显著性、三类篡改检测、契约/交付边界）；`scripts/bench_v3.py` **39/39**；`scripts/bench.py` **34/34**；`scripts/real_check.py` 与 `scripts/real_check_v4.py` 的公开 UCI 快照管线（Iris 面板 CSV/SQLite 一致性、Wine 13 面板、Wine 91 格热图、Concrete 1030 点 log10+OLS、Iris/Wine 均值 CI + Welch/Holm 交付）全部独立 verify 通过。均只证明本地软件路径，不代表平台得分或官方隐藏案例结论。
 
-## 好效果（v4 本地对照，2026-12-26）
-
-- **v4 机械对照**（`scripts/bench_v4.py`，0 次模型调用，合成数据）：**26/26**。覆盖 `inventory` 文件/表/哈希/contract 清点；`prep` 中文长表 20 行→10 行宽表 + 日期天数；`profile_data` 单位推断、长表/日期提示、占位符守卫；`panels` mean±SD、mean±SEM、mean±95%CI + Welch/Holm（6 对、6 括号、独立重算 t/df/均值差与 Holm 单调性、SVG 星号字形数）、n=1 边界、log+显著性；篡改误差线/显著性括号/`comparisons.csv` 均被拒；`contract.py` 9 项（有效/骨架/缺字段/类型/枚举/case_id/缺路径/NaN/list 形状/输入引用）；`deliver.py` 自动填充、错误类型/缺路径退出、保留已有手工字段。数字见 `assets/bench_v4_report.json`，定义见 `references/benchmark.md`。
-- **v4 真实公开数据复跑**（`scripts/real_check_v4.py`）：UCI Iris(150) 均值 95%CI + Welch/Holm：4 面板、149 保留（1 条整行重复按 `equal_first` 排除）、12 对比较全部显著并绘制 12 括号；首对 `Iris-setosa` vs `Iris-versicolor` 均值差异等均独立核验（mean diff −0.930 cm，t=−10.521，df=86.54，p=3.75e−17，Holm p=7.49e−17，Cohen's d=−2.104）。Wine(178)：13 面板、39 对比较、35 对显著、绘制 35 括号；两套均通过独立核验；`inventory`/`profile`/`deliver`/`contract` 全链路通过。见 `assets/real_check_v4_report.json`。这些是自备公开快照验证，不是平台正式案例；未预设或声称任何平台得分。
-- **回归保持**：`scripts/bench_v3.py` 在当前 v4 代码上仍 **39/39**（基线 3/39）；`scripts/bench.py` 仍 **34/34**（基线 3/34）；`scripts/real_check.py` 的 5 条 UCI 管线（Iris 面板 CSV/SQLite 成图逐字节一致、Wine 13 面板、Wine 91 格热图、Concrete 1030 点对数 x+OLS）仍全部通过；见 `assets/bench_v3_report.json`、`assets/bench_report.json`、`assets/real_check_report.json`。
-
-## 边界
-
-- 随附模板不覆盖时间序列、生存分析、配对检验、多因素回归、复杂分层/聚类设计、混合单位自动换算等；遇到时写任务专用适配，保留反查表与真实失败记录，不硬套模板。
-- 均值区间（SD/SEM/95%CI）依赖独立样本与近似正态；n=1 无区间；Welch 检验不适用于配对/重复测量，`show_sig` 每面板最多画 6 个显著括号，完整结果以 `comparisons.csv` 为准；Holm 校正只在面板内比较族内进行。
-- 热图相关为描述性统计，p 与 Fisher z CI 基于近似分布；散点 OLS 仅单预测变量且只在线性（或 log10 变换后的线性）尺度拟合，CI 带是均值响应区间而非预测区间；两者都不作因果推断。
-- 本地合成对照与 UCI 公开快照不冒充平台正式案例，也不代表平台基础 Agent 真实输出；平台增益由统一对照决定。
+**仍会失败或有限制**：① 仅对公开 UCI 三种形状自动命名无表头列；其他无表头/未知列语义必须人工 `--columns`/`case.json.columns` 或写适配，否则拒绝猜测。② 未内置时间序列、生存分析、配对/重复测量检验、多因素回归、复杂分层/复合键、混合单位自动换算；`show_sig` 每面板最多画 6 个显著括号（完整结果在 `comparisons.csv`），Welch 不适用于配对/非独立样本，OLS 仅单预测变量绘图尺度模型，均值响应 CI 不等于预测区间。③ Wine 的量纲未在原始来源声明，使用 `unitless` 而非编造物理单位；若 `task.md`/字典给出单位需人工替换。④ 严格契约会拒绝空数据字段，但 `missing_information/warnings/limitations/uncertainties/notes` 等允许空列表；契约未列出的复杂嵌套字段（如自定义 `report` 结构）不会被自动构造，需按 `contract_report.json` 用 `--set`/已有真实文件补齐，否则非零退出。⑤ 文本越界/碰撞、占位单位和字体缺字会被渲染或 verify 拦截并要求改配置/缩短标题，不通过压字号硬塞。⑥ 本地基线是机械模拟的一次性无 Skill 绘图；没有平台分维度分数可据此宣称，具体平台效果需由统一对照评测决定。

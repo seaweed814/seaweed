@@ -17,10 +17,17 @@ from matplotlib.ticker import NullLocator
 
 from vizlib import (accessibility_report, finalize, load_json, missing_codes, parse_cell,
                     read_table, require, resolve_font, save_figure, save_json,
-                    setup_style, text_collision_check)
+                    setup_style, text_collision_check, value_accounting)
 
 CMAP_COLORS = ["#B2182B", "#F7F7F7", "#2166AC"]
 
+
+def missing_zero_tracking(acct):
+    return {"measured_zero_values": acct.get("n_zero_values"),
+            "empty_or_missing_values": acct.get("n_missing_values"),
+            "invalid_values": acct.get("n_invalid_values"),
+            "policy": "measured zeros are valid observations and are retained; empty/missing cells are "
+                      "never imputed; invalid cells are excluded and counted in rows.json"}
 
 def require_finite(x):
     require(x is None or math.isfinite(x), "non-finite statistic")
@@ -402,7 +409,14 @@ def main():
            + (f"{sum(1 for e in audit if 'duplicate_equal_first' in e['reasons'])} exact duplicate rows dropped "
               "(first copy kept). " if any('duplicate_equal_first' in e['reasons'] for e in audit) else "")
            + "Descriptive only; correlation does not imply causation.")
-    (out / "caption.txt").write_text(cap + "\n", encoding="utf8")
+    acct = value_accounting(audit)
+    cap += (f"Value accounting: {acct['n_zero_values']} measured zero(s) are valid correlation "
+            f"inputs; {acct['n_missing_values']} empty/missing cell(s) are omitted pairwise "
+            f"(cells with n<10 or a constant pair show n/a); {acct['n_invalid_values']} other "
+            "invalid cell(s).")
+    cap_text = cap + "\n"
+    (out / "caption.txt").write_text(cap_text, encoding="utf8")
+    (out / "caption.md").write_text(cap_text, encoding="utf8")
     save_json(out / "figure.json", cfg)
     acc = accessibility_report([("r = -1", "#B2182B", "-"), ("r = 0", "#F7F7F7", "0"),
                                 ("r = +1", "#2166AC", "+")], mode="heatmap",
@@ -411,11 +425,13 @@ def main():
                                extra_notes=["Signed numeric labels are printed in every cell; "
                                             "colour is redundant in greyscale."])
     save_json(out / "accessibility.json", acc)
-    summary = dict(kind="heatmap", status="complete", n_source=len(rows),
+    summary = dict(kind="heatmap", chart="heatmap", status="complete", n_source=len(rows), **acct,
+                   n_kept_any=len(rows) - mapping["n_excluded"],
                    n_excluded=mapping["n_excluded"], variables=m,
                    pairs=len(pair_rows), tested_pairs=n_tested,
                    flagged_pairs=flag_count, n_range=[nmin, nmax], dpi=cfg["dpi"],
-                   files=["figure.pdf", "figure.svg", "figure.png", "gray.png", "caption.txt",
+                   missing_zero_tracking=missing_zero_tracking(acct),
+                   files=["figure.pdf", "figure.svg", "figure.png", "gray.png", "caption.txt", "caption.md",
                           "correlations.csv", "rows.json", "mapping.json", "fields.json",
                           "accessibility.json"])
     finalize(out, source, cfg, ["heatmap.py", "verify_heatmap.py"], summary)

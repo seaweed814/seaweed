@@ -9,7 +9,8 @@ Checks:
   * every field named by output_contract exists (supports JSON-Schema
     properties/required, list-of-names, fields list/dict, required_fields,
     and plain named field maps) and basic declared types match;
-  * no NaN/Infinity; required empty placeholders are reported as warnings;
+  * no NaN/Infinity; empty/null placeholders in REQUIRED fields are errors;
+  * required_files entries exist under --output-dir;
   * string paths that look like deliverable files exist under --output-dir.
 The script exits non-zero on errors and writes a machine-readable report.
 It does not invent scientific values; --scaffold only creates an explicitly
@@ -23,6 +24,9 @@ import sys
 
 PATH_EXT = r"(?:pptx|ppt|svg|png|jpe?g|pdf|json|jsonl|csv|tsv|md|txt|ya?ml|xlsx|xlsm|docx|log|zip|db|sqlite3?|eps|tiff?|bmp|py)"
 PATH_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.\- ]*(?:/[A-Za-z0-9_.\- ]+)*\." + PATH_EXT + r"$", re.I)
+EMPTY_OK_KEYS = {"missing_information", "missing_info", "missing_data", "warnings", "warning",
+                 "limitations", "limitation", "uncertainties", "uncertainty", "notes", "note",
+                 "errors", "exceptions", "unresolved", "skipped_checks", "not_applicable"}
 
 def load(p):
     def bad(x):
@@ -129,8 +133,15 @@ def norm(schema):
         if isinstance(rf, dict):
             props = rf; required_names = list(rf)
         elif isinstance(rf, list):
-            props = {str(x): (rf.get(x) if isinstance(rf, dict) else {"type": "any"}) for x in rf}
-            required_names = [str(x) for x in rf]
+            props = {}
+            for item in rf:
+                if isinstance(item, str):
+                    props[item] = {"type": "any"}
+                elif isinstance(item, dict):
+                    name = item.get("name") or item.get("key") or item.get("field") or item.get("id")
+                    if name:
+                        props[str(name)] = item
+            required_names = list(props)
     elif isinstance(schema.get("required"), dict):
         # required mapping: name -> descriptor/type
         props = schema["required"]
@@ -164,25 +175,54 @@ def norm(schema):
         out["additional"] = norm(schema["additionalProperties"])
     if "enum" in schema:
         out["enum"] = schema["enum"]
+    if "required_files" in schema:
+        rf = schema["required_files"]
+        files = []
+        if isinstance(rf, str):
+            files = [rf]
+        elif isinstance(rf, list):
+            for x in rf:
+                if isinstance(x, str):
+                    files.append(x)
+                elif isinstance(x, dict):
+                    v = x.get("path") or x.get("name") or x.get("file")
+                    if v:
+                        files.append(str(v))
+        elif isinstance(rf, dict):
+            files = [str(k) for k in rf]
+        if files:
+            out["required_files"] = files
     return out
 
-def _validate(value, sch, path, errors, warnings, present):
+def _validate(value, sch, path, errors, warnings, present, required=False):
     t = sch.get("type", "any")
     if value is not None and not _type_ok(value, t):
         errors.append(f"{path}: type {_type_of(value)} does not match {t}")
         return
     if value is None:
-        warnings.append(f"{path}: null placeholder")
+        (errors if required else warnings).append(
+            f"{path}: {'null placeholder in required field' if required else 'null placeholder'}")
         return
     if isinstance(value, str) and value.strip() == "":
-        warnings.append(f"{path}: empty string placeholder")
+        (errors if required else warnings).append(
+            f"{path}: {'empty string in required field' if required else 'empty string placeholder'}")
         return
     if "enum" in sch and value not in sch["enum"]:
         errors.append(f"{path}: value not in enum {sch['enum']!r}")
+    leaf = re.sub(r"\[\d+\]$", "", path.rsplit(".", 1)[-1]).lower()
+    empty_ok = leaf in EMPTY_OK_KEYS
     if isinstance(value, list) and len(value) == 0:
-        warnings.append(f"{path}: empty list")
+        if empty_ok:
+            warnings.append(f"{path}: empty list accepted for '{leaf}' (no unresolved items)")
+        else:
+            (errors if required else warnings).append(
+                f"{path}: {'empty list in required field' if required else 'empty list'}")
     if isinstance(value, dict) and len(value) == 0:
-        warnings.append(f"{path}: empty object")
+        if empty_ok:
+            warnings.append(f"{path}: empty object accepted for '{leaf}' (no unresolved items)")
+        else:
+            (errors if required else warnings).append(
+                f"{path}: {'empty object in required field' if required else 'empty object'}")
     if isinstance(value, dict):
         for name, child in sch.get("required", {}).items():
             p = f"{path}.{name}"
@@ -190,21 +230,21 @@ def _validate(value, sch, path, errors, warnings, present):
                 errors.append(f"{p}: missing required field")
             else:
                 present.add(p)
-                _validate(value[name], child, p, errors, warnings, present)
+                _validate(value[name], child, p, errors, warnings, present, required=True)
         for name, child in (sch.get("optional") or {}).items():
             p = f"{path}.{name}"
             if name in value:
                 present.add(p)
-                _validate(value[name], child, p, errors, warnings, present)
+                _validate(value[name], child, p, errors, warnings, present, required=False)
         extra = sch.get("additional")
         if extra:
             known = set(sch.get("required", {})) | set(sch.get("optional") or {})
             for k, v in value.items():
                 if k not in known:
-                    _validate(v, extra, f"{path}.{k}", errors, warnings, present)
+                    _validate(v, extra, f"{path}.{k}", errors, warnings, present, required=False)
     if isinstance(value, list) and sch.get("items"):
         for i, v in enumerate(value):
-            _validate(v, sch["items"], f"{path}[{i}]", errors, warnings, present)
+            _validate(v, sch["items"], f"{path}[{i}]", errors, warnings, present, required=required)
 
 def _scan_paths(value, out_dir, path, errors, warnings, input_dir=None):
     if isinstance(value, dict):
@@ -258,6 +298,8 @@ def check(case_p, result_p, out_dir=None, report_p=None):
         result = {}
     errors, warnings, present = [], [], set()
     case_id = case.get("case_id")
+    if case_id is None:
+        case_id = case.get("caseId")
     if case_id is not None:
         if not isinstance(result, dict) or "case_id" not in result:
             errors.append("$.case_id: missing required field")
@@ -277,6 +319,19 @@ def check(case_p, result_p, out_dir=None, report_p=None):
     if not od.exists() and not out_dir:
         warnings.append(f"output dir {od} does not exist; path existence checks skipped or may fail")
     _scan_paths(result, od, "$", errors, warnings, input_dir=Path(case_p).resolve().parent)
+    if schema is not None:
+        for rf in schema.get("required_files", []):
+            rel = str(rf).strip()
+            if rel.startswith("/app/output/"):
+                rel = rel[len("/app/output/"):].lstrip("/")
+            elif Path(rel).is_absolute():
+                rel = Path(rel).name
+            for cand in (od / rel, od / Path(rel).name):
+                if cand.is_file():
+                    present.add("$required_files:" + str(rf))
+                    break
+            else:
+                errors.append(f"$required_files: file does not exist: {rf}")
     # result may explicitly name an alternate output root
     rep = dict(case_id=case_id, result_file=str(result_p), output_dir=str(od),
                contract_found=contract is not None,

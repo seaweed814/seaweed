@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import platform
+import re
 import shutil
 import sqlite3
 import warnings
@@ -85,46 +86,323 @@ def _sql_check(sql):
     return s
 
 
+IRIS_COLS = ["sepal_length_cm", "sepal_width_cm", "petal_length_cm",
+             "petal_width_cm", "species"]
+WINE_COLS = ["class", "alcohol", "malic_acid", "ash", "alcalinity_of_ash",
+             "magnesium", "total_phenols", "flavanoids", "nonflavanoid_phenols",
+             "proanthocyanins", "color_intensity", "hue", "od280_od315", "proline"]
+CONCRETE_COLS = ["cement", "blast_furnace_slag", "fly_ash", "water",
+                 "superplasticizer", "coarse_aggregate", "fine_aggregate",
+                 "age_day", "compressive_strength_mpa"]
+SQLITE_SKIP_NAME = ("notes", "readme", "provenance", "metadata", "dictionary",
+                    "schema", "log", "manifest", "citation", "license", "info")
+
+
+def _is_number(x):
+    if x is None:
+        return False
+    s = str(x).strip()
+    if s == "":
+        return False
+    try:
+        return math.isfinite(float(s))
+    except (TypeError, ValueError):
+        return False
+
+
+def _numeric_frac(rows, idx):
+    vals = [r[idx] for r in rows if idx < len(r) and str(r[idx]).strip() != ""]
+    if not vals:
+        return 0.0
+    return sum(1 for v in vals if _is_number(v)) / len(vals)
+
+
+def _looks_data_row(row):
+    vals = [str(x).strip() for x in row if str(x).strip() != ""]
+    if not vals:
+        return False
+    return sum(1 for v in vals if _is_number(v)) / len(vals) >= 0.5
+
+
+def _merge_bracket_header(cells, target_width):
+    """Re-join comma-split, unquoted long column labels such as
+    ``Concrete compressive strength(MPa, megapascals)`` until parentheses close.
+    Only used when the raw header has more cells than data rows."""
+    out, buf = [], ""
+    for cell in cells:
+        cell = str(cell).strip()
+        buf = (buf + ", " + cell) if buf else cell
+        if buf.count("(") > buf.count(")") or buf.count("[") > buf.count("]"):
+            continue
+        out.append(buf)
+        buf = ""
+    if buf:
+        out.append(buf)
+    if len(out) == target_width:
+        return out
+    # Fallback: greedily append trailing fragments while there is no bracket
+    # imbalance; this handles unbalanced headers without losing text.
+    out2 = []
+    for i, cell in enumerate(cells):
+        cell = str(cell).strip()
+        if i == 0:
+            out2.append(cell)
+            continue
+        prev = out2[-1]
+        if (prev.count("(") > prev.count(")") or prev.count("[") > prev.count("]")
+                or len(cells) - i <= target_width - len(out2)):
+            out2[-1] = prev + ", " + cell
+        else:
+            out2.append(cell)
+    return out2
+
+
+def _catalog_for_headerless(rows, width):
+    """Recognise the three public UCI-shaped regression datasets by shape and
+    domains. Only assigns canonical names when the data columns really match;
+    otherwise returns generic col_1..col_N (caller can pass --columns)."""
+    if width == 5 and _numeric_frac(rows, 0) > .95 and _numeric_frac(rows, 1) > .95 \
+            and _numeric_frac(rows, 2) > .95 and _numeric_frac(rows, 3) > .95 \
+            and _numeric_frac(rows, 4) < .2 and 2 <= len({str(r[4]).strip() for r in rows}) <= 5:
+        return list(IRIS_COLS), "uci_iris_shape"
+    if width == 14 and all(_numeric_frac(rows, j) > .95 for j in range(1, 14)) \
+            and _numeric_frac(rows, 0) > .95:
+        classes = {str(r[0]).strip() for r in rows}
+        if classes <= {"1", "2", "3", "1.0", "2.0", "3.0"}:
+            return list(WINE_COLS), "uci_wine_shape"
+    if width == 10 and all(_numeric_frac(rows, j) > .95 for j in range(10)):
+        ids = [str(r[0]).strip() for r in rows]
+        try:
+            nums = [float(x) for x in ids]
+            unique_int = (len(set(nums)) == len(nums) and all(x == int(x) for x in nums)
+                          and min(nums) >= -1 and max(nums) <= max(100, 10 * len(nums)))
+        except Exception:
+            unique_int = False
+        if unique_int and _numeric_frac(rows, 9) > .95:
+            return ["sample_id"] + list(CONCRETE_COLS), "uci_concrete_id_shape"
+    if width == 9 and all(_numeric_frac(rows, j) > .95 for j in range(9)):
+        def med(j):
+            vs = sorted(float(r[j]) for r in rows)
+            return vs[len(vs) // 2] if vs else 0
+        if (50 <= med(0) <= 700 and 80 <= med(3) <= 300 and 1 <= med(7) <= 365
+                and 1 <= med(8) <= 150):
+            return list(CONCRETE_COLS), "uci_concrete_shape"
+    return [f"col_{i + 1}" for i in range(width)], "generic_headerless"
+
+
+def _pick_delimiter(path, cfg):
+    if cfg.get("delimiter"):
+        return cfg["delimiter"]
+    suf = path.suffix.lower()
+    if suf in (".tsv", ".tab"):
+        return "\t"
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except Exception:
+        return ","
+    lines = [ln for ln in text.splitlines()[:30] if ln.strip()][:10]
+    if not lines:
+        return ","
+    tabs = sum(ln.count("\t") for ln in lines)
+    semis = sum(ln.count(";") for ln in lines)
+    commas = sum(ln.count(",") for ln in lines)
+    if tabs and tabs >= commas and tabs >= semis:
+        return "\t"
+    if semis and semis > commas:
+        return ";"
+    return ","
+
+
+def _read_csv_text(path, cfg):
+    encodings = [cfg["encoding"]] if cfg.get("encoding") else ["utf-8-sig", "gb18030", "latin-1"]
+    last = None
+    for enc in encodings:
+        try:
+            with path.open(encoding=enc, newline="") as stream:
+                return list(csv.reader(stream, delimiter=_pick_delimiter(path, cfg),
+                                       strict=False)), enc
+        except UnicodeDecodeError as exc:
+            last = exc
+    raise ValueError(f"cannot decode CSV with attempted encodings {encodings}: {last}")
+
+
+def _normalise_raw_rows(raw):
+    """Strip blanks/comments, drop trailing all-empty column, report counts."""
+    raw = [[str(c).strip() for c in r] for r in raw]
+    n_blank = len(raw)
+    raw = [r for r in raw if r and any(c != "" for c in r)
+           and not r[0].startswith("#")]
+    n_blank -= len(raw)
+    require(raw, "empty table")
+    orig_width = max(len(r) for r in raw)
+    width = orig_width
+    # Drop trailing all-empty column(s) produced by a line-ending comma.
+    while width > 1 and all(len(r) < width or r[width - 1] == "" for r in raw):
+        width -= 1
+    raw = [r[:width] for r in raw]
+    return raw, n_blank, orig_width - width
+
+
+def _choose_sqlite_table(db, path):
+    found = db.execute("select name from sqlite_master where type in ('table','view') "
+                       "order by name").fetchall()
+    cands = []
+    for (name,) in found:
+        low = str(name).lower()
+        qt = '"' + str(name).replace('"', '""') + '"'
+        try:
+            n_rows = db.execute("select count(*) from " + qt).fetchone()[0]
+        except sqlite3.Error:
+            continue
+        cols = db.execute("PRAGMA table_info(" + qt + ")").fetchall()
+        n_cols = len(cols)
+        if n_rows <= 0 or n_cols == 0:
+            continue
+        try:
+            sample = db.execute("select * from " + qt + " limit 200").fetchall()
+        except sqlite3.Error:
+            continue
+        col_names = [d[1] for d in cols]
+        num_cols = sum(1 for j in range(n_cols)
+                       if _numeric_frac(sample, j) >= .8)
+        penalty = 0.0
+        if any(tok in low for tok in SQLITE_SKIP_NAME):
+            penalty += 100.0
+        if n_rows < 10:
+            penalty += 20.0
+        if n_cols <= 1:
+            penalty += 20.0
+        if any(tok in low for tok in ("note", "readme", "provenance", "meta")):
+            penalty += 100.0
+        score = num_cols * 10.0 + min(n_rows, 5000) / 500.0 + (5.0 if 2 <= n_cols <= 40 else 0.0) - penalty
+        cands.append(dict(name=str(name), n_rows=int(n_rows), n_cols=int(n_cols),
+                          numeric_cols=int(num_cols), score=round(score, 3),
+                          columns=col_names))
+    require(cands, "SQLite database has no readable non-empty table/view")
+    cands.sort(key=lambda c: (-c["score"], c["name"]))
+    return cands[0]["name"], cands
+
+
 def read_table(path, cfg):
-    """Read CSV/TSV or read-only SQLite; return (rows, meta)."""
+    """Read CSV/TSV or read-only SQLite; return (rows, meta).
+
+    Deterministic input adapters (no network, no guessing beyond the public
+    UCI shapes): SQLite auto-selects the largest data-like table, CSV skips
+    blank/comment lines, drops trailing empty columns, repairs unquoted long
+    header labels, and recognises headerless Iris/Wine/Concrete shapes.
+    Explicit ``columns`` or ``header`` in cfg always override detection.
+    """
     path = Path(path)
     require(path.is_file(), f"missing input: {path}")
-    if "table" in cfg or "sql" in cfg:
+    magic = b""
+    try:
+        with path.open("rb") as fh:
+            magic = fh.read(16)
+    except OSError:
+        pass
+    is_sqlite = magic.startswith(b"SQLite format 3")
+    if "table" in cfg or "sql" in cfg or is_sqlite:
+        require(is_sqlite, "cfg requested SQLite table/sql but input is not a SQLite database")
         uri = path.resolve().as_uri() + "?mode=ro"
         with sqlite3.connect(uri, uri=True) as db:
             db.execute("pragma query_only=on")
+            auto_table = None
+            candidates = []
             if "sql" in cfg:
                 query = _sql_check(cfg["sql"])
                 cur = db.execute(query)
                 schema = None
+                table = None
             else:
-                table = str(cfg["table"])
-                found = db.execute(
-                    "select name from sqlite_master where type in ('table','view')"
-                ).fetchall()
-                require((table,) in found, f"missing table/view: {table}")
+                if "table" in cfg:
+                    table = str(cfg["table"])
+                    found = db.execute(
+                        "select name from sqlite_master where type in ('table','view')"
+                    ).fetchall()
+                    require((table,) in found, f"missing table/view: {table}")
+                else:
+                    table, candidates = _choose_sqlite_table(db, path)
+                    auto_table = table
                 qt = '"' + table.replace('"', '""') + '"'
                 schema = db.execute("PRAGMA table_info(" + qt + ")").fetchall()
                 query = "SELECT * FROM " + qt
                 cur = db.execute(query)
             header = [d[0] for d in cur.description]
             data = [list(r) for r in cur.fetchall()]
+            meta_extra = {}
+            # If a SQLite table was loaded with placeholder column names but its
+            # shape is the public UCI Iris/Wine/Concrete data, give it the
+            # canonical names (the values are still read-only and verified).
+            if header and all(re.fullmatch(r"(?:c|col_?|column_?)?\d+", str(h), re.I)
+                              for h in header):
+                names, cat = _catalog_for_headerless([[str(x) for x in r] for r in data[:200]],
+                                                     len(header))
+                if cat != "generic_headerless":
+                    meta_extra["columns_auto_catalog"] = cat
+                    meta_extra["sqlite_original_columns"] = list(header)
+                    header = names
             meta = dict(sql_kind="sqlite", sql=query, schema=schema,
-                        sqlite=sqlite3.sqlite_version, header=header)
+                        sqlite=sqlite3.sqlite_version, header=header,
+                        table=table, sqlite_auto_table=auto_table,
+                        table_candidates=[{k: v for k, v in c.items() if k != "columns"}
+                                          for c in candidates], **meta_extra)
     else:
-        with path.open(encoding=cfg.get("encoding", "utf-8-sig"), newline="") as stream:
-            reader = csv.reader(stream, delimiter=cfg.get("delimiter", ","), strict=True)
-            raw = list(reader)
-        require(raw, "empty table")
+        raw0, enc = _read_csv_text(path, cfg)
+        raw, n_blank, n_trailing = _normalise_raw_rows(raw0)
         header_opt = cfg.get("header")
-        if header_opt:
-            hdr = [str(x) for x in header_opt]
-            data = raw[1:] if [c.strip() for c in raw[0]] == hdr else raw
-            header = hdr
+        columns_opt = cfg.get("columns")
+        meta_extra = {}
+        first = raw[0]
+        data_rows = raw[1:]
+        # Most frequent data-row width; the header may legitimately have fewer
+        # or more cells when an unquoted long label contains a comma.
+        from collections import Counter
+        common_width = Counter(len(r) for r in data_rows).most_common(1)[0][0] if data_rows else len(first)
+        if columns_opt:
+            hdr = [str(x).strip() for x in columns_opt]
+            data = raw
+            req_width = len(data[0])
+            require(len(hdr) == req_width,
+                    f"cfg columns has {len(hdr)} names but data has {req_width} columns")
+            source = "config_columns"
+        elif header_opt:
+            hdr = [str(x).strip() for x in header_opt]
+            data = data_rows if [c.strip() for c in first] == hdr else raw
+            source = "config_header"
+        elif len(first) != common_width and len(first) > common_width and data_rows:
+            merged = _merge_bracket_header(first, common_width)
+            require(len(merged) == common_width,
+                    f"header has {len(first)} cells but data has {common_width}; "
+                    "pass --columns 'c1,c2,...' or a quoted header")
+            hdr, data = merged, data_rows
+            source = "repaired_unquoted_header"
+            meta_extra["header_repaired"] = True
+            meta_extra["repair_note"] = (
+                f"unquoted header merged from {len(first)} to {common_width} cells "
+                "by parenthesis balancing")
+        elif _looks_data_row(first) and all(len(r) == len(first) for r in raw):
+            hdr, source = _catalog_for_headerless(raw, len(first))
+            data = raw
+            meta_extra["headerless_autodetected"] = True
+            meta_extra["catalog_match"] = source
+            if source == "generic_headerless":
+                meta_extra["warning"] = (
+                    "no header row detected; generic names col_1..col_N assigned; "
+                    "pass --columns with semantic names before drawing")
         else:
-            header = raw[0]
-            data = raw[1:]
-        meta = dict(sql_kind="csv", header=header)
+            hdr = first
+            data = data_rows
+            source = "header_row"
+        require(data, "table has header but no rows")
+        bad = [(i + (2 if source in ("header_row", "repaired_unquoted_header") else 1), len(r))
+               for i, r in enumerate(data) if len(r) != len(hdr)]
+        require(not bad,
+                f"ragged table: header has {len(hdr)} cells; first offending rows/lengths={bad[:5]}")
+        header = hdr
+        meta = dict(sql_kind="csv", header=hdr, encoding=enc,
+                    delimiter=_pick_delimiter(path, cfg), columns_source=source,
+                    n_header_cells=len(first), n_blank_rows_skipped=n_blank,
+                    n_trailing_blank_cols_removed=n_trailing, **meta_extra)
     require(header and all(str(h).strip() for h in header), "empty/blank header")
     header = [str(h).strip() for h in header]
     require(len(header) == len(set(header)), "duplicate header names: " + str(header))
@@ -293,6 +571,26 @@ def text_collision_check(fig, texts):
             require(not box.overlaps(boxes[j]),
                     "text collision: " + labels[i].get_text() + " / " + labels[j].get_text())
     return len(labels)
+
+
+def value_accounting(audit):
+    """Count measured zeros, missing cells and other rule exclusions from audit rows.
+
+    A measured zero is a real value (status ok, value 0) and must not be merged
+    with an empty/missing cell (status missing). Non-positive values on a log
+    axis are kept separate as nonpositive_log exclusions.
+    """
+    zero = missing = invalid = 0
+    for e in audit:
+        for v in e.get("values", {}).values():
+            st = v.get("status")
+            if st == "missing":
+                missing += 1
+            elif st == "ok" and v.get("value") == 0:
+                zero += 1
+            elif st != "ok":
+                invalid += 1
+    return dict(n_zero_values=zero, n_missing_values=missing, n_invalid_values=invalid)
 
 
 def finalize(out, source_path, cfg, script_names, extra=None):

@@ -14,8 +14,16 @@ from matplotlib.ticker import NullFormatter, ScalarFormatter
 
 from vizlib import (STYLES, accessibility_report, finalize, fmt_num, fmt_p, load_json,
                     missing_codes, parse_cell, quantile, read_table, require, resolve_font,
-                    save_figure, save_json, setup_style, text_collision_check)
+                    save_figure, save_json, setup_style, text_collision_check,
+                    value_accounting)
 
+
+def missing_zero_tracking(acct):
+    return {"measured_zero_values": acct.get("n_zero_values"),
+            "empty_or_missing_values": acct.get("n_missing_values"),
+            "invalid_values": acct.get("n_invalid_values"),
+            "policy": "measured zeros are valid observations and are retained; empty/missing cells are "
+                      "never imputed; invalid cells are excluded and counted in rows.json"}
 
 def betacf(a, b, x):
     MAXIT, EPS, FPMIN = 250, 3e-14, 1e-300
@@ -327,18 +335,29 @@ def main():
             + (f"{sum(1 for e in audit if 'duplicate_equal_first' in e['reasons'])} exact duplicate rows dropped "
                "(first copy kept). " if any('duplicate_equal_first' in e['reasons'] for e in audit) else "")
             + "Descriptive only.")
-    (out / "caption.txt").write_text(cap + "\n", encoding="utf8")
+    acct = value_accounting(audit)
+    cap += (f"Value accounting: {acct['n_zero_values']} measured zero(s) kept on linear axes; "
+            f"{acct['n_missing_values']} empty/missing cell(s) not imputed; "
+            f"{acct['n_invalid_values']} other exclusion(s) (non-positive on log axes or "
+            "outside explicit bounds; see rows.json).")
+    cap_text = cap + "\n"
+    (out / "caption.txt").write_text(cap_text, encoding="utf8")
+    (out / "caption.md").write_text(cap_text, encoding="utf8")
     save_json(out / "figure.json", cfg)
     acc = accessibility_report([(g, STYLES[i][0], STYLES[i][1]) for i, g in enumerate(groups)],
                                mode="scatter", direct_labels=True,
                                extra_notes=["Fitted line/band use line style and legend text in addition to colour."])
     save_json(out / "accessibility.json", acc)
-    summary = dict(kind="scatter", status="complete", n_source=len(rows),
+    summary = dict(kind="scatter", chart="scatter", x=cfg.get("x"), y=cfg.get("y"),
+                   xscale=cfg.get("xscale", "linear"), yscale=cfg.get("yscale", "linear"),
+                   status="complete", n_source=len(rows), **acct,
+                   n_kept_any=len(rows) - mapping["n_excluded"],
                    n_excluded=mapping["n_excluded"], n_plotted=mapping["n_plotted"],
                    groups=groups, trend_status=(trend or {}).get("status"),
                    r2=(trend or {}).get("r2"), slope=(trend or {}).get("slope"),
-                   dpi=cfg["dpi"], files=["figure.pdf", "figure.svg", "figure.png", "gray.png",
-                                          "caption.txt", "rows.json", "mapping.json", "fields.json",
+                   dpi=cfg["dpi"], missing_zero_tracking=missing_zero_tracking(acct),
+                   files=["figure.pdf", "figure.svg", "figure.png", "gray.png",
+                                          "caption.txt", "caption.md", "rows.json", "mapping.json", "fields.json",
                                           "accessibility.json"])
     finalize(out, source, cfg, ["scatter.py", "verify_scatter.py"], summary)
     print("rendered", mapping["n_plotted"], "points;", len(groups), "groups; trend",

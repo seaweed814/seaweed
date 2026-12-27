@@ -171,6 +171,7 @@ def run(p,cfg,out):
          f'. Source: {c["source"]}. {len(rows)} records; {len(rows)-counts["keep"]} not plotted. '+
          "Finite in-range observations retained, including distributional extremes. Descriptive only.")
     (out/"caption.txt").write_text(cap+"\n",encoding="utf8")
+    (out/"caption.md").write_text(cap+"\n",encoding="utf8")
     shutil.copyfile(cfg,out/"figure.json")
     for f in ["draw.py","verify.py"]:shutil.copyfile(Path(__file__).with_name(f),out/f)
     save(out/"run.json",dict(source=p.name,sha256=sha(p),utc=datetime.now(timezone.utc).isoformat(),

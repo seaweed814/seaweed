@@ -440,10 +440,10 @@ def main():
         assert set(case["output_contract"]["required"]) <= set(draft)
         r2 = run([ROOT / "contract.py", data / "case.json", cdir / "draft.json",
                   "--output-dir", valid_out, "--report", cdir / "report_draft.json"])
-        assert r2["rc"] == 0
+        assert r2["rc"] != 0, "v5 strict mode must reject empty scaffold placeholders"
         rep = load(cdir / "report_draft.json")
-        assert rep["warnings"], "scaffold should warn about placeholders"
-        return "scaffold contains all required keys; placeholders warned"
+        assert rep["errors"] and any("empty" in e or "null" in e for e in rep["errors"])
+        return "scaffold contains required keys but strict validation rejects placeholders"
     check(checks, "contract_scaffold", contract_scaffold)
 
     def contract_missing():

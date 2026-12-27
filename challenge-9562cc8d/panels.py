@@ -16,10 +16,18 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import NullFormatter, ScalarFormatter
 
 from vizlib import (STYLES, accessibility_report, finalize, holm_adjust, load_json,
+                    value_accounting,
                     mean_interval, missing_codes, parse_cell, quantile, read_table, require,
                     resolve_font, save_figure, save_json, setup_style,
                     text_collision_check, welch_test)
 
+
+def missing_zero_tracking(acct):
+    return {"measured_zero_values": acct.get("n_zero_values"),
+            "empty_or_missing_values": acct.get("n_missing_values"),
+            "invalid_values": acct.get("n_invalid_values"),
+            "policy": "measured zeros are valid observations and are retained; empty/missing cells are "
+                      "never imputed; invalid cells are excluded and counted in rows.json"}
 
 def safe_raw(v):
     return v if isinstance(v, (str, int, float, bool)) or v is None else str(v)
@@ -455,7 +463,13 @@ def main():
                 "comparisons.csv. ")
     else:
         cap += "Descriptive only."
-    (out / "caption.txt").write_text(cap + "\n", encoding="utf8")
+    acct = value_accounting(audit)
+    cap += (f"Value accounting: {acct['n_zero_values']} measured zero(s) retained as valid "
+            f"values on linear axes; {acct['n_missing_values']} empty/missing cell(s) not imputed; "
+            f"{acct['n_invalid_values']} other rule exclusion(s) (rows.json).")
+    cap_text = cap + "\n"
+    (out / "caption.txt").write_text(cap_text, encoding="utf8")
+    (out / "caption.md").write_text(cap_text, encoding="utf8")
     if sig_method == "welch":
         with (out / "comparisons.csv").open("w", newline="", encoding="utf8") as f:
             w = csv.DictWriter(f, fieldnames=COMP_COLS)
@@ -478,17 +492,21 @@ def main():
     acc = accessibility_report([(g, STYLES[i][0], STYLES[i][1]) for i, g in enumerate(groups)],
                                mode="panels", direct_labels=True)
     save_json(out / "accessibility.json", acc)
-    files = ["figure.pdf", "figure.svg", "figure.png", "gray.png", "caption.txt",
+    files = ["figure.pdf", "figure.svg", "figure.png", "gray.png", "caption.txt", "caption.md",
              "rows.json", "mapping.json", "fields.json", "accessibility.json"]
     if sig_method == "welch":
         files.append("comparisons.csv")
-    summary = dict(kind="panels", status="complete", n_source=len(rows),
+    summary = dict(kind="panels", chart=("box_jitter" if show_box else "strip_median_iqr"),
+                   show_box=bool(show_box), dedup_mode=cfg.get("dedup", "review"),
+                   dedup_actions=mapping.get("counts", {}),
+                   status="complete", n_source=len(rows),
                    n_kept_any=mapping["n_kept_any"], n_excluded=mapping["n_excluded"],
                    panels=len(measures), groups=groups, dpi=cfg["dpi"],
                    summary_mode=summary_mode, sig_method=sig_method,
                    n_comparisons=len(mapping["comparisons"]),
                    n_significant=sum(1 for c in mapping["comparisons"] if c.get("significant")),
-                   width_mm=width_mm, height_mm=height_mm, files=files)
+                   width_mm=width_mm, height_mm=height_mm, files=files,
+                   missing_zero_tracking=missing_zero_tracking(acct), **acct)
     finalize(out, source, cfg, ["panels.py", "verify_panels.py"], summary)
     print("rendered", count_actions)
 

@@ -1,6 +1,10 @@
 # 对照基准：source-linked-figures（0 次模型调用）
 
-本文件记录可复跑检查：v4 契约/准备/统计/交付套件 `scripts/bench_v4.py` 与真实数据复跑 `scripts/real_check_v4.py`；旧版单面板对照 `scripts/bench.py`、v3 多面板/热图/散点对照 `scripts/bench_v3.py` 与公开 UCI 快照复跑 `scripts/real_check.py` 保留为回归证据。所有样本均为自备合成样本或公开 UCI 快照，**不是平台正式案例**；数据、注入缺陷、基线实现与检查代码全部在包内公开，任何环境可复跑，不需要模型、网络或平台账号。
+本文件记录可复跑检查：v5 输入适配/严格契约/单命令核验套件 `scripts/bench_v5.py`；v4 契约/准备/统计/交付套件 `scripts/bench_v4.py` 与真实数据复跑 `scripts/real_check_v4.py`；旧版单面板对照 `scripts/bench.py`、v3 多面板/热图/散点对照 `scripts/bench_v3.py` 与公开 UCI 快照复跑 `scripts/real_check.py` 保留为回归证据。所有样本均为自备合成样本或公开 UCI 快照，**不是平台正式案例**；数据、注入缺陷、基线实现与检查代码全部在包内公开，任何环境可复跑，不需要模型、网络或平台账号。
+
+## 〇、v5 输入适配与严格交付套件（2026-12-27）
+
+`scripts/bench_v5.py` 共 7 组检查（`assets/bench_v5_report.json`）：raw 无表头 Iris(150×5) 全流程 + 篡改 PNG 拦截；`wine.sqlite`（placeholder `c0..c13`）与 `wine.csv` 同目录时按 `case.json` 选 SQLite 表、跳过 `notes`、恢复标准列名、13 面板/unitless；官方形态未加引号 Concrete 长表头(1030×10)括号配平、`Sample ID` 作 id、`Age` log10 + OLS 趋势独立核验；合成 12 行缺失/真实零表（9 保留、2 实测零有效、2 缺失 + 1 无效分别记账）；`case.json` 列/分组提示、BOM+分号、行尾空列与 CLI `--columns`；strict 契约（拒绝空字符串/空数据数组、放行 `missing_information:[]`、拒绝 scaffold、不伪造未知字段）与 `deliver.py` 自动填充/`--set`；空输出目录守卫与无 task 的 Iris 家族单位识别。复跑：`python3 -B scripts/bench_v5.py --out _bench_v5`。
 
 ## 一、v4 能力与契约套件（2026-12-26）
 
@@ -20,7 +24,7 @@
 | `panels.py` 均值/SEM/CI | 3 | mean±SD、mean±SEM、mean±95%CI 独立重算组均值、样本 SD、SE、t 临界值、上下界并与 mapping/SVG 对上；图注定义与“不是什么”通过 `verify_panels.py`；95%CI 一并在 2 面板×3 对=6 行 `comparisons.csv` 上验证 Welch/Holm：独立重算首对均值差/t/df，Holm 单调且 `significant == holm_p<alpha`，每面板全部显著对括号路径+`<use>` 字形数=星号数 |
 | 边界 | 2 | n=1 组无误差线/无检验（`insufficient_n`）且图注说明；log 面板+Welch 括号通过独立核验 |
 | 篡改检测 | 3 | 修改误差线路径坐标、修改显著括号路径坐标并同步更新 `run.json` 哈希，仍被 `verify_panels.py` 拒绝；修改 `comparisons.csv` p 值被拒 |
-| `contract.py` | 9 | 有效嵌套契约通过并写 report；`--scaffold` 生成全部 required 且占位仅 warning；缺字段、类型错、case_id 不符、引用文件不存在、NaN、list-of-names 契约形状、输入引用（相对路径在 case.json 旁存在）分别正确处理 |
+| `contract.py` | 9 | 有效嵌套契约通过并写 report；`--scaffold` 生成全部 required 键但 strict 校验必须拒绝空占位（v5 起空占位为 error）；缺字段、类型错、case_id 不符、引用文件不存在、NaN、list-of-names 契约形状、输入引用（相对路径在 case.json 旁存在）分别正确处理 |
 | `deliver.py` | 4 | 真实渲染目录打包+`--set comparison_p=0.0123` 后自动填 `case_id/status/summary/figure/figure_svg/n_source/caption/figures/files` 等并过 contract；错误类型非零退出；缺路径非零退出；已有手工 `summary/comparison_p` 不被覆盖且 `--status` 生效 |
 
 ### 结果（云主机，Python 3.12.11 / Matplotlib 3.11.0 / NumPy 1.26.4 / Pillow 10.4.0）
