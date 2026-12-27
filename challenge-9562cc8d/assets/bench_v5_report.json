@@ -1,6 +1,6 @@
 {
-  "total": 7,
-  "passed": 7,
+  "total": 8,
+  "passed": 8,
   "failed": [],
   "checks": [
     {
@@ -17,6 +17,11 @@
       "name": "concrete_unquoted_log_flow",
       "ok": true,
       "detail": "1030x10 repaired unquoted header, Sample ID excluded, log10 OLS verified, R2 present"
+    },
+    {
+      "name": "concrete_bar_grouped_mean_flow",
+      "ok": true,
+      "detail": "14 age bars, n=2..425, SD error bars, zero baseline, tamper rejected, contract delivered"
     },
     {
       "name": "measured_zero_vs_missing",

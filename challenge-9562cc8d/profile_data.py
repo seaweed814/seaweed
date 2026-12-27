@@ -321,6 +321,27 @@ def choose_candidates(meta, profiles, rows, dup, task_text, forced_id, forced_gr
     kw_trend = any(k in t for k in ["regress", "trend", "fit", "回归", "趋势", "拟合", "ols"])
     kw_box = any(k in t for k in ["box", "boxplot", "box plot", "whisker", "箱线", "箱体"])
     kw_log = "log" in t or "对数" in t
+    kw_bar = any(k in t for k in ["bar chart", "bar plot", "bar graph", "column chart",
+                                   "grouped bar", "mean bar", "柱状图", "柱形图", "条形图", "柱图"])
+    kw_mean = any(k in t for k in ["mean", "average", "平均", "均值"])
+    if any(k in t for k in ["standard deviation", "sample sd", " sd ", "sd error", "标准差"]):
+        bar_error = "sd"
+    elif any(k in t for k in ["standard error", "sem", "标准误"]):
+        bar_error = "sem"
+    elif any(k in t for k in ["confidence interval", "95% ci", "置信区间"]):
+        bar_error = "ci95"
+    else:
+        bar_error = "none"
+    bar_group, bar_categories = None, []
+    if kw_bar and kw_mean and target_col:
+        if group and 2 <= len(groups) <= 30:
+            bar_group, bar_categories = group, list(groups)
+        else:
+            for tc in time_cols:
+                vals = ordered_groups(rows, tc)
+                if 2 <= len(vals) <= 30:
+                    bar_group, bar_categories = tc, vals
+                    break
     # Dedup policy only from explicit wording; default review keeps all rows.
     if re.search(r"(remove|drop|deduplic|exclude|delete|去重|剔除|删除)[^.\n]{0,50}"
                  r"(duplicate|duplicated|重复)", t) or \
@@ -350,6 +371,16 @@ def choose_candidates(meta, profiles, rows, dup, task_text, forced_id, forced_gr
             target_corr.append((abs(r) if r is not None else -1.0, x, r))
         target_corr.sort(key=lambda z: (-z[0], z[1]))
     candidates = []
+    if bar_group and bar_categories:
+        candidates.append(dict(
+            chart="bars", score=1.4,
+            why=["task.md asks for a mean bar chart grouped by %s (%d categories)" % (bar_group, len(bar_categories)),
+                 "zero-baseline bar heights encode means; %s error bars and n labels are explicit" % bar_error,
+                 "raw observations are overlaid with fixed-position offsets and all valid records kept"],
+            avoid=["pie chart: parts do not sum to a meaningful whole across groups",
+                   "truncated y-axis: bar length must start at zero to avoid exaggerating differences"],
+            config_file="bars_config.json", group=bar_group, categories=bar_categories,
+            error=bar_error, show_points=True, show_n=True))
     if group and measure_no_target and len(groups) >= 2:
         use_m = measure_no_target[:16]
         score = 0.55 + (0.30 if kw_compare else 0) + (0.10 if 2 <= len(groups) <= 6 else 0) \
@@ -409,7 +440,7 @@ def choose_candidates(meta, profiles, rows, dup, task_text, forced_id, forced_gr
             c["why"].append("task.md asks for comparison/distribution")
         if kw_scatter and c["chart"] == "scatter":
             c["why"].append("task.md asks for a continuous relationship or trend")
-    order = {"panels": 0, "scatter": 1, "heatmap": 2}
+    order = {"bars": -1, "panels": 0, "scatter": 1, "heatmap": 2}
     candidates.sort(key=lambda c: (-c["score"], order.get(c["chart"], 9)))
     if long_format:
         for c in candidates:
@@ -443,7 +474,9 @@ def choose_candidates(meta, profiles, rows, dup, task_text, forced_id, forced_gr
                                   for _, x, r in target_corr],
                 candidates=candidates, kw=dict(corr=kw_corr, compare=kw_compare,
                                                scatter=kw_scatter, trend=kw_trend,
-                                               box=kw_box, log=kw_log))
+                                               box=kw_box, log=kw_log, bar=kw_bar,
+                                               mean=kw_mean, bar_error=bar_error,
+                                               bar_group=bar_group))
 
 
 def make_drafts(out, meta, profiles, plan, rows, source_desc="DESCRIBE source snapshot and dictionary"):
@@ -459,6 +492,39 @@ def make_drafts(out, meta, profiles, plan, rows, source_desc="DESCRIBE source sn
                     "uci_concrete_id_shape", "generic_headerless") else None)
     table_opt = meta.get("table") if meta.get("sql_kind") == "sqlite" else None
     for c in plan["candidates"]:
+        if c["chart"] == "bars":
+            xu_obj = plan.get("units", {}).get(c["group"], {})
+            yu_obj = plan.get("units", {}).get(plan.get("target"), {})
+            xu = xu_obj.get("unit", "REPLACE_ME_UNIT")
+            yu = yu_obj.get("unit", "REPLACE_ME_UNIT")
+            xlab = xu_obj.get("label", pretty(c["group"]))
+            ylab = yu_obj.get("label", pretty(plan.get("target")))
+            cfg = dict(status="draft",
+                       source=source_desc,
+                       title="Mean " + ylab + " by " + xlab,
+                       kind="bars", id=plan["id"], x=c["group"], y=plan.get("target"),
+                       categories=c.get("categories", []), xlabel=xlab, xunit=xu,
+                       ylabel=ylab, yunit=yu, error=c.get("error", "none"),
+                       show_points=True, show_n=True,
+                       missing=DEFAULT_MISSING, dedup=dedup,
+                       width_mm=183, height_mm=115, dpi=450, font="DejaVu Sans")
+            if header_cols:
+                cfg["columns"] = header_cols
+            if table_opt:
+                cfg["table"] = table_opt
+            save_json(out / "bars_config.json", cfg)
+            c["config_file"] = "bars_config.json"
+            ph = [k for k, v in (("xunit", xu), ("yunit", yu)) if "REPLACE_ME" in str(v)]
+            warns = list(c.get("warnings", []))
+            warns += (["units remain placeholders for " + ", ".join(ph) +
+                       "; replace every REPLACE_ME_UNIT before rendering"] if ph else
+                      ["axis units were inferred from explicit column/task text; confirm them against the data dictionary"])
+            warns += ["confirm every category listed in task.md/dictionary appears and category order follows the source dictionary",
+                      "if task.md names SD/SEM/CI, keep error unchanged; n=1 categories get no error bar and are flagged in caption"]
+            if len(c.get("categories", [])) > 12:
+                warns.append("more than 12 categories: a bar summary is appropriate only when the task explicitly asks for means by group; otherwise box/jitter panels would exceed their 2-12 group limit")
+            c["warnings"] = warns
+            continue
         if c["chart"] == "panels":
             use = c.get("measures", [])
             log_measures = set(c.get("log_measures", []))

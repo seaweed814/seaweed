@@ -37,6 +37,10 @@ resources:
     kind: code
   - path: verify_heatmap.py
     kind: code
+  - path: bars.py
+    kind: code
+  - path: verify_bars.py
+    kind: code
   - path: scatter.py
     kind: code
   - path: verify_scatter.py
@@ -85,6 +89,7 @@ runtime:
     - profile_data.py
     - render_verified.py
     - panels.py
+    - bars.py
     - heatmap.py
     - scatter.py
     - deliver.py
@@ -93,6 +98,7 @@ runtime:
   verifiers:
     - verify.py
     - verify_panels.py
+    - verify_bars.py
     - verify_heatmap.py
     - verify_scatter.py
     - contract.py

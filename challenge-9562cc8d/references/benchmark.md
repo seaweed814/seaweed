@@ -4,7 +4,7 @@
 
 ## 〇、v5 输入适配与严格交付套件（2026-12-27）
 
-`scripts/bench_v5.py` 共 7 组检查（`assets/bench_v5_report.json`）：raw 无表头 Iris(150×5) 全流程 + 篡改 PNG 拦截；`wine.sqlite`（placeholder `c0..c13`）与 `wine.csv` 同目录时按 `case.json` 选 SQLite 表、跳过 `notes`、恢复标准列名、13 面板/unitless；官方形态未加引号 Concrete 长表头(1030×10)括号配平、`Sample ID` 作 id、`Age` log10 + OLS 趋势独立核验；合成 12 行缺失/真实零表（9 保留、2 实测零有效、2 缺失 + 1 无效分别记账）；`case.json` 列/分组提示、BOM+分号、行尾空列与 CLI `--columns`；strict 契约（拒绝空字符串/空数据数组、放行 `missing_information:[]`、拒绝 scaffold、不伪造未知字段）与 `deliver.py` 自动填充/`--set`；空输出目录守卫与无 task 的 Iris 家族单位识别。复跑：`python3 -B scripts/bench_v5.py --out _bench_v5`。
+`scripts/bench_v5.py` 共 8 组检查（`assets/bench_v5_report.json`）：raw 无表头 Iris(150×5) 全流程 + 篡改 PNG 拦截；`wine.sqlite`（placeholder `c0..c13`）与 `wine.csv` 同目录时按 `case.json` 选 SQLite 表、跳过 `notes`、恢复标准列名、13 面板/unitless；官方形态未加引号 Concrete 长表头(1030×10)括号配平、`Sample ID` 作 id、`Age` log10 + OLS 趋势独立核验；合成 12 行缺失/真实零表（9 保留、2 实测零有效、2 缺失 + 1 无效分别记账）；`case.json` 列/分组提示、BOM+分号、行尾空列与 CLI `--columns`；strict 契约（拒绝空字符串/空数据数组、放行 `missing_information:[]`、拒绝 scaffold、不伪造未知字段）与 `deliver.py` 自动填充/`--set`；空输出目录守卫与无 task 的 Iris 家族单位识别；官方形态 Concrete 的“按龄期均值+SD 误差线+n”任务 → 推荐 `bars` → 14 柱 n=2…425、零基线独立复算、篡改均值被 `verify_bars.py` 拒绝、strict 契约交付通过。复跑：`python3 -B scripts/bench_v5.py --out _bench_v5`。
 
 ## 一、v4 能力与契约套件（2026-12-26）
 

@@ -5,7 +5,7 @@ Usage:
   python3 render_verified.py <kind> <data> <config.json> <out_dir>
           [--table T | --sql "SELECT ..."] [--columns c1,c2,...]
 
-kind is panels | heatmap | scatter | draw (or inferred from config.kind).
+kind is panels | heatmap | scatter | bars | draw (or inferred from config.kind).
 The renderer and its verifier run as separate processes; a failing verifier
 exits non-zero and leaves render/verify logs in the output directory.
 """
@@ -21,6 +21,7 @@ PAIRS = {
     "panels": ("panels.py", "verify_panels.py"),
     "heatmap": ("heatmap.py", "verify_heatmap.py"),
     "scatter": ("scatter.py", "verify_scatter.py"),
+    "bars": ("bars.py", "verify_bars.py"),
     "draw": ("draw.py", "verify.py"),
     "legacy": ("draw.py", "verify.py"),
     "compare": ("draw.py", "verify.py"),
