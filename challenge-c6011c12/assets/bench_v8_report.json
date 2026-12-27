@@ -1,0 +1,144 @@
+{
+  "suite": "c6011-v8",
+  "model_calls": 0,
+  "cases": [
+    {
+      "case": "01-01",
+      "ok": true,
+      "unify_rc": 0,
+      "verify_rc": 0,
+      "verification": {
+        "total": 14,
+        "passed": 12,
+        "failed_hard": 0,
+        "failed_soft": 0,
+        "skipped": 2
+      },
+      "independent": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0
+      },
+      "figures": 2,
+      "hard_failed": [],
+      "independent_failed": []
+    },
+    {
+      "case": "01-02",
+      "ok": true,
+      "unify_rc": 0,
+      "verify_rc": 0,
+      "verification": {
+        "total": 14,
+        "passed": 12,
+        "failed_hard": 0,
+        "failed_soft": 0,
+        "skipped": 2
+      },
+      "independent": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0
+      },
+      "figures": 3,
+      "hard_failed": [],
+      "independent_failed": []
+    },
+    {
+      "case": "01-03",
+      "ok": true,
+      "unify_rc": 0,
+      "verify_rc": 0,
+      "verification": {
+        "total": 15,
+        "passed": 15,
+        "failed_hard": 0,
+        "failed_soft": 0,
+        "skipped": 0
+      },
+      "independent": {
+        "total": 17,
+        "passed": 17,
+        "failed": 0
+      },
+      "figures": 2,
+      "hard_failed": [],
+      "independent_failed": []
+    },
+    {
+      "case": "01-04",
+      "ok": true,
+      "unify_rc": 0,
+      "verify_rc": 0,
+      "verification": {
+        "total": 14,
+        "passed": 12,
+        "failed_hard": 0,
+        "failed_soft": 0,
+        "skipped": 2
+      },
+      "independent": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0
+      },
+      "figures": 2,
+      "hard_failed": [],
+      "independent_failed": []
+    },
+    {
+      "case": "edge",
+      "ok": true,
+      "unify_rc": 0,
+      "verify_rc": 0,
+      "verification": {
+        "total": 15,
+        "passed": 15,
+        "failed_hard": 0,
+        "failed_soft": 0,
+        "skipped": 0
+      },
+      "independent": {
+        "total": 17,
+        "passed": 17,
+        "failed": 0
+      },
+      "figures": 2,
+      "hard_failed": [],
+      "independent_failed": []
+    }
+  ],
+  "negative_probes": [
+    {
+      "probe": "text_tamper",
+      "blocked": true,
+      "rc": 2,
+      "failed": [
+        "text_verbatim"
+      ]
+    },
+    {
+      "probe": "missing_style",
+      "blocked": true,
+      "rc": 2,
+      "failed": [
+        "json_artifacts"
+      ]
+    },
+    {
+      "probe": "missing_icon_use",
+      "blocked": true,
+      "rc": 2,
+      "failed": [
+        "asset_symbol_use"
+      ]
+    }
+  ],
+  "summary": {
+    "cases_passed": 5,
+    "cases_total": 5,
+    "probes_blocked": 3,
+    "probes_total": 3,
+    "all_passed": true
+  }
+}

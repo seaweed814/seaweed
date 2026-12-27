@@ -7,44 +7,29 @@ resources:
     kind: documentation
   - path: assets/bench_report.json
     kind: evidence
+  - path: assets/bench_v8_report.json
+    kind: evidence
   - path: brief.py
-    kind: resource
-  - path: compose.py
-    kind: resource
-  - path: contract.py
-    kind: resource
-  - path: svgtext.py
-    kind: resource
-  - path: pngrestyle.py
-    kind: resource
-  - path: deliver.py
-    kind: resource
-  - path: inventory.py
-    kind: resource
-  - path: restyle.py
-    kind: resource
-  - path: stylecheck.py
     kind: resource
   - path: references/benchmark.md
     kind: documentation
   - path: scripts/bench.py
     kind: code
+  - path: scripts/bench_v8.py
+    kind: code
   - path: series.py
     kind: resource
+  - path: stylecheck.py
+    kind: code
+  - path: unify.py
+    kind: code
+  - path: verify_series.py
+    kind: code
 runtime:
   python: "3.10+"
-  entrypoint: SKILL.md
-  brief: brief.py
-  stylecheck: stylecheck.py
-  restyle: restyle.py
-  compose: compose.py
-  pngrestyle: pngrestyle.py
-  contract: contract.py
-  inventory: inventory.py
-  deliver: deliver.py
-  svgtext: svgtext.py
-  series: series.py
-  benchmark: scripts/bench.py
+  entrypoint: unify.py
+  fallback_entrypoints: [series.py, brief.py]
+  benchmark: scripts/bench_v8.py
   offline: true
   model_calls_in_scripts: 0
-  note: "model image generation happens at runtime per SKILL.md §2; brief.py only prepares requests"
+  note: "existing SVG series: unify.py -> verify_series.py; new images: brief.py prepares requests, runtime image model must be called per SKILL.md §2"

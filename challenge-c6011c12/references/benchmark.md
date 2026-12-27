@@ -55,52 +55,15 @@ plan 图稿一一对应、count==节点数、方向一致、总量一致）；c1
 python3 scripts/bench.py --out _bench   # 产物: _bench/bench_report.json
 ```
 
-## v6 扩展检查（2026-12-26，云主机 Python 3.12，resvg-py 0.5.0）
+---
 
-同一份 `scripts/bench.py --out <dir>` 在旧基准 22/22 之外新增 14 项确定性检查
-（0 次模型调用），全部通过：
+## v8 系列统一基准（2026-12-27，`unify.py` + `verify_series.py`）
 
-| 编号 | 检查 | 验证内容 |
-|---|---|---|
-| v6a | restyle 统一 | 已有 SVG 的颜色/字体/字号/字重/线宽/端点按映射归一后全部落入白名单 |
-| v6b | restyle 文本保持 | 归一前后逐字文本多重集合不变，ID 与几何保持 |
-| v6c | restyle 未映射拦截 | 未映射且不在白名单的颜色被非零拒绝并报出旧值 |
-| v6d | stylecheck CSS 识别 | 仅在 `<style>`/内联 style 里的 off-style 颜色也可被检出、非零退出且落盘报告 |
-| v6e | stylecheck extract 规范化 | 透明 PNG 先合成白底，抽出的主色规范为 #RRGGBB |
-| v6f | compose SVG 验证 | 替换指定 ID 后原文本/其他 ID/viewBox 保持，`--verify` 通过 |
-| v6g | compose 文本守卫 | 未授权删文本被拒；`allow_text_remove` 授权后按记录放行 |
-| v6h | compose PNG 像素保护 | 底图授权框外像素零变化；未授权区域像素变化被拒 |
-| v6i | contract 正样本 | output_contract 字段/类型、case_id、文件路径全部通过 |
-| v6j | contract 负向 | case_id 篡改、缺字段、类型错误、路径不存在均被拒 |
-| v6k | free 拓扑与 sidecar | `layout:"free"` 分支图构建通过，style.json/mapping.csv 与 registry 一致 |
-| v6l | inventory | 输入目录只读盘点，SVG/PNG/JSON 元信息与实际一致 |
-| v6m | compose 防擦除与复杂资产 | 透明 RGBA 底图 + `erase_bbox` + 含 defs/渐变 SVG 资产：像素保护区外零变化，`asset_mode=rasterized_from_svg`，patch 与栅格副本落盘 |
-| v6n | compose prior 守卫 | 沿用 prior 同风格通过并记录 prior 摘要；风格漂移被拒 |
-
-汇总：旧基准 22/22（基线在同一套 22 项上 4/22）+ v6 14/14 = 本 Skill 36/36。
-v6 检查的基线列为"不适用"（基线脚本没有这些阶段），不计入 4/22 分母。
-本基准仍为合成接口测试，不含平台隐藏案例与生图模型质量；边界见 SUBMISSION.md。
-
-## v7 扩展检查（2026-12-26，云主机 Python 3.12，Pillow、numpy、resvg-py 0.5.0）
-
-同一份 `scripts/bench.py --out <dir>` 在旧基准 22/22、v6 14/14 之外新增 12 项确定性检查（0 次模型调用），全部通过：
-
-| 编号 | 检查 | 验证内容 |
-|---|---|---|
-| v7a | tspan compose 文本 | 嵌套 `<tspan>` 文本被完整抽取/保护，替换不丢文本 |
-| v7b | contract 字段名列表 | `["case_id","figures",...]` 与 required 字典两种合同均能校验通过 |
-| v7c | stylecheck 新属性 | font-style/text-anchor/opacity 等属性偏离白名单被检出 |
-| v7d | compose expect 数量 | counts/min/max/required 正样本通过，缺量/超量被拒 |
-| v7e | pngrestyle 抗锯齿 | 红→蓝后红残影像素 0、中心精确变蓝、边缘像素计入、目标色在白名单 |
-| v7f | pngrestyle 守卫 | 不存在的源色映射非零退出且不留输出；无匹配不误伤文字边缘 |
-| v7g | deliver 全套交付 | manifest→mapping→style→contact sheet→result 回填且合同通过 |
-| v7h | deliver 未解析必填 | 未知必填不编造、保留已有字段、`--status complete` 非零退出 |
-| v7i | deliver 仅 restyle | 无反编译注册表时从 style/文本生成 manifest 与 result，字段名列表合同通过 |
-| v7j | series 素材审计 | 整册 `asset_counts`/`required`/`min` 与 registry 一致，漂移（a_body 2→1）被拒 |
-| v7k | inventory hints | 嵌套文本、带路径的 JSON 字段候选、HEX 色、字体提及（含无冒号写法） |
-| v7l | deliver 复制成稿 | 只复制最终 SVG/PNG+masters 并 `--work` 传入 build，仍正确匹配 compose 注册表 |
-
-汇总：旧基准 22/22 + v6 14/14 + v7 12/12 = 本 Skill 48/48。v7 的基线列不适用（基线无对应阶段）。
-另自备 3 图风格漂移 SVG 做端到端：inventory → restyle --style → stylecheck 0 off-style → 复制 masters → deliver（3 图 3 放置，style_source=输入 style.json）→ contract --strict 29 字段 0 warning。详见 SUBMISSION.md。
-本基准仍为合成接口测试，不含平台隐藏案例与生图模型质量；边界见 SUBMISSION.md。
-
+`scripts/bench_v8.py` 用 5 个纯文本合成案例覆盖公开 G01 形状与边界，
+0 次模型调用：两图无素材、三图+tspan、两图+3 素材+扁平 `assets_map`（标签
+回退 + `<symbol>/<use>`）、`terms.csv` 不翻译、CSS 变量/`rgba`/`hsl`/无属性组/
+嵌套 `assets_map`+`required_counts`。每个案例跑 `unify.py` 与独立
+`verify_series.py`，要求两边均 `status=ok`。另对素材案例做 3 个负向探针
+（改科学文字、删 `style_spec.json`、断图标引用），要求独立校验返回非零并
+指出对应检查。结果：**5/5 案例通过，3/3 负向探针拦截**；机器报告见
+`assets/bench_v8_report.json`。合成夹具不代表平台正式输入，也不含生图调用。
