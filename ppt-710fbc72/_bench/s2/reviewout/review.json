@@ -1,0 +1,108 @@
+{
+  "issues": [],
+  "pages": [
+    {
+      "page": 1,
+      "text": [
+        "The measured delay was 8 ms on the bench."
+      ],
+      "notes": "Point out the reference clock and common timing origin.\nOnly one trigger configuration was tested.\nWhat comparison does this allow?\nd p.1 Table A [measured]",
+      "layout": "Title and Content",
+      "reference": {
+        "claim": "The measured delay was 8 ms on the bench.",
+        "seconds": 20,
+        "layout": [
+          0,
+          1
+        ],
+        "roles": [
+          "measured"
+        ],
+        "evidence": [
+          {
+            "doc": "d",
+            "page": 1,
+            "quote": "The measured delay was 8 ms on the bench.",
+            "locator": "Table A",
+            "kind": "measured",
+            "keep": [
+              "bench"
+            ]
+          }
+        ],
+        "acceptable": "wording may be paraphrased",
+        "uncertainty": "bench only",
+        "cue": "reference clock",
+        "forbid": [
+          "clocks drifted"
+        ]
+      },
+      "fonts": [
+        "Carlito"
+      ],
+      "preview": "001.png",
+      "sha256": "ba887ee8d3146c42029bfaf320fc789c8a19bc4a3f290d0e0f105c99c2ffbc63",
+      "pdf_text": "The measured delay was 8 ms on \nthe bench.\n"
+    },
+    {
+      "page": 2,
+      "text": [
+        "Clocks shared a trigger"
+      ],
+      "notes": "Point out the reference clock and common timing origin.\nOnly one trigger configuration was tested.\nWhat comparison does this allow?\nd p.2 Protocol [method]",
+      "layout": "Title and Content",
+      "reference": {
+        "claim": "Clocks shared a trigger",
+        "seconds": 20,
+        "layout": [
+          0,
+          1
+        ],
+        "roles": [
+          "method"
+        ],
+        "evidence": [
+          {
+            "doc": "d",
+            "page": 2,
+            "quote": "Clocks shared a trigger.",
+            "locator": "Protocol",
+            "kind": "method",
+            "keep": [
+              "trigger"
+            ]
+          }
+        ],
+        "acceptable": "wording may be paraphrased",
+        "uncertainty": "single trigger",
+        "cue": "timing origin",
+        "forbid": [
+          "accuracy was zero"
+        ]
+      },
+      "fonts": [
+        "Carlito"
+      ],
+      "preview": "002.png",
+      "sha256": "e8daad5311be93fc1035166389ac35afc83c2406982e19ddd07a1b001665e575",
+      "pdf_text": "Clocks shared a trigger\n"
+    }
+  ],
+  "seconds": 40,
+  "manual_review": "required",
+  "files": {
+    "sheet2.json": "43906df01e492a56f8f597e2d69c0b2f2e68710ed2bd5ab24be490bbe110dc53",
+    "talk.pptx": "8a6a91f23508fdc37ebd9096ba910d9c8ae2544701344aa120fa9843b5de40b3",
+    "template.pptx": "b9a26fedae79a3542ec22b86c57b7f93a862d035042fb5e8602139841783374e",
+    "talk.pdf": "be6de3a7a556008419ac5916a9673de5f9bb59675f712251ae76218aa1d1cb95"
+  },
+  "sources": {
+    "d": "a9f2e82f4dfc0ddb642aab5cddb8281bd7149c9d9f8e3b63868ccfef3e8acb69"
+  },
+  "pdf_checked": true,
+  "versions": [
+    "3.12.11",
+    "1.0.2",
+    "2.1"
+  ]
+}

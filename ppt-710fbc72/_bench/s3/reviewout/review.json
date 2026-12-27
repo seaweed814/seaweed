@@ -1,0 +1,67 @@
+{
+  "issues": [],
+  "pages": [
+    {
+      "page": 1,
+      "text": [
+        "All clocks shared a common trigger.",
+        "Old body text."
+      ],
+      "notes": "Point out the reference clock and common timing origin.\nOnly one trigger configuration was tested.\nWhat comparison does this allow?\nd p.1 Protocol [method]",
+      "layout": "Title and Content",
+      "reference": {
+        "claim": "All clocks shared a common trigger.",
+        "seconds": 20,
+        "layout": [
+          0,
+          1
+        ],
+        "roles": [
+          "method"
+        ],
+        "evidence": [
+          {
+            "doc": "d",
+            "page": 1,
+            "quote": "Clocks shared a trigger.",
+            "locator": "Protocol",
+            "kind": "method",
+            "keep": [
+              "trigger"
+            ]
+          }
+        ],
+        "acceptable": "wording may be paraphrased",
+        "uncertainty": "clock source not named",
+        "cue": "reference clock",
+        "forbid": [
+          "clocks drifted"
+        ]
+      },
+      "fonts": [
+        "Carlito",
+        "LiberationSans"
+      ],
+      "preview": "001.png",
+      "sha256": "35756dd4948520d66b5c4e3a39601c00eeae8540966607cda6080f8c1073286b",
+      "pdf_text": "All clocks shared a common trigger.\n• Old body text.\n"
+    }
+  ],
+  "seconds": 20,
+  "manual_review": "required",
+  "files": {
+    "sheet3.json": "7b9b6eaa2cdf5a6736f48ce56d682624894a49d5eab98d62ccdccbf5ed11181c",
+    "talk.pptx": "f7a59966e9de24c0dffefebb57546377ed3c5dda2a30ec7d69e83cd190907e19",
+    "template.pptx": "e9b9c20c1face32df8339bb31ab213e14521aaa3149741f535ab3cbbf39dbcc9",
+    "talk.pdf": "7ea930f6854c5aabca564a6a4b382efbc63c4962534401932f91a9bc2c075409"
+  },
+  "sources": {
+    "d": "b8a576ef3737f29de0b9193bc179e6989b4a78177a7d23ffb7cd2d8600955c47"
+  },
+  "pdf_checked": true,
+  "versions": [
+    "3.12.11",
+    "1.0.2",
+    "2.1"
+  ]
+}

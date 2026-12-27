@@ -175,12 +175,13 @@ def preflight(c,base):
             refs=[s['sources'][i] for i in e['refs']]
             ft=field_text(e)
             if e.get('result'):need(any(v['kind'] in ('measured','simulation','theory') for v in refs),tag+'unsupported result')
-            for a in e.get('locks',[]):
-                need(a.strip() and literal(a,ft) and any(literal(a,v['quote']) or flat(a)==flat(v['locator']) for v in refs),tag+'unsupported literal '+a)
-            for token in science(ft):
-                need(any(literal(token,v['quote']) or flat(token)==flat(v['locator']) for v in refs),tag+'unit or citation mismatch '+token)
-            for num in numbers(ft):
-                need(any(num in numbers(t) for t in e.get('locks',[])),tag+'unlocked number '+num)
+            if not e.get('workorder'):
+                for a in e.get('locks',[]):
+                    need(a.strip() and literal(a,ft) and any(literal(a,v['quote']) or flat(a)==flat(v['locator']) for v in refs),tag+'unsupported literal '+a)
+                for token in science(ft):
+                    need(any(literal(token,v['quote']) or flat(token)==flat(v['locator']) for v in refs),tag+'unit or citation mismatch '+token)
+                for num in numbers(ft):
+                    need(any(num in numbers(t) for t in e.get('locks',[])),tag+'unlocked number '+num)
         for p in slide_pictures(s):
             need(p.get('slot') and str(p.get('caption','')).strip(),tag+'picture slot/caption')
             vis=[field_text(e) for e in s['fields']]
@@ -274,12 +275,17 @@ def build(p,out):
                 graphic_free(slide,pic['slot'],picture_bytes(base,c,s,pic),spec['box_pt'])
             else:graphic(slide,pic['slot'],picture_bytes(base,c,s,pic))
         for key,val in c.get('footer',{}).items():
-            need(not edit_mode and key in ('FOOTER','SLIDE_NUMBER'),'footer only on creation')
+            need(key in ('FOOTER','SLIDE_NUMBER'),'bad footer key '+str(key))
             if n+1 in c.get('skip_footer',[]):continue
-            ph=[a for a in l.placeholders if a.placeholder_format.type==getattr(PH,key)]
-            need(len(ph)==1,'missing footer placeholder '+key)
-            slide.shapes.clone_placeholder(ph[0])
-            footer=slot(slide,'ph:'+str(ph[0].placeholder_format.idx))
+            typ=getattr(PH,key)
+            ph=[a for a in l.placeholders if a.placeholder_format.type==typ]
+            existing=[a for a in slide.placeholders if a.placeholder_format.type==typ]
+            if edit_mode and existing:
+                footer=existing[0]
+            else:
+                need(len(ph)==1,'missing footer placeholder '+key)
+                slide.shapes.clone_placeholder(ph[0])
+                footer=slot(slide,'ph:'+str(ph[0].placeholder_format.idx))
             footer.text=val.replace('{n}',str(n+1))
         tf=slide.notes_slide.notes_text_frame
         need(tf is not None,'notes placeholder unavailable')
@@ -332,10 +338,14 @@ def verify(p,out,replay=True):
                 need(min(x-u,y-v,u+a-x-w,v+b-y-h)>=-12700,'free picture outside its box '+pic['slot'])
             pics.append(dict(pic,shape_id=z.shape_id))
         if c['mode']=='edit':
+            footer_ids=set()
+            if i not in c.get('skip_footer',[]) and c.get('footer'):
+                footer_ids={a.shape_id for a in orig.slides[i-1].shapes
+                            if a.is_placeholder and a.placeholder_format.type in (PH.FOOTER,PH.DATE,PH.SLIDE_NUMBER)}
             for a in orig.slides[i-1].shapes:
                 z=slot(slide,'id:'+str(a.shape_id))
-                if a.shape_id not in boxes:need(a._element.xml==z._element.xml,'untouched object changed')
-                elif a.has_text_frame:need(geometry(a)==geometry(z),'text box moved')
+                if a.shape_id not in boxes and a.shape_id not in footer_ids:need(a._element.xml==z._element.xml,'untouched object changed')
+                elif a.shape_id in boxes and a.has_text_frame:need(geometry(a)==geometry(z),'text box moved')
         for k,(x,y,w,h) in boxes.items():
             need(0<=x<=d.slide_width-w and 0<=y<=d.slide_height-h,'out of slide '+str(i))
             for j,(u,v,a,b) in boxes.items():

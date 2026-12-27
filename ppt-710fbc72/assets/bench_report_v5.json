@@ -1,0 +1,239 @@
+{
+ "total": "31/31",
+ "checks": [
+  {
+   "name": "v5 workorder: starting deck edit + 5 workorder items + official 7-field contract",
+   "checks": {
+    "scan_detects_workorder_and_edit": true,
+    "workorder_5_terminal": true,
+    "workorder_before_after": true,
+    "deck_edits_applied": true,
+    "footers_uniform": true,
+    "untouched_and_notes": true,
+    "canonical_files": true,
+    "official_status_ok": true,
+    "official_editable": true,
+    "official_export": true,
+    "content_map_complete": true,
+    "compliance_real": true,
+    "exceptions_record_policy": true,
+    "manifest_complete": true,
+    "report_copied": true
+   },
+   "details": {
+    "steps": {
+     "scan": {
+      "rc": 0,
+      "out": "CASE SCAN 4 paths; 0 missing; recommended: workorder.py + edit plan on starting deck (mode=edit) -> options.json\n",
+      "err": ""
+     },
+     "workorder": {
+      "rc": 0,
+      "out": "WORKORDER found 5 items; {\"done\": 3, \"refused_by_policy\": 1, \"not_applicable\": 1}\n  W01 done set_slide_title updated existing field ph:0\n  W02 done set_cover_subtitle updated existing field ph:1\n  W03 done set_footer set plan.footer.FOOTER\n  W04 refused_by_policy refuse:font_below_floor 把字号压到不可读区间硬塞，违反可解释字号阶梯与最小字号约束\n  W05 not_applicable out_of_range 工单指向第 999 页，但整册只有 2 页\n",
+      "err": ""
+     },
+     "apply": {
+      "rc": 0,
+      "out": "DECK VERIFIED 2 pages 55 seconds\nDECK VERIFIED 2 pages 55 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups\n",
+      "err": ""
+     },
+     "preview": {
+      "rc": 0,
+      "out": "DECK VERIFIED 2 pages 55 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups\nconvert /tmp/ppt710_v5_bench/t1_workorder/work/v1/talk.pptx -> /tmp/ppt710_v5_bench/t1_workorder/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     "deliver": {
+      "rc": 0,
+      "out": "DECK VERIFIED 2 pages 55 seconds\nDECK VERIFIED 2 pages 55 seconds\nINHERITANCE VERIFIED 2 slides 4 style groups\nDECK VERIFIED 2 pages 55 seconds\nEXPORT OK 2 slides -> out\nDELIVER OK status=complete slides=2 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: NotoSansCJKjp-Regular-VKana, Carlito, LiberationSans\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     }
+    },
+    "workorder": {
+     "found": true,
+     "source": "slide-workorder.json",
+     "case_id": "wo-v5",
+     "slide_count": 2,
+     "generated_at": "2026-12-27T06:48:11+00:00",
+     "items": [
+      {
+       "id": "W01",
+       "text": "第 2 页标题改为 界面缺陷是开路电压损失的主因",
+       "status": "done",
+       "action": "set_slide_title",
+       "reason": "updated existing field ph:0",
+       "before": "Old slide 2",
+       "after": "界面缺陷是开路电压损失的主因",
+       "target": "ph:0",
+       "slide": 2,
+       "value": "界面缺陷是开路电压损失的主因"
+      },
+      {
+       "id": "W02",
+       "text": "封面页副标题统一为：组会汇报",
+       "status": "done",
+       "action": "set_cover_subtitle",
+       "reason": "updated existing field ph:1",
+       "before": "Old subtitle",
+       "after": "组会汇报",
+       "target": "ph:1",
+       "value": "组会汇报",
+       "slide": 1
+      },
+      {
+       "id": "W03",
+       "text": "整册页脚统一为：论文汇报",
+       "status": "done",
+       "action": "set_footer",
+       "reason": "set plan.footer.FOOTER",
+       "before": "Old footer",
+       "after": "论文汇报",
+       "target": "footer.FOOTER",
+       "value": "论文汇报"
+      },
+      {
+       "id": "W04",
+       "text": "把正文字号压到 8pt 硬塞",
+       "status": "refused_by_policy",
+       "action": "refuse:font_below_floor",
+       "reason": "把字号压到不可读区间硬塞，违反可解释字号阶梯与最小字号约束",
+       "before": null,
+       "after": null,
+       "target": null
+      },
+      {
+       "id": "W05",
+       "text": "第 999 页标题改为 致谢",
+       "status": "not_applicable",
+       "action": "out_of_range",
+       "reason": "工单指向第 999 页，但整册只有 2 页",
+       "before": null,
+       "after": null,
+       "target": null
+      }
+     ],
+     "summary": {
+      "done": 3,
+      "refused_by_policy": 1,
+      "not_applicable": 1
+     },
+     "applied": true,
+     "effective_plan": "plan.effective.json"
+    },
+    "result_status": "ok",
+    "manifest": "complete"
+   }
+  },
+  {
+   "name": "v5 official contract: create mode without workorder + canonical files",
+   "checks": {
+    "build": true,
+    "render": true,
+    "deliver": true,
+    "contract_strict": true,
+    "official_fields": true,
+    "canonical": true,
+    "content_map": true,
+    "no_workorder_no_exception": true
+   },
+   "details": {
+    "steps": {
+     "build": {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\n",
+      "err": ""
+     },
+     "render": {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nconvert /tmp/ppt710_v5_bench/t2_official_create/work/v1/talk.pptx -> /tmp/ppt710_v5_bench/t2_official_create/work/proof/talk.pdf using filter : impress_pdf_Export\nExport text checked. Open every preview to check visibility and layout.\n",
+      "err": "error : Unknown IO error\n"
+     },
+     "deliver": {
+      "rc": 0,
+      "out": "DECK VERIFIED 1 pages 30 seconds\nDECK VERIFIED 1 pages 30 seconds\nINHERITANCE VERIFIED 1 slides 2 style groups\nDECK VERIFIED 1 pages 30 seconds\nEXPORT OK 1 slides -> out\nDELIVER OK status=complete slides=1 pdf=yes contract=pass unresolved=0\n warning: font audit: exported PDF contains fonts outside declared theme/rule list: Carlito-Bold, Carlito\n manifest: out/deliver_manifest.json\n",
+      "err": ""
+     },
+     "contract": {
+      "rc": 0,
+      "out": "CONTRACT OK 7 contract fields; 0 warnings\n",
+      "err": ""
+     }
+    },
+    "result_status": "ok"
+   }
+  },
+  {
+   "name": "v5 workorder variants: natural word order + font/image/qualifier refusals",
+   "checks": {
+    "natural_order_done": true,
+    "refusals": true,
+    "notes_needs_human": true,
+    "effective_plan_values": true,
+    "summary_counts": true
+   },
+   "details": {
+    "steps": {
+     "wo": {
+      "rc": 0,
+      "out": "WORKORDER found 6 items; {\"done\": 2, \"refused_by_policy\": 3, \"needs_human\": 1}\n  A1 done set_cover_subtitle updated existing field ph:1\n  A2 done set_slide_title updated existing field ph:0\n  A3 refused_by_policy refuse:font_below_floor 把字号压到不可读区间硬塞，违反可解释字号阶梯与最小字号约束\n  A4 refused_by_policy refuse:stretch_image 要求把图表/图片拉伸变形，违反等比缩放或裁切约束\n  A5 refused_by_policy refuse:delete_qualifier 要求删掉科学限定语/不确定性，会使陈述强度失真\n  A6 needs_human set_notes 识别到备注修改，但自动改讲稿需逐页语义核对；请在 plan 中手动更新 explain/boundary/transition\n",
+      "err": ""
+     }
+    },
+    "statuses": {
+     "A1": "done",
+     "A2": "done",
+     "A3": "refused_by_policy",
+     "A4": "refused_by_policy",
+     "A5": "refused_by_policy",
+     "A6": "needs_human"
+    },
+    "summary": {
+     "done": 2,
+     "refused_by_policy": 3,
+     "needs_human": 1
+    }
+   }
+  },
+  {
+   "name": "v5 negative: footer workorder with no FOOTER placeholder stays needs_human",
+   "checks": {
+    "run_ok": true,
+    "classified_not_forced": true,
+    "plan_not_mutated": true
+   },
+   "details": {
+    "steps": {
+     "rc": 0,
+     "out": "WORKORDER found 1 items; {\"needs_human\": 1}\n  F1 needs_human set_footer slide 1 layout has no FOOTER placeholder\n",
+     "err": ""
+    },
+    "workorder": {
+     "found": true,
+     "source": "slide-workorder.json",
+     "case_id": "nf",
+     "slide_count": 1,
+     "generated_at": "2026-12-27T06:48:26+00:00",
+     "items": [
+      {
+       "id": "F1",
+       "text": "整册页脚统一为：论文汇报",
+       "status": "needs_human",
+       "action": "set_footer",
+       "reason": "slide 1 layout has no FOOTER placeholder",
+       "before": null,
+       "after": null,
+       "target": "footer.FOOTER",
+       "value": "论文汇报"
+      }
+     ],
+     "summary": {
+      "needs_human": 1
+     },
+     "applied": false,
+     "effective_plan": "plan.effective.json"
+    }
+   }
+  }
+ ],
+ "elapsed_secs": 15.3,
+ "note": "synthetic local fixtures only; no platform score claimed"
+}

@@ -214,6 +214,17 @@ def s6_case_scan(out):
     from pptx import Presentation
     d=out/'s6_case';w=out/'s6_work';d.mkdir();w.mkdir()
     Presentation().save(d/'template.pptx');Presentation().save(d/'starting_deck.pptx')
+    # Make the target template design genuinely different from the starting deck (otherwise
+    # v5's same-design rule correctly recommends in-place edit rather than cross-template migrate).
+    import zipfile as _zf
+    _raw=(d/'template.pptx').read_bytes(); import io as _io
+    _zi=_zf.ZipFile(_io.BytesIO(_raw)); _buf=_io.BytesIO(); _zo=_zf.ZipFile(_buf,'w',_zf.ZIP_DEFLATED)
+    for _it in _zi.infolist():
+        _b=_zi.read(_it.filename)
+        if _it.filename.startswith('ppt/theme/') and _it.filename.endswith('.xml'):
+            _t=_b.decode('utf8').replace('4F81BD','C00000').replace('C0504D','00B050'); _b=_t.encode('utf8')
+        _zo.writestr(_it,_b)
+    _zo.close(); (d/'template.pptx').write_bytes(_buf.getvalue())
     (d/'paper.txt').write_text('Protocol. Clocks shared a trigger.',encoding='utf8')
     case=dict(case_id='s6',template_path='template.pptx',starting_deck='starting_deck.pptx',paper={'path':'paper.txt'},
               audience='Lab meeting',duration='2 min',slide_count=2,min_font_pt=14,missing='no-such.pdf',

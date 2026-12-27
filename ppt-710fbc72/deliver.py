@@ -52,7 +52,7 @@ def enum_pick(sch, want_complete, fallback):
     en = (sch or {}).get("enum")
     if not isinstance(en, list) or not en:
         return fallback
-    prefs = (["complete", "completed", "success", "succeeded", "done", "ok", "passed", "final"]
+    prefs = (["ok", "complete", "completed", "success", "succeeded", "done", "passed", "final"]
              if want_complete else
              ["partial", "incomplete", "draft", "pending", "unverified", "failed", "error"])
     low = {str(v).casefold(): v for v in en}
@@ -154,7 +154,199 @@ def result_context(case, plan, evidence, inheritance, render, font_audit, slides
         template="template.pptx" if (Path(opts["out"]) / "template.pptx").exists() else "",
         template_sha=evidence.get("base_sha256", ""),
         status=opts["status"], summary=opts["summary"], limitations=opts["limitations"],
+        checks=opts.get("checks", {}),
     )
+
+
+OFFICIAL_FIELDS = ("editable_source", "export_artifact", "content_map", "compliance_checks", "exceptions")
+
+
+def is_official_contract(case):
+    c = case.get("output_contract", case.get("outputContract"))
+    if isinstance(c, list):
+        return any(k in c for k in OFFICIAL_FIELDS)
+    if isinstance(c, dict):
+        blob = json.dumps(c, ensure_ascii=False)
+        return any(k in blob for k in OFFICIAL_FIELDS)
+    return False
+
+
+def _locator_class(src):
+    loc = str(src.get("locator", "")) + " " + str(src.get("quote", ""))
+    kind = str(src.get("kind", ""))
+    if re.search(r"(?i)(fig(?:ure)?\.?|图)\s*\d+", loc):
+        return "figure"
+    if re.search(r"(?i)(table|表)\s*\d+", loc):
+        return "table"
+    if re.search(r"(?i)(eq\.?|equation|公式|式)\s*\(?\d+", loc):
+        return "equation"
+    if kind in ("measured", "simulation"):
+        return "data"
+    return "section"
+
+
+def _map_role(role, idx):
+    r = str(role or "").lower()
+    table = {
+        "cover": "title", "title": "title", "title_slide": "title", "title-slide": "title",
+        "background": "background", "intro": "background", "introduction": "background",
+        "problem": "problem", "question": "problem", "motivation": "background",
+        "method": "method", "methods": "method", "methodology": "method", "approach": "method",
+        "result": "result", "results": "result", "evidence": "result", "finding": "result",
+        "conclusion": "conclusion", "conclusions": "conclusion", "summary": "conclusion",
+        "limitation": "limitation", "limitations": "limitation", "limits": "limitation",
+        "outlook": "outlook", "future": "outlook",
+    }
+    if r in table:
+        return table[r]
+    return "title" if idx == 1 else "method"
+
+
+def _content_map(ctx):
+    slides = ctx["slides"]
+    pages = (ctx.get("inheritance") or {}).get("pages", [])
+    rows = []
+    for i, s in enumerate(slides, 1):
+        role = _map_role(s.get("role"), i)
+        support = "main" if role in ("result", "conclusion", "limitation", "method", "problem") else "supporting"
+        locators = []
+        for src in s.get("sources", []):
+            locators.append(dict(
+                kind=_locator_class(src),
+                label=str(src.get("locator", "")),
+                page=int(src.get("page", 1)),
+                quote=str(src.get("quote", "")),
+                doc=str(src.get("doc", "")),
+                evidence_kind=str(src.get("kind", "")),
+            ))
+        sn = s.get("speaker_notes") or {}
+        notes_text = "\n".join(str(sn.get(k, "")) for k in ("explain", "boundary", "transition") if sn.get(k))
+        if not notes_text:
+            notes_text = str(s.get("notes", ""))
+        layout_name = ""
+        if i - 1 < len(pages):
+            layout_name = str((pages[i - 1] or {}).get("layout_name", ""))
+        if not layout_name:
+            layout_name = str(s.get("layout", ""))
+        row = dict(
+            slide=i, page=i, role=role, support_level=support, layout=layout_name,
+            claim=str(s.get("claim", "")), locators=locators,
+            evidence_count=len(locators),
+            notes_chars=len(re.sub(r"\s+", "", notes_text)),
+            title=str(s.get("title", s.get("claim", ""))),
+            fields_count=len(s.get("fields", [])),
+        )
+        prev = f"preview/slide-{i:02d}.png"
+        if (Path(ctx["opts"]["out"]) / prev).is_file():
+            row["preview"] = prev
+        rows.append(row)
+    return rows
+
+
+def _workorder_counts(wo):
+    counts = {}
+    for it in (wo or {}).get("items", []) or []:
+        st = str(it.get("status", "unknown"))
+        counts[st] = counts.get(st, 0) + 1
+    return counts
+
+
+def build_compliance(ctx):
+    slides = ctx["slides"]
+    checks = ctx.get("checks") or {}
+    inh = ctx.get("inheritance") or {}
+    render = ctx.get("render") or {}
+    fa = ctx.get("font_audit")
+    wo = ctx.get("workorder") or {}
+    rows = []
+
+    def add(name, ok, severity, detail):
+        rows.append(dict(check=name, status="pass" if ok else "fail", severity=severity, detail=detail))
+
+    add("plan:structure_verified", bool(checks.get("structural")), "hard",
+        "deck.py verify passed for %d slides; structural=%s" % (len(slides), bool(checks.get("structural"))))
+    pages = inh.get("pages", []) or []
+    chain_ok = len(pages) == len(slides) and all(bool(p.get("chain")) for p in pages)
+    add("template:master_layout_theme_inherited", chain_ok, "hard",
+        "%d/%d slides have an audited slideLayout→slideMaster→theme chain" % (len(pages), len(slides)))
+    slots = [sl for p in pages for sl in (p.get("slots") or [])]
+    free = [sl for sl in slots if sl.get("binding") == "free"]
+    native = [sl for sl in slots if sl.get("binding") == "native_object"]
+    add("layout:placeholder_binding_and_bounds", bool(checks.get("inheritance")), "hard",
+        "adapt.audit passed: %d bound slots (%d placeholder, %d free with fallback, %d native); slide bounds and overlap checked"
+        % (len(slots), len(slots) - len(free) - len(native), len(free), len(native)))
+    src_counts = [len(s.get("sources", []) or []) for s in slides]
+    cov = sum(1 for n in src_counts if n > 0)
+    add("evidence:per_slide_source_locators", cov == len(slides), "hard",
+        "%d/%d slides carry ≥1 source locator; total locators=%d" % (cov, len(slides), sum(src_counts)))
+    render_ok = bool(checks.get("render") and checks.get("pdf_present") and checks.get("deck_hash_match")
+                     and checks.get("page_count_match") and checks.get("render_flags", 0) == 0
+                     and checks.get("text_not_found", 0) == 0)
+    add("export:pptx_pdf_hash_and_page_count", render_ok, "hard",
+        "render=%s pdf=%s deck_hash_match=%s page_count_match=%s flags=%s text_not_found=%s"
+        % (checks.get("render"), checks.get("pdf_present"), checks.get("deck_hash_match"),
+           checks.get("page_count_match"), checks.get("render_flags"), checks.get("text_not_found")))
+    pics = sum(len(s.get("pictures", []) or []) for s in slides)
+    add("images:proportional_crop_free", bool(checks.get("inheritance")), "hard",
+        "%d picture objects; aspect ratio/crop and placeholder/free-box geometry checked by adapt.audit" % pics)
+    if isinstance(fa, dict):
+        unemb = list(fa.get("unembedded_fonts", []) or [])
+        subs = list(fa.get("substituted_fonts", []) or [])
+        add("fonts:pdf_embedding_checked", not unemb, "soft",
+            "font_report.json present; observed=%d substituted=%d unembedded=%d"
+            % (len(fa.get("observed_fonts", []) or []), len(subs), len(unemb)))
+        if subs:
+            rows.append(dict(check="fonts:declared_theme_substitution", status="fail", severity="soft",
+                             detail="exported PDF uses fonts outside declared theme/rule list: " + ", ".join(subs[:10])))
+    else:
+        add("fonts:pdf_embedding_checked", False, "soft", "font_report.json absent; font embedding was not verified")
+    if ctx.get("contract") is not None:
+        c = ctx["contract"]
+        add("contract:result_fields_and_paths", bool(c.get("passed")), "hard",
+            "contract.py passed=%s; errors=%d; warnings=%d" % (bool(c.get("passed")), len(c.get("errors", []) or []), len(c.get("warnings", []) or [])))
+    if wo.get("found"):
+        items = wo.get("items", []) or []
+        counts = _workorder_counts(wo)
+        terminal = all(it.get("status") in ("done", "not_applicable", "refused_by_policy") for it in items)
+        add("workorder:all_items_terminal", terminal, "hard",
+            "workorder items=%d; statuses=%s" % (len(items), json.dumps(counts, ensure_ascii=False, sort_keys=True)))
+        blocked = [str(it.get("id")) for it in items if it.get("status") not in ("done", "not_applicable", "refused_by_policy")]
+        add("workorder:no_unresolved_automated_items", not blocked, "hard" if blocked else "soft",
+            ("unresolved workorder ids: " + ", ".join(blocked)) if blocked else "no unresolved workorder items")
+    return rows
+
+
+def build_exceptions(ctx):
+    rows = []
+    def add(item, reason, impact="see the delivery manifest and related artifact"):
+        r = dict(item=str(item), reason=str(reason), impact=str(impact))
+        if r not in rows:
+            rows.append(r)
+    for e in ctx.get("errors", []) or []:
+        add("delivery_error", e, "delivery validation failed or incomplete")
+    for w in ctx.get("warnings", []) or []:
+        if str(w).startswith("font audit:"):
+            continue  # represented by structured font_substitution / font_not_embedded items
+        add("delivery_warning", w, "recorded limitation of delivery")
+    render = ctx.get("render") or {}
+    for pg in render.get("pages", []) or []:
+        for fl in pg.get("flags", []) or []:
+            add("render:slide-%s" % pg.get("slide"), fl, "rendered page has a static flag")
+    fa = ctx.get("font_audit") or {}
+    for name in fa.get("substituted_fonts", []) or []:
+        add("font_substitution:" + str(name),
+            "exported PDF used a font outside the declared theme/rule list", "theme/fallback substitution is recorded in the font audit report")
+    for name in fa.get("unembedded_fonts", []) or []:
+        add("font_not_embedded:" + str(name), "pdffonts did not report embedding", "PDF portability risk")
+    for it in (ctx.get("workorder") or {}).get("items", []) or []:
+        if it.get("status") in ("refused_by_policy", "not_applicable", "needs_human", "failed", "executable", "planned", "unreadable"):
+            add("workorder:" + str(it.get("id")), "%s: %s" % (it.get("status"), it.get("reason", "")),
+                "workorder item not applied to the deck" if it.get("status") != "not_applicable" else "no applicable target on this deck")
+    for path in ctx.get("unresolved_contract", []) or []:
+        add("contract:" + str(path), "required contract field unresolved", "result.json incomplete for this field")
+    if ctx.get("status") == "partial":
+        add("status_partial", "not all structural/render/contract checks passed", "deliver as partial; see compliance_checks")
+    return rows
 
 
 def _value(key, sch, ctx, path=""):
@@ -266,9 +458,49 @@ def _value(key, sch, ctx, path=""):
                 return True, [f"{s.get('doc')} p.{s.get('page')} {s.get('locator')}" for s in ctx["sources"]]
             return True, ctx["sources"]
         return True, ctx["sources"]
+    elif k == "editable_source":
+        pptx = Path(ctx["opts"]["out"]) / "presentation.pptx"
+        if not pptx.is_file():
+            return False, None
+        return True, dict(path="presentation.pptx", bytes=pptx.stat().st_size, sha256=sha(pptx),
+                          format="pptx", editable=True, slides=len(ctx["slides"]),
+                          editable_note="native text boxes, tables, placeholders and speaker notes remain editable in PowerPoint/WPS; no slide is flattened to an image")
+    elif k == "export_artifact":
+        out = Path(ctx["opts"]["out"])
+        pdf = out / "presentation.pdf"
+        art = dict(pdf=None, previews=list(ctx.get("canonical_previews", []) or []),
+                   contact_sheet=("contact_sheet.png" if (out / "contact_sheet.png").is_file() else None),
+                   renderer=str((ctx.get("render") or {}).get("renderer", "")),
+                   render_status=("native_export" if (ctx.get("render") and pdf.is_file()) else "unrendered"),
+                   render_report=("render.json" if (out / "render.json").is_file() else None))
+        if pdf.is_file():
+            art["pdf"] = dict(path="presentation.pdf", bytes=pdf.stat().st_size, sha256=sha(pdf),
+                              pages=len(ctx["slides"]), matches_pptx_hash=bool((ctx.get("manifest") or {}).get("checks", {}).get("deck_hash_match") and (ctx.get("manifest") or {}).get("checks", {}).get("page_count_match")))
+        fa = ctx.get("font_audit")
+        if isinstance(fa, dict):
+            art["font_embedding_ok"] = not bool(fa.get("unembedded_fonts"))
+            art["fonts_not_embedded"] = list(fa.get("unembedded_fonts", []) or [])
+            art["font_report"] = "font_report.json"
+        else:
+            art["font_embedding_ok"] = None
+            art["fonts_not_embedded"] = []
+        return True, art
+    elif k in ("content_map", "slide_content_map", "page_content_map"):
+        return True, _content_map(ctx)
+    elif k in ("compliance_checks", "compliance", "quality_checks_report"):
+        return True, build_compliance(ctx)
+    elif k == "exceptions":
+        return True, build_exceptions(ctx)
+    elif k in ("workorder", "workorder_report", "slide_workorder"):
+        if ctx.get("workorder") is None:
+            return False, None
+        if t == "string":
+            return ((Path(ctx["opts"]["out"]) / "workorder_report.json").is_file(), "workorder_report.json")
+        return True, ctx["workorder"]
     elif k in ("status", "state", "result_status"):
         want_complete = ctx["opts"]["status"] == "complete"
-        return True, enum_pick(sch, want_complete, ctx["opts"]["status"])
+        fallback = ("ok" if want_complete else "partial") if ctx.get("official") else ctx["opts"]["status"]
+        return True, enum_pick(sch, want_complete, fallback)
     elif k in ("summary", "abstract", "overview", "description"):
         return True, ctx["summary"]
     elif k in ("limitations", "limitation", "caveats", "uncertainty", "notes_on_limits"):
@@ -408,7 +640,7 @@ def fill_obj(obj, sch, ctx, path="$"):
     return unresolved
 
 
-def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", allow_incomplete=False, no_proof=False, review_p=None):
+def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", allow_incomplete=False, no_proof=False, review_p=None, workorder_p=None):
     case_p, plan_p, build_p, out_p = Path(case_p), Path(plan_p), Path(build_p), Path(out_p)
     proof_p = None if no_proof else (Path(proof_p) if proof_p and str(proof_p).lower() not in ("-", "none") else None)
     review_p = Path(review_p) if review_p else None
@@ -476,6 +708,37 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
             warnings.append("contact sheet failed: " + str(e))
     elif proof_ok:
         warnings.append("contact sheet not built: no slide PNGs")
+
+    # 2b. Canonical interface names (presentation.pptx/pdf + preview/slide-XX.png).
+    canonical_previews = []
+    if (out_p / "talk.pptx").is_file():
+        shutil.copy2(out_p / "talk.pptx", out_p / "presentation.pptx")
+    if pdf_ok and (out_p / "talk.pdf").is_file():
+        shutil.copy2(out_p / "talk.pdf", out_p / "presentation.pdf")
+    if pngs:
+        pvdir = out_p / "preview"
+        if pvdir.exists():
+            shutil.rmtree(pvdir)
+        pvdir.mkdir(parents=True, exist_ok=True)
+        for idx, src in enumerate(pngs, 1):
+            name = "slide-%02d.png" % idx
+            shutil.copy2(src, pvdir / name)
+            canonical_previews.append("preview/" + name)
+
+    # 2c. Slide workorder report (only when explicitly supplied or produced in the plan directory).
+    workorder = None
+    wo_src = Path(workorder_p) if workorder_p else None
+    if wo_src is None and (plan_p.parent / "workorder_report.json").is_file():
+        wo_src = plan_p.parent / "workorder_report.json"
+    if wo_src is not None:
+        if wo_src.is_file():
+            try:
+                workorder = load(wo_src)
+                shutil.copy2(wo_src, out_p / "workorder_report.json")
+            except Exception as e:
+                warnings.append("workorder_report unreadable: " + str(e))
+        else:
+            warnings.append("workorder_report not found: " + str(wo_src))
 
     # 3. Copy immutable target template for traceability (never modify it).
     base_template = (plan_p.parent / plan["base"]).resolve()
@@ -553,12 +816,12 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
                   proof_ok=proof_ok or no_proof, review_present=review_present,
                   contract=None, strict_status=strict_ok)
     manifest = dict(case_id=case.get("case_id", plan.get("case_id")), generated_at=generated_at,
-                    skill="academic-template-transfer", version="v4", status=status,
+                    skill="academic-template-transfer", version="v5", status=status,
                     deck_sha256=sha(out_p / "talk.pptx"), pdf_sha256=(sha(out_p / "talk.pdf") if pdf_ok else ""),
                     template_sha256=evidence.get("base_sha256", ""), files=out_files,
                     slides=len(slides), seconds=sum(int(s.get("seconds", 0)) for s in slides),
                     checks=checks, render_flags=render_checks["flags"], warnings=warnings, errors=errors,
-                    revision=[dict(version="v4", change="final delivery assembly + generic contract fill + free picture boxes + font audit")])
+                    revision=[dict(version="v5", change="official 7-field result contract, canonical presentation.pptx/pdf + preview/slide-XX.png, workorder audit integration")])
     save(out_p / "deliver_manifest.json", manifest)
     manifest["files"] = sorted(out_files + ["deliver_manifest.json"])
 
@@ -571,9 +834,12 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
             existing = load(out_p / "result.json")
         except Exception:
             existing = {}
+    official = is_official_contract(case)
     ctx = result_context(case, plan, evidence, inheritance, render, font_audit, slides, manifest,
                          dict(out=str(out_p), status=status, summary=summary, limitations=limitations,
                               checks=checks, generated_at=generated_at))
+    ctx.update(official=official, canonical_previews=canonical_previews, workorder=workorder,
+               errors=list(errors), warnings=list(warnings), unresolved_contract=[])
     unresolved = []
     if schema is None:
         result = existing if isinstance(existing, dict) else {}
@@ -605,6 +871,13 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
     save(out_p / "result.json", result)
 
     rep = C.validate(case_p, out_p / "result.json", out_p, strict=(status == "complete"))
+    if official:
+        ctx["contract"] = rep
+        ctx["unresolved_contract"] = list(unresolved)
+        result["compliance_checks"] = build_compliance(ctx)
+        result["exceptions"] = build_exceptions(ctx)
+        save(out_p / "result.json", result)
+        rep = C.validate(case_p, out_p / "result.json", out_p, strict=(status == "complete"))
     # Keep an embedded checks object in sync with the actual contract result.
     if isinstance(result.get("checks"), dict) and result["checks"].get("contract") is None:
         result["checks"]["contract"] = bool(rep.get("passed"))
@@ -612,15 +885,26 @@ def run(case_p, plan_p, build_p, proof_p, out_p, status_arg="auto", note="", all
         rep = C.validate(case_p, out_p / "result.json", out_p, strict=(status == "complete"))
     unresolved_all = sorted(set(unresolved + rep.get("errors", [])))
     final_status = "complete" if (rep.get("passed") and not unresolved_all and strict_ok) else "partial"
-    # Do not leave a "complete" status inside result.json when final status is partial.
-    if result.get("status") not in (None, final_status):
-        sch_status = None
-        if schema:
-            sch_status = (schema.get("required", {}).get("status")
-                          or schema.get("optional", {}).get("status"))
-        result["status"] = enum_pick(sch_status, final_status == "complete", final_status)
-        if isinstance(result.get("checks"), dict):
-            result["checks"]["contract"] = bool(rep.get("passed"))
+    # Keep result.json status in sync with verified final state, using the contract's own vocabulary.
+    sch_status = None
+    if schema:
+        sch_status = (schema.get("required", {}).get("status")
+                      or schema.get("optional", {}).get("status"))
+    desired = enum_pick(sch_status, final_status == "complete",
+                        ("ok" if final_status == "complete" else "partial") if official else final_status)
+    changed = result.get("status") != desired
+    if changed:
+        result["status"] = desired
+    if isinstance(result.get("checks"), dict):
+        result["checks"]["contract"] = bool(rep.get("passed"))
+    if official:
+        ctx["status"] = final_status
+        ctx["contract"] = rep
+        ctx["unresolved_contract"] = list(unresolved_all)
+        result["compliance_checks"] = build_compliance(ctx)
+        result["exceptions"] = build_exceptions(ctx)
+        changed = True
+    if changed:
         save(out_p / "result.json", result)
         rep = C.validate(case_p, out_p / "result.json", out_p, strict=(final_status == "complete"))
         unresolved_all = sorted(set(unresolved + rep.get("errors", [])))
@@ -663,9 +947,10 @@ def main():
     ap.add_argument("--allow-incomplete", action="store_true")
     ap.add_argument("--no-proof", action="store_true")
     ap.add_argument("--review", type=Path, default=None, help="review directory containing review.json/speaker.md")
+    ap.add_argument("--workorder-report", type=Path, default=None, help="workorder_report.json produced by workorder.py")
     a = ap.parse_args()
     run(a.case, a.plan, a.build, None if a.no_proof else a.proof, a.out,
-        a.status, a.note, a.allow_incomplete, a.no_proof, a.review)
+        a.status, a.note, a.allow_incomplete, a.no_proof, a.review, a.workorder_report)
 
 
 if __name__ == "__main__":

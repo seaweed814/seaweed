@@ -17,6 +17,8 @@ resources:
     kind: evidence
   - path: assets/bench_report_v4.json
     kind: evidence
+  - path: assets/bench_report_v5.json
+    kind: evidence
   - path: examples/README.md
     kind: documentation
   - path: examples/minimal_plan.json
@@ -26,6 +28,8 @@ resources:
   - path: examples/minimal_result.json
     kind: example
   - path: case_scan.py
+    kind: code
+  - path: workorder.py
     kind: code
   - path: deck.py
     kind: code
@@ -49,12 +53,14 @@ resources:
     kind: code
   - path: scripts/bench_v4.py
     kind: code
+  - path: scripts/bench_v5.py
+    kind: code
 runtime:
   python: "3.10+"
   dependencies: ["python-pptx>=1.0", "lxml", "PyMuPDF", "Pillow"]
   entrypoint: case_scan.py
-  pipeline: [case_scan.py, deck.py, scaffold.py, migrate.py, adapt.py, preview.py, review.py, deliver.py, contract.py]
+  pipeline: [case_scan.py, workorder.py, deck.py, scaffold.py, migrate.py, adapt.py, preview.py, review.py, deliver.py, contract.py]
   renderer: LibreOffice
-  benchmark: [scripts/bench_v3.py, scripts/bench_v4.py]
+  benchmark: [scripts/bench_v3.py, scripts/bench_v4.py, scripts/bench_v5.py]
   offline: true
   model_calls_in_scripts: 0

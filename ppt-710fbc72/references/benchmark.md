@@ -1,4 +1,4 @@
-# 本地对照基准：academic-template-transfer v4（0 次模型调用）
+# 本地对照基准：academic-template-transfer v5（0 次模型调用）
 
 本基准只验证本地真实文件、真实继承关系与真实导出，不代表平台正式案例分数。所有样本均为自造合成模板、论文片段与起始稿，不能冒充平台材料。
 
@@ -8,11 +8,23 @@
 python3 -B scripts/bench.py --out /tmp/old_bench       # 旧版 10 项机械检查
 python3 -B scripts/bench_v3.py --out /tmp/v3_bench      # 旧版回归 + v3 新场景 + 负向探针
 python3 -B scripts/bench_v4.py --out /tmp/v4_bench      # v4 交付/自由图片/字体审计/表格编辑/扫描
+python3 -B scripts/bench_v5.py --out /tmp/v5_bench      # v5 官方 7 字段合同/工单/规范文件名/页脚负向
 # 可选历史对照（v2 包目录只用于本地能力缺口探针，不是复现必需）
 python3 -B scripts/bench_v3.py --out /tmp/v3_bench_ab --v2 <v2-skill-dir>
 ```
 
-渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json` 与 `assets/bench_report_v4.json` 保存 2026-12-27 最新一次完整运行的原始输出（含耗时与逐步返回码）。
+渲染为 LibreOffice 7.3.7.2 真实导出 PDF/PNG；解析用 PyMuPDF 2.1；PPTX 用 python-pptx 1.0.2。环境：Linux 云主机、Python 3.12.11。`assets/bench_report.json`、`assets/bench_report_v4.json` 与 `assets/bench_report_v5.json` 保存 2026-12-27 最新一次完整运行的原始输出（含耗时与逐步返回码）。
+
+## v5 新增能力场景（31 项检查，15.3 s）
+
+| 场景 | 检查点 | 结果 |
+|---|---|---|
+| T1 起始稿原位编辑 + 5 条工单 + 官方 7 字段合同 | case_scan 识别工单/同模板设计（优先 edit）、workorder 5 条终态（W01/W02/W03 done、W04 压字号 refused_by_policy、W05 越界 not_applicable）、before/after 完整、标题/副标题/整册页脚真实落盘、未命中对象与备注保留、`presentation.pptx`/`presentation.pdf`/`preview/slide-01…02.png`、`result.json.status=ok`、七字段全部非空且与文件哈希一致、`content_map` 2 页带 locators/evidence_count/notes_chars、`compliance_checks` 含继承/导出/工单 pass 且无 hard fail、`exceptions` 记录 W04/W05、合同 strict 通过 | **15/15** |
+| T2 无工单 create 模式官方合同 | build/preview/deliver/contract strict、七字段、规范文件、`content_map` 两来源（data+figure）、无虚构 workorder 例外 | **8/8** |
+| T3 工单自然语序与拒绝边界 | “统一封面页副标题为…”、“第 2 页标题改成：…”执行；9pt 压字号/拉伸 Figure/删局限性拒绝；备注修改 needs_human；`effective_plan` 字段与 claim 同步、summary 计数正确 | **5/5** |
+| T4 缺 FOOTER 占位符负向 | 整册页脚工单不强行加自由框，状态 needs_human，不改写 effective plan | **3/3** |
+
+合计：**31/31**。另有回归：旧版 `bench.py` 适用项 28/28、基线 4/19 不变；v3 新场景 30/30（S6 模板改为真实不同设计以验证 migrate 推荐；同设计起始稿按 v5 规则推荐 edit）；v4 场景 46/46；v3 负向 10/10。`assets/bench_report_v5.json` 保存本次原始输出（含每步返回码）。
 
 ## 旧版回归（10 项机械检查）
 

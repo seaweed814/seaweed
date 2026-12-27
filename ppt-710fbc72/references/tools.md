@@ -1,4 +1,4 @@
-# 工具与参数参考（academic-template-transfer v4）
+# 工具与参数参考（academic-template-transfer v5）
 
 所有脚本仅依赖 Python 3.10+、`python-pptx>=1.0`、`lxml`、`Pillow`、`PyMuPDF`（`import pymupdf`）与可选 LibreOffice/`soffice`。脚本无网络调用、无模型调用；`-B` 避免生成 `__pycache__`。路径默认相对 plan 所在目录；JSON 禁止重复键与 NaN/Infinity。
 
@@ -6,7 +6,8 @@
 
 | 脚本 | 作用 | 只读/写入 |
 |---|---|---|
-| `case_scan.py` | 扫描未知 `case.json` 的候选模板/起始稿/文档路径与 audience/seconds/limit/exact/min_pt，并列出同目录未点名候选文件、模板已有页数与哈希；写 `options.json` 草稿与 `case_scan.json` | 只读输入，写报告/选项 |
+| `case_scan.py` | 扫描未知 `case.json` 的候选模板/起始稿/文档路径与 audience/seconds/limit/exact/min_pt，并列出同目录未点名候选文件、模板已有页数与哈希；检测 `output_contract` 官方 7 字段、`slide-workorder.json` 与同模板设计；写 `options.json` 草稿与 `case_scan.json` | 只读输入，写报告/选项 |
+| `workorder.py` | 发现并解析 `slide-workorder.json`（`case.json` 指定/`artifacts/`/当前目录/`input/`/`materials/`），逐条分类/执行/拒绝/判不可用/转人工，写 `workorder_report.json` 与 `plan.effective.json` | 只读输入/plan，写报告/生效 plan |
 | `deck.py inspect` | 读取模板/稿件的 `file`、`sha256`、尺寸、主题字体/色板、每母版/版式占位符与页面对象 | 写 JSON |
 | `deck.py index` | 将 PDF（或换页符分隔的 UTF-8 txt/md）转成物理页 `pages.json` | 写 JSON |
 | `deck.py figmap` | 从 PDF 找 `Figure/Fig./图` 图注候选框，保存候选 JSON 与预览 | 写 JSON/PNG（候选，需目视） |
@@ -19,11 +20,12 @@
 | `preview.py` | 用 LibreOffice 真实导出 PDF/PNG 或检查外部真实 PDF（复制为 `proof/talk.pdf`）；逐槽检查文字、字号、字体/颜色、溢出、页脚、图片区域，并写 `font_report.json` | 写预览目录 |
 | `review.py` | 用独立 `gold.json` 对成稿做源文优先复核（claim、证据、图注、备注、模板、PDF） | 写 review 目录 |
 | `deck.py export` | 复制中间件到目录，写 `slides.json`/`notes.md`，可选按合同骨架填 `result.json`（最终交付用 `deliver.py`） | 写目录 |
-| `deliver.py` | 最终交付：重放 verify/audit、复制 PPTX/PDF/PNG/证据/继承/字体报告/复核、生成 contact sheet 与模板副本、按合同填 `result.json`、写 `deliver_manifest.json` 并做合同校验 | 写交付目录 |
+| `deliver.py` | 最终交付：重放 verify/audit、复制 PPTX/PDF/PNG/证据/继承/字体报告/复核、生成官方规范 `presentation.pptx`/`presentation.pdf`/`preview/slide-XX.png`、contact sheet 与模板副本；官方 7 字段合同自动填 `editable_source/export_artifact/content_map/compliance_checks/exceptions`，吸收 `workorder_report.json`，写 `deliver_manifest.json` 并做合同校验 | 写交付目录 |
 | `contract.py` | 校验 `result.json` 的 `case_id`、`output_contract` 字段/类型/枚举/NaN、交付路径存在；支持顶层字段名列表、JSON Schema、`fields`/`required_fields`、普通映射；`--strict` 把空占位当错误；`--scaffold` 写骨架 | 写报告 |
 | `scripts/bench.py` | 旧版 10 项机械基准（基线 vs Skill） | 写基准目录 |
 | `scripts/bench_v3.py` | 旧版回归 + 6 个 v3 新场景 + 10 个负向探针 | 写基准目录 |
 | `scripts/bench_v4.py` | v4 合同/交付、自由图片槽、字体审计、原生表格编辑、扫描与负向探针 | 写基准目录 |
+| `scripts/bench_v5.py` | v5 官方 7 字段合同、规范文件名、slide-workorder 执行/拒绝/越界/缺页脚、自然语序、原位编辑与无工单 create 回归 | 写基准目录 |
 
 ## 2 标准命令序列
 
@@ -50,16 +52,24 @@ python3 -B "$K/scaffold.py" pages.json inspect.json options.json plan.draft.json
 
 # 4) 人工/Agent 逐页修正后保存为 plan.json、gold.json
 
-# 5) 构建 + 继承审计 + 渲染 + 独立复核
+# 4.1) 有工单时：先分类与执行，生成 workorder_report.json 与 plan.effective.json
+python3 -B "$K/workorder.py" --case /input/case.json --plan plan.json \
+  --effective-plan plan.effective.json --out workorder_report.json
+# 若报告有 done 且写出 plan.effective.json，后续统一用 plan.effective.json；
+# 若 needs_human，打开报告后人工在 plan 中处理，不要假定已执行。
+
+# 5) 构建 + 继承审计 + 渲染 + 独立复核（工单生效时把 plan 换成 plan.effective.json）
 python3 -B "$K/adapt.py" apply plan.json v1
 python3 -B "$K/adapt.py" check plan.json v1
 python3 -B "$K/preview.py" plan.json v1 proof
 python3 -B "$K/review.py" gold.json v1/talk.pptx review proof/talk.pdf
 
-# 6) 最终交付与严格合同
+# 6) 最终交付与严格合同（有工单时加 --workorder-report workorder_report.json）
 python3 -B "$K/deliver.py" /input/case.json plan.json v1 proof /app/output --review review
 python3 -B "$K/contract.py" /input/case.json /app/output/result.json --output-dir /app/output --report /app/output/contract_report.json --strict
 ```
+
+官方 7 字段合同时，`/app/output` 同时生成规范文件 `presentation.pptx`、`presentation.pdf`、`preview/slide-01.png…`；旧名 `talk.pptx`、`talk.pdf`、`previews/slide-N.png` 保留兼容。
 
 无 LibreOffice 时：`python3 -B "$K/preview.py" plan.json v1 proof external.pdf` 检查外部真实导出的 PDF，并复制为 `proof/talk.pdf`；不能提供时不要伪造 `proof`，在 `result.json` 标未渲染，`deliver.py` 会记 `partial`。`deliver.py` 退出码非零时先看 `deliver_manifest.json` 的 `unresolved_required`、`contract.errors`、`errors`、`warnings`。确实只能是部分结果时用 `--allow-incomplete` 并保留 `status:"partial"`；`--no-proof` 仅用于明确不需要 PDF 的场景。
 
@@ -116,7 +126,15 @@ python3 -B "$K/contract.py" /input/case.json /app/output/result.json --output-di
 | `/app/output/talk.pptx`、`talk.pdf`、`slides.json`、`notes.md`、`evidence.json`、`inheritance.json`、`render.json`、`font_report.json`、`previews/slide-N.png`、`contact_sheet.png`、`template.pptx` | deliver | 最终交付包：可编辑稿、真实导出、页级证据、来源与继承记录、字体报告、逐页预览、总览图、模板副本 |
 | `/app/output/result.json`、`deliver_manifest.json`、`contract_report.json` | deliver + contract | 按 `output_contract` 的最终结构化结果、交付清单/校验摘要与严格合同报告 |
 
-`result.json` 至少保留：`case_id`、可编辑 PPTX 路径、`slides.json`/页级证据、`notes`/讲稿、`status`、`summary`、`limitations`、未完成/不确定项；所有路径相对输出根目录（或 `/app/output/...`），真实存在。`deliver.py` 根据 `output_contract` 填确定值，不认识的必填字段写入 `deliver_manifest.json.unresolved_required` 并返回非零；`status` 只有在真实渲染存在、PDF/PPTX 哈希一致、页数一致、无 flags/缺字、合同通过且无未解析必填项时才写 `complete`（若合同有枚举则使用其允许值）。`deliver.py` 支持常见别名（`deck/pptx/presentation`、`pdf/rendered_pdf`、`slides` 字符串/对象数组、`notes/speaker_notes`、`evidence`、`inheritance`、`render`、`font_report`、`preview`、`contact_sheet`、`template`、`manifest`、`output_*`/`*_pptx`/`*_pdf` 等）；`contract.py` 支持 JSON-Schema `properties/required`、字段名列表、`fields` 列表/字典、`required_fields`、`required` 列表/字典等形状，检查字段存在、基本类型、枚举、NaN/Infinity 与交付文件存在性。`--scaffold` 只生成占位骨架，不代表通过。`deliver_manifest.json` 记录 `status`、`checks`、`contract`、`unresolved_required`、`errors`、`warnings`、文件列表与哈希。
+`result.json` 至少保留：`case_id`、可编辑 PPTX 路径、`slides.json`/页级证据、`notes`/讲稿、`status`、`summary`、`limitations`、未完成/不确定项；所有路径相对输出根目录（或 `/app/output/...`），真实存在。**官方 7 字段合同**（根字段 `case_id,status,editable_source,export_artifact,content_map,compliance_checks,exceptions`）会自动写入：`editable_source` 指向 `presentation.pptx` 并带 bytes/sha256/format/editable；`export_artifact` 指向 `presentation.pdf` + `preview/slide-01.png…` 并带 renderer/render_status/font_embedding_ok/fonts_not_embedded；`content_map` 每页有 role/support_level/layout/claim/locators/evidence_count/notes_chars/preview；`compliance_checks` 每条有 check/status/severity/detail；`exceptions` 每条 item/reason/impact；`status` 为 `ok` 或 `partial`（旧自定义合同保留 `complete/partial`）。`deliver.py` 根据 `output_contract` 填确定值，不认识的必填字段写入 `deliver_manifest.json.unresolved_required` 并返回非零；`status` 只有在真实渲染存在、PDF/PPTX 哈希一致、页数一致、无 flags/缺字、合同通过且无未解析必填项时才写 `ok`/`complete`（若合同有枚举则使用其允许值）。`deliver.py` 支持常见别名（`deck/pptx/presentation`、`pdf/rendered_pdf`、`slides` 字符串/对象数组、`notes/speaker_notes`、`evidence`、`inheritance`、`render`、`font_report`、`preview`、`contact_sheet`、`template`、`manifest`、`output_*`/`*_pptx`/`*_pdf` 等）；`contract.py` 支持 JSON-Schema `properties/required`、字段名列表、`fields` 列表/字典、`required_fields`、`required` 列表/字典等形状，检查字段存在、基本类型、枚举、NaN/Infinity 与交付文件存在性。`--scaffold` 只生成占位骨架，不代表通过。`deliver_manifest.json` 记录 `status`、`checks`、`contract`、`unresolved_required`、`errors`、`warnings`、文件列表与哈希。
+
+## 6.1 工单 `slide-workorder.json` 策略
+
+- 发现：`case_scan.py` 的 `workorder` 字段；`workorder.py` 还会按 `case.json` 的 `workorder`/`slide_workorder` → `artifacts/` → case 目录 → 父目录 → `input/` → `materials/` 查找 `slide-workorder.json` / `slide_workorder.json` / `workorder.json`。
+- 解析：支持 JSON 列表 `[{id,text}]`、对象列表/字典，以及带编号的 Markdown/纯文本行；每条必须有 id 与 text，缺失 id 自动补 `Wxx`。
+- 落点：封面副标题（`ph:1` 或实际 subtitle 占位符）、`第 N 页标题改为 X`（按 layout 的 TITLE/CENTER_TITLE 占位符或 edit 起始稿实际 shape id）、整册页脚（`footer.FOOTER`，所有非 skip 页必须有 FOOTER 占位符，否则 `needs_human`）。修改已有字段时保留 `before`、清除 `paras/locks`、标 `workorder:true`；若 claim 等于旧字段文本则同步 claim；缺失字段时新增字段（edit 带 before）。
+- 分类：`done`（已改，before/after/target 齐全）、`refused_by_policy`（压字号硬塞、拉伸图/图表、删限定语、跳过核验、伪造结果等）、`not_applicable`（页码越界）、`needs_human`（备注/图注/局部页脚/无对应占位符/无法解析）、`unreadable`（文件存在但无法解析）。前三种为终态；`needs_human` 不能假装完成，需人工在 plan 中改后再交付并在 `exceptions` 如实记录。
+- 报告：`workorder_report.json` 顶层 `found/source/case_id/slide_count/items/summary/applied/effective_plan`；`deliver.py` 自动发现 plan 同目录报告或 `--workorder-report` 指定，复制进输出并在 `result.json` 的 `exceptions/compliance_checks` 记账。
 
 ## 7 常见错误与处置
 

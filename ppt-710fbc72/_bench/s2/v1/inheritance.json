@@ -1,0 +1,229 @@
+{
+  "start": null,
+  "pages": [
+    {
+      "page": 1,
+      "chain": [
+        "/ppt/slideLayouts/slideLayout2.xml",
+        "/ppt/slideMasters/slideMaster1.xml",
+        "/ppt/theme/theme1.xml",
+        "4c3412087e8fa20cf5642f42e69f1e733881c28611a2bdd4622654ee313d214e"
+      ],
+      "slots": [
+        {
+          "idx": 0,
+          "shape": 2,
+          "template_box": [
+            457200,
+            274638,
+            8229600,
+            1143000
+          ],
+          "actual": [
+            457200,
+            274638,
+            8229600,
+            1143000
+          ],
+          "explicit_transform": false,
+          "kind": "TITLE (1)"
+        }
+      ],
+      "fonts": {
+        "majorFont": [
+          {
+            "typeface": "Calibri"
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "script": "Hans",
+            "typeface": "宋体"
+          },
+          {
+            "script": "Hant",
+            "typeface": "新細明體"
+          }
+        ],
+        "minorFont": [
+          {
+            "typeface": "Calibri"
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "script": "Hans",
+            "typeface": "宋体"
+          },
+          {
+            "script": "Hant",
+            "typeface": "新細明體"
+          }
+        ]
+      },
+      "palette": {
+        "dk1": {
+          "val": "windowText",
+          "lastClr": "000000"
+        },
+        "lt1": {
+          "val": "window",
+          "lastClr": "FFFFFF"
+        },
+        "dk2": {
+          "val": "1F497D"
+        },
+        "lt2": {
+          "val": "EEECE1"
+        },
+        "accent1": {
+          "val": "4F81BD"
+        },
+        "accent2": {
+          "val": "C0504D"
+        },
+        "accent3": {
+          "val": "9BBB59"
+        },
+        "accent4": {
+          "val": "8064A2"
+        },
+        "accent5": {
+          "val": "4BACC6"
+        },
+        "accent6": {
+          "val": "F79646"
+        },
+        "hlink": {
+          "val": "0000FF"
+        },
+        "folHlink": {
+          "val": "800080"
+        }
+      },
+      "footer": {}
+    },
+    {
+      "page": 2,
+      "chain": [
+        "/ppt/slideLayouts/slideLayout2.xml",
+        "/ppt/slideMasters/slideMaster1.xml",
+        "/ppt/theme/theme1.xml",
+        "4c3412087e8fa20cf5642f42e69f1e733881c28611a2bdd4622654ee313d214e"
+      ],
+      "slots": [
+        {
+          "idx": 0,
+          "shape": 2,
+          "template_box": [
+            457200,
+            274638,
+            8229600,
+            1143000
+          ],
+          "actual": [
+            457200,
+            274638,
+            8229600,
+            1143000
+          ],
+          "explicit_transform": false,
+          "kind": "TITLE (1)"
+        }
+      ],
+      "fonts": {
+        "majorFont": [
+          {
+            "typeface": "Calibri"
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "script": "Hans",
+            "typeface": "宋体"
+          },
+          {
+            "script": "Hant",
+            "typeface": "新細明體"
+          }
+        ],
+        "minorFont": [
+          {
+            "typeface": "Calibri"
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "typeface": ""
+          },
+          {
+            "script": "Hans",
+            "typeface": "宋体"
+          },
+          {
+            "script": "Hant",
+            "typeface": "新細明體"
+          }
+        ]
+      },
+      "palette": {
+        "dk1": {
+          "val": "windowText",
+          "lastClr": "000000"
+        },
+        "lt1": {
+          "val": "window",
+          "lastClr": "FFFFFF"
+        },
+        "dk2": {
+          "val": "1F497D"
+        },
+        "lt2": {
+          "val": "EEECE1"
+        },
+        "accent1": {
+          "val": "4F81BD"
+        },
+        "accent2": {
+          "val": "C0504D"
+        },
+        "accent3": {
+          "val": "9BBB59"
+        },
+        "accent4": {
+          "val": "8064A2"
+        },
+        "accent5": {
+          "val": "4BACC6"
+        },
+        "accent6": {
+          "val": "F79646"
+        },
+        "hlink": {
+          "val": "0000FF"
+        },
+        "folHlink": {
+          "val": "800080"
+        }
+      },
+      "footer": {}
+    }
+  ],
+  "styles": {
+    "(0, 1, 0)": "b04459b73a913b33ddb1c8214055c5d4c0531afcc5b5869f3e8dda2c1d2317f1"
+  },
+  "evidence": "e3f622bd1df653c29da3ea7ef38738ebeafd72750e85012e03317e5070bb9573"
+}

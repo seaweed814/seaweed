@@ -40,6 +40,19 @@ def norm_file(v,case_dir,extra_roots):
         if x.is_file():return x.resolve()
     return dict(missing=s)
 
+def _design_signature(p):
+    import zipfile,hashlib
+    try:
+        with zipfile.ZipFile(p) as z:
+            rows=[]
+            for n in sorted(z.namelist()):
+                if n.startswith(('ppt/slideMasters/','ppt/slideLayouts/','ppt/theme/')) and n.endswith('.xml'):
+                    rows.append((n,hashlib.sha256(z.read(n)).hexdigest()))
+        return rows
+    except Exception:
+        return None
+
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('case');ap.add_argument('--out','-o',default='options.json');ap.add_argument('--report',default='case_scan.json')
     ap.add_argument('--root',action='append',default=[]);ap.add_argument('--audience');ap.add_argument('--seconds',type=int);ap.add_argument('--limit',type=int);ap.add_argument('--min-pt',type=float)
@@ -77,12 +90,17 @@ def main():
     subtitle=case.get('subtitle') or pick(r'(^|\.)(subtitle|副标题)(\.|$)')
     # classify resolved files
     def label(f):
-        s=(f['key']+' '+f['raw']).lower()
+        key=f['key'].lower()
         name=Path(f['resolved']).name.lower() if f['resolved'] else Path(f['raw']).name.lower()
+        raw=str(f['raw']).lower()
         ext=Path(name).suffix.lower()
         if ext in ('.pptx','.ppt'):
-            if re.search(r'(start|initial|existing|current|source[_ ]?deck|old[_ ]?deck|origin|原稿|起始|旧稿|初稿|待改|已有)',s):return 'start'
-            if re.search(r'(template|tpl|master|theme|模板|母版)',s):return 'template'
+            # Key semantics win over filename substrings: a file named start.pptx under a
+            # `template` key is the template, while `start_deck=start.pptx` is the starting deck.
+            if re.search(r'(template|tpl|母版|模板)',key):return 'template'
+            if re.search(r'(start|initial|existing|current|source[_ ]?deck|old[_ ]?deck|origin|原稿|起始|旧稿|初稿|待改|已有)',key):return 'start'
+            if re.search(r'(start|initial|existing|current|source[_ ]?deck|old[_ ]?deck|origin|原稿|起始|旧稿|初稿|待改|已有)',raw):return 'start'
+            if re.search(r'(template|tpl|master|theme|模板|母版)',raw):return 'template'
             return 'pptx_ambiguous'
         if ext in ('.pdf','.md','.txt'):
             if re.search(r'(paper|manuscript|article|supp|appendix|material|doc|source|论文|正文|附录|材料)',s):return 'doc'
@@ -115,10 +133,31 @@ def main():
     if not templates and amb:templates=amb[:1]
     if not starts and len(amb)>1:starts=amb[1:2]
     if not docs:docs=docamb
+    # If the starting deck already uses the target template's master/layout/theme design,
+    # prefer an in-place edit plan on that deck over rebuilding it on a cross-template path.
+    same_design=False
+    if templates and starts:
+        sig_t=_design_signature(Path(templates[0]['resolved'])); sig_s=_design_signature(Path(starts[0]['resolved']))
+        same_design=bool(sig_t and sig_s and sig_t==sig_s)
+    # Contract fields and workorder discovery are surfaced in the scan report.
+    raw_contract=case.get('output_contract',case.get('outputContract'))
+    if isinstance(raw_contract,list):contract_fields=[str(x) for x in raw_contract]
+    elif isinstance(raw_contract,dict):
+        contract_fields=list((raw_contract.get('required_fields') or raw_contract.get('fields') or raw_contract.get('required') or []))
+        if not contract_fields and isinstance(raw_contract.get('required'),dict):contract_fields=list(raw_contract['required'].keys())
+        if not contract_fields:contract_fields=list(raw_contract.keys())
+    elif raw_contract is None:contract_fields=[]
+    else:contract_fields=[str(raw_contract)]
+    try:
+        from workorder import discover_workorder
+        workorder_path=discover_workorder(case,cd)
+    except Exception:
+        workorder_path=None
     rel=lambda p: str(Path(__import__('os').path.relpath(p,opts_parent)))
     mode='create'
     base_path=Path(templates[0]['resolved']) if templates else (Path(starts[0]['resolved']) if starts else None)
-    if not templates and starts:mode='edit'
+    if (not templates and starts) or (same_design and starts):
+        mode='edit'; base_path=Path(starts[0]['resolved'])
     options=dict(case_id=case_id or 'case',mode=mode,base=rel(base_path) if base_path else '',
                  docs={('main' if i==0 else 'doc%d'%(i+1)):rel(Path(f['resolved'])) for i,f in enumerate(docs) if f['resolved']},
                  audience=audience if isinstance(audience,str) and audience.strip() else 'Academic audience',
@@ -138,6 +177,10 @@ def main():
     notes=['Draft discovery only: confirm each path and constraint against task.md and output_contract.',
            'Copy/edit options.json before planning; scaffold/migrate drafts need page-level review.',
            'If task asks in-place edits to the starting deck, use deck.py mode=edit instead of cross-template create.']
+    if same_design:notes.append('Starting deck has the same master/layout/theme design as the target template: prefer mode=edit on the starting deck.')
+    if workorder_path:notes.append('Slide workorder discovered: run workorder.py before building and carry its report into deliver.py.')
+    if any(k in contract_fields for k in ('editable_source','export_artifact','content_map','compliance_checks','exceptions')):
+        notes.append('Case uses the official 7-field output contract: deliver.py writes editable_source/export_artifact/content_map/compliance_checks/exceptions plus canonical presentation.pptx/pdf and preview/slide-XX.png.')
     if mode=='create' and template_slides:
         notes.append('Template PPTX contains %d existing slide(s): inspect them; only authorize removal in plan.samples if task.md permits, otherwise edit/copy in place.'%template_slides)
     report=dict(case_file=str(cp),case_id=case_id,draft=True,template_slide_count=template_slides,
@@ -145,8 +188,9 @@ def main():
         missing=missing,ambiguous_pptx=amb,ambiguous_docs=docamb,
         detected=dict(template=options['base'],mode=mode,start=options.get('start'),docs=options['docs'],audience=options['audience'],
                       seconds=options['seconds'],limit=options['limit'],exact=options.get('exact'),min_pt=options['min_pt'],title=options.get('title'),subtitle=options.get('subtitle')),
-        recommended=('edit plan on starting deck (mode=edit)' if mode=='edit' else 'migrate.py' if options.get('start') and options.get('base') else ('scaffold.py' if options.get('base') and options.get('docs') else 'manual')),
-        notes=notes)
+        recommended=('workorder.py + edit plan on starting deck (mode=edit)' if (mode=='edit' and workorder_path) else 'edit plan on starting deck (mode=edit)' if mode=='edit' else 'migrate.py' if options.get('start') and options.get('base') else ('scaffold.py' if options.get('base') and options.get('docs') else 'manual')),
+        output_contract_fields=contract_fields, workorder=str(workorder_path) if workorder_path else None,
+        same_template_design=same_design, notes=notes)
     opts.write_text(json.dumps(options,ensure_ascii=False,indent=2),encoding='utf8')
     Path(a.report).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
     print('CASE SCAN',len(files),'paths;',len(missing),'missing; recommended:',report['recommended'],'->',opts)

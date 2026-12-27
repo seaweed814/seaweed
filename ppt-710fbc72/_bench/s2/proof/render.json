@@ -1,0 +1,78 @@
+{
+  "deck": "8a6a91f23508fdc37ebd9096ba910d9c8ae2544701344aa120fa9843b5de40b3",
+  "pdf": "be6de3a7a556008419ac5916a9673de5f9bb59675f712251ae76218aa1d1cb95",
+  "renderer": "LibreOffice 7.3.7.2 30(Build:2)",
+  "pages": [
+    {
+      "slide": 1,
+      "preview": "slide-1.png",
+      "sha256": "6e13f2343458ca66c1cdbc98a17a613084c6be599cd8142acf3e3277b899eb35",
+      "text_not_found": [],
+      "visual": null,
+      "regions": [
+        {
+          "observed": [
+            [
+              "Carlito",
+              44.0,
+              "000000"
+            ]
+          ],
+          "slot": "ph:0",
+          "fonts": [
+            "Carlito"
+          ],
+          "sizes": [
+            43.99
+          ]
+        }
+      ],
+      "flags": [],
+      "fonts": [
+        "BAAAAA+Carlito"
+      ],
+      "size_pt": [
+        0.0,
+        0.0,
+        720.0,
+        540.0
+      ]
+    },
+    {
+      "slide": 2,
+      "preview": "slide-2.png",
+      "sha256": "5c291f20ecf635de5b128cf8ec5b54e472c73914ed64cb49286411afc248c013",
+      "text_not_found": [],
+      "visual": null,
+      "regions": [
+        {
+          "observed": [
+            [
+              "Carlito",
+              44.0,
+              "000000"
+            ]
+          ],
+          "slot": "ph:0",
+          "fonts": [
+            "Carlito"
+          ],
+          "sizes": [
+            43.99
+          ]
+        }
+      ],
+      "flags": [],
+      "fonts": [
+        "BAAAAA+Carlito"
+      ],
+      "size_pt": [
+        0.0,
+        0.0,
+        720.0,
+        540.0
+      ]
+    }
+  ],
+  "visual_review": "required"
+}

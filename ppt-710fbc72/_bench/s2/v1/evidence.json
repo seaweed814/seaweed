@@ -1,0 +1,99 @@
+{
+  "case_id": "bench-s2",
+  "audience": "Lab",
+  "source_hashes": {
+    "d": "a9f2e82f4dfc0ddb642aab5cddb8281bd7149c9d9f8e3b63868ccfef3e8acb69"
+  },
+  "base_sha256": "b9a26fedae79a3542ec22b86c57b7f93a862d035042fb5e8602139841783374e",
+  "plan_sha256": "da1a2e3b46cc89fbc70d5c60d44330ba33243ef4d75f2110f23669f6285669d1",
+  "deck_sha256": "8a6a91f23508fdc37ebd9096ba910d9c8ae2544701344aa120fa9843b5de40b3",
+  "version": "1.0.2",
+  "added_themes": [
+    "ppt/theme/theme2.xml"
+  ],
+  "slides": [
+    {
+      "slide": 1,
+      "claim": "The measured delay was 8 ms on the bench.",
+      "sources": [
+        {
+          "doc": "d",
+          "page": 1,
+          "locator": "Table A",
+          "quote": "The measured delay was 8 ms on the bench.",
+          "kind": "measured"
+        }
+      ],
+      "fields": [
+        {
+          "slot": "ph:0",
+          "text": "The measured delay was 8 ms on the bench.",
+          "refs": [
+            0
+          ],
+          "locks": [
+            "8 ms"
+          ],
+          "result": true,
+          "shape_id": 2,
+          "actual": "The measured delay was 8 ms on the bench."
+        }
+      ],
+      "notes": "Point out the reference clock and common timing origin.\nOnly one trigger configuration was tested.\nWhat comparison does this allow?\nd p.1 Table A [measured]",
+      "seconds": 20,
+      "layout": [
+        0,
+        1
+      ],
+      "boxes_emu": {
+        "2": [
+          457200,
+          274638,
+          8229600,
+          1143000
+        ]
+      },
+      "picture": null
+    },
+    {
+      "slide": 2,
+      "claim": "Clocks shared a trigger",
+      "sources": [
+        {
+          "doc": "d",
+          "page": 2,
+          "locator": "Protocol",
+          "quote": "Clocks shared a trigger.",
+          "kind": "method"
+        }
+      ],
+      "fields": [
+        {
+          "slot": "ph:0",
+          "text": "Clocks shared a trigger",
+          "refs": [
+            0
+          ],
+          "shape_id": 2,
+          "actual": "Clocks shared a trigger"
+        }
+      ],
+      "notes": "Point out the reference clock and common timing origin.\nOnly one trigger configuration was tested.\nWhat comparison does this allow?\nd p.2 Protocol [method]",
+      "seconds": 20,
+      "layout": [
+        0,
+        1
+      ],
+      "boxes_emu": {
+        "2": [
+          457200,
+          274638,
+          8229600,
+          1143000
+        ]
+      },
+      "picture": null
+    }
+  ],
+  "status": "structure_checked_render_and_review_pending"
+}

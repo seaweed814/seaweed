@@ -1,0 +1,44 @@
+{
+ "case_id": "bench-s1",
+ "mode": "create",
+ "base": "template.pptx",
+ "docs": {
+  "d": "paper.txt"
+ },
+ "audience": "Lab",
+ "seconds": 30,
+ "limit": 1,
+ "exact": 1,
+ "min_pt": 16,
+ "slides": [
+  {
+   "layout": [
+    0,
+    1
+   ],
+   "seconds": 20,
+   "claim": "Clocks shared a trigger",
+   "sources": [
+    {
+     "doc": "d",
+     "page": 1,
+     "locator": "Protocol",
+     "quote": "Clocks shared a trigger.",
+     "kind": "method"
+    }
+   ],
+   "fields": [
+    {
+     "slot": "ph:0",
+     "text": "Clocks shared a trigger",
+     "refs": [
+      0
+     ]
+    }
+   ],
+   "explain": "Point out the reference clock and common timing origin.",
+   "boundary": "Only one trigger configuration was tested.",
+   "transition": "What comparison does this allow?"
+  }
+ ]
+}
